@@ -54,12 +54,26 @@ function sendPanel(code) {
 }
 const teamChooser = n => `<button class="send choose" data-choose="1"><b>${['First team', 'Second team', 'Add a third team', 'Add a fourth team'][n]}</b><i>+</i></button>`;
 
+/* What each side gets out of it. Only things the numbers show. */
+function whatTheyGet(r) {
+  const pts = l => l.reduce((n, p) => n + (statsOf(p.name)?.ppg || 0), 0), age = l => l.reduce((n, p) => n + (p.age || 0), 0) / l.length, out = [], d = pts(r.ins) - pts(r.outs), best = [...r.ins].sort((a, b) => (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0))[0], bs = best && statsOf(best.name);
+  if (bs) out.push(`${best.name} brings ${savFmt(bs.ppg)} points, ${savFmt(bs.rpg)} rebounds and ${savFmt(bs.apg)} assists a game.`);
+  if (r.ins.length && r.outs.length && Math.abs(d) >= 3) out.push(`${d > 0 ? 'Gains' : 'Gives up'} ${Math.abs(d).toFixed(1)} points a game on paper.`);
+  if (r.ins.length && r.outs.length && [...r.ins, ...r.outs].every(p => p.age) && Math.abs(age(r.ins) - age(r.outs)) >= 2) out.push(`Gets ${age(r.ins) < age(r.outs) ? 'younger' : 'older'}: average age ${age(r.outs).toFixed(0)} going out, ${age(r.ins).toFixed(0)} coming in.`);
+  const firsts = r.picksIn.filter(p => p.round === 1).length - r.picksOut.filter(p => p.round === 1).length;
+  if (firsts) out.push(firsts > 0 ? `Adds ${firsts} first-round ${firsts === 1 ? 'pick' : 'picks'}.` : `Spends ${-firsts} first-round ${firsts === -1 ? 'pick' : 'picks'}.`);
+  const next = l => l.reduce((n, p) => n + (p.years[1] || 0), 0), nd = next(r.outs) - next(r.ins);
+  if (Math.abs(nd) >= 5e6) out.push(`${nd > 0 ? 'Clears' : 'Adds'} ${millions(Math.abs(nd))} for next season.`);
+  return out;
+}
+const savedTrades = () => load('tt-trades', []).filter(t => t?.hash?.startsWith('#trade/'));
+
 function whyPanel(r) {
   const word = { works: 'Good to go', fails: 'Not allowed', check: 'Depends', empty: 'Not finished' }[r.verdict], rules = LEAGUE.rules;
   const line = r.apronAfter > rules.apron2 ? 'Over the second apron' : r.apronAfter > rules.apron1 ? 'Over the first apron' : r.taxAfter > rules.tax ? 'In the luxury tax' : r.capRoomAfter > 0 ? 'Under the cap' : 'Under the tax';
   return `<section class="why" style="${teamStyle(r.code)}">${img(logo(r.code), 'ghost')}<header><h3>${esc(teamNick(r.code))}</h3><b class="tag ${r.verdict}">${word}</b></header>
 <ul class="reasons">${r.lines.map(l => `<li class="${l.level}">${esc(l.text)}${l.rule ? ` <small>${esc(l.rule)}</small>` : ''}</li>`).join('')}</ul>
-<div class="stats">${bigStat(millions(r.outSalary), 'Salary out')}${bigStat(millions(r.inSalary), 'Salary in')}${bigStat(millions(r.taxAfter), 'Payroll after')}${bigStat(r.roster, 'Players after')}</div><p class="after">${line} after this trade.</p></section>`;
+<div class="stats">${bigStat(millions(r.outSalary), 'Salary out')}${bigStat(millions(r.inSalary), 'Salary in')}${bigStat(millions(r.taxAfter), 'Payroll after')}${bigStat(r.roster, 'Players after')}</div><p class="after">${line} after this trade.</p>${whatTheyGet(r).length ? `<h4>What it means for them</h4><ul class="gets">${whatTheyGet(r).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`;
 }
 
 function tradePage() {
@@ -70,10 +84,11 @@ function tradePage() {
 ${stale > 3 ? `<p class="note warn">Salaries and picks were last updated ${esc(TRADE_DAY(LEAGUE.asOf))}. Newer moves aren't in here yet.</p>` : ''}
 <div class="sends" style="--n:${Math.min(n + (n < 4 ? 1 : 0), 4)}">${TR.teams.map(sendPanel).join('')}${n < 2 ? teamChooser(n) + (n ? '' : teamChooser(1)) : n < 4 ? teamChooser(n) : ''}</div>
 ${n > 1 ? `<div class="block trade-tools"><label>Trade date <input type="date" id="trade-date" value="${TR.date}" min="${localDate()}" max="${LEAGUE.rules.deadline}"></label>${TR.moves.length ? '<button id="trade-clear">Start over</button>' : ''}</div>` : ''}
-${ready ? `<section class="verdict ${r.verdict}" id="verdict" aria-live="polite">${headline(words[0], { lines: 1, max: 330 })}${r.notes.map(x => `<p class="say">${esc(x.text)}</p>`).join('')}<div class="actions"><button id="trade-graphic">Download the graphic</button><button id="trade-link">Copy link</button></div><p id="trade-feedback" role="status"></p></section>
+${ready ? `<section class="verdict ${r.verdict}" id="verdict" aria-live="polite">${headline(words[0], { lines: 1, max: 330 })}${r.notes.map(x => `<p class="say">${esc(x.text)}</p>`).join('')}<div class="actions"><button id="trade-graphic">Download the graphic</button><button id="trade-link">Copy link</button><button id="trade-save">${savedTrades().some(t => t.hash === tradeHash()) ? 'Saved' : 'Save this trade'}</button></div><p id="trade-feedback" role="status"></p></section>
 <section class="block why-title"><h2 class="mid">${words[1]}</h2></section><div class="whys" style="--n:${n}">${Object.values(r.teams).map(whyPanel).join('')}</div>`
     : r ? `<div class="block"><p class="say">${esc(Object.values(r.teams).filter(t => t.verdict === 'empty').map(t => 'The ' + teamNick(t.code)).join(' and '))} still ${Object.values(r.teams).filter(t => t.verdict === 'empty').length > 1 ? 'have' : 'has'} to give and get something.</p></div>`
-    : `<div class="block"><p class="say">${n < 2 ? 'Pick at least two teams. We\'ll tell you if the trade is legal, and why.' : 'Add what each team is sending.'}</p></div>`}
+    : `<div class="block"><p class="line"><a href="#swaps">Not sure? Find a trade for any player</a></p><p class="say">${n < 2 ? 'Pick at least two teams. We\'ll tell you if the trade is legal, and why.' : 'Add what each team is sending.'}</p></div>`}
+${savedTrades().length ? `<section class="block"><h2 class="mid">Your trades</h2><ul class="saved-trades">${savedTrades().map((t, i) => `<li><a href="${esc(t.hash)}">${esc(t.name)}</a><button data-forget="${i}" aria-label="Delete ${esc(t.name)}">✕</button></li>`).join('')}</ul><p class="note">Saved on this phone or computer only.</p></section>` : ''}
 <div class="block"><details><summary>How this works</summary><p>We check salary matching, cap space, trade exceptions, aprons, hard caps, how recently a player signed or was traded, trade bonuses, roster size, pick ownership and the Stepien rule. The rules come from the 2023 collective bargaining agreement. It's our reading, not an official NBA ruling.</p><p>We can't see everything. Unusual contract bonuses, unlisted pick protections and deals announced in the last few hours can change the answer.</p></details>
 <p class="note">Salaries and picks from <a href="https://jjnba.com/" target="_blank" rel="noopener noreferrer">JJNBA</a> by Jeremiah Thomas (CC BY 4.0), updated ${esc(TRADE_DAY(LEAGUE.asOf))}. <a href="https://nbpa.com/cba" target="_blank" rel="noopener noreferrer">Read the CBA</a></p></div>
 ${ready ? `<a class="verdict-bar ${r.verdict}" href="#verdict" data-jump="verdict"><b>${words[0]}</b><span>See why</span></a>` : ''}`;
@@ -122,6 +137,12 @@ document.addEventListener('click', e => {
   else if (b.id === 'sheet-done') $('#dialog').close();
   else if (b.id === 'trade-clear') { TR.moves = []; tradeChanged(); }
   else if (b.id === 'trade-link') copyTradeLink();
+  else if (d.forget) { const l = savedTrades(); l.splice(Number(d.forget), 1); saveLocal('tt-trades', l); render(); }
+  else if (b.id === 'trade-save') {
+    const l = savedTrades(), hash = tradeHash(), names = TR.teams.map(c => { const got = TR.moves.filter(m => m.to === c).map(m => (m.player ? tradePlayer(m)?.name : tradePick(m) && pickLabel(m.from, tradePick(m)).replace(/ \(.*/, '') + ' pick')).filter(Boolean); return `${teamNick(c)} get ${got.slice(0, 2).join(', ')}${got.length > 2 ? ` +${got.length - 2}` : ''}`; }).join(' / ');
+    if (!l.some(t => t.hash === hash)) saveLocal('tt-trades', [{ hash, name: names }, ...l].slice(0, 30));
+    render(); tradeSay('Saved below.');
+  }
   else if (b.id === 'trade-graphic') downloadTradeGraphic(b);
 });
 document.addEventListener('change', e => {
@@ -134,7 +155,6 @@ async function copyTradeLink() {
 }
 
 /* The downloadable graphic: 1080 x 1440 design saved at 1500 x 2000, like the Instagram templates. */
-const loadPhoto = src => new Promise(done => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => done(i); i.onerror = () => done(null); i.src = src; });
 async function drawTradeGraphic(result) {
   const codes = Object.keys(result.teams), n = codes.length, W = 1080, H = 1440, gap = 8, w = (W - gap * (n - 1)) / n;
   const best = codes.map(c => [...result.teams[c].ins].sort((a, b) => b.salary - a.salary)[0]);

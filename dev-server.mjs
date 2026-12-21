@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 if (existsSync('.env')) process.loadEnvFile('.env');
 const api = Object.fromEntries(await Promise.all(['instagram', 'league', 'headshot'].map(async n => [`/api/${n}`, (await import(`./api/${n}.js`)).GET])));
 const root = fileURLToPath(new URL('./site/dist', import.meta.url));
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpeg': 'image/jpeg', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpeg': 'image/jpeg', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
 const port = Number(process.env.PORT) || 8080;
 
 createServer(async (req, res) => {

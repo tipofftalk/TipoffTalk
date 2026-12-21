@@ -44,7 +44,7 @@ main:focus { outline: none; }
 .menu-open .top { position: fixed; }
 .menu-open #main-nav { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; justify-content: flex-end; padding: 96px var(--side) 30px; overflow-y: auto; }
 .menu-open .brand { position: relative; z-index: 2; }
-.menu-open #main-nav :is(a, button) { font: 900 min(17vw, 9.4svh)/.94 var(--tipoff-display); letter-spacing: -.015em; transform: scaleY(1.06); }
+.menu-open #main-nav :is(a, button) { font: 900 min(16vw, 7.9svh)/.94 var(--tipoff-display); letter-spacing: -.015em; transform: scaleY(1.06); }
 .menu-open #main-nav [aria-current] { color: var(--no); }
 
 /* Slides: full-width photo, team colour rising from the bottom, one headline.
@@ -92,7 +92,7 @@ main:focus { outline: none; }
 .block details p { margin: 6px 0 14px; color: #cfcfcf; }
 
 /* Games: two team panels with a white gap, like the trade graphics */
-.versus { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #fff; overflow: hidden; }
+.versus { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; background: #fff; overflow: hidden; }
 .half { position: relative; isolation: isolate; overflow: hidden; background: var(--team); height: 178px; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px 16px 44px; }
 .half .mark { position: absolute; z-index: -1; width: 220px; max-width: none; right: -44px; top: -46px; opacity: .92; }
 .half:first-child .mark { right: auto; left: -44px; }

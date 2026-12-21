@@ -30,6 +30,10 @@ function player(p) {
     salary: number(p.s26) || 0, years: [p.s26, p.s27, p.s28, p.s29, p.s30].map(number),
     options: (p.fills || []).map(f => ({ '#FFFF00': 'player', '#A2CA34': 'team', '#D99694': 'mutual' }[f] || null)),
   };
+  if (Number.isInteger(p.yos)) out.yos = p.yos;
+  // The first summer with no salary on the books, e.g. { year: 2027, type: 'UFA' }.
+  const free = [p.s27, p.s28, p.s29, p.s30].findIndex(v => /^[UR]FA/.test(v));
+  if (free >= 0) out.free = { year: 2027 + free, type: [p.s27, p.s28, p.s29, p.s30][free].slice(0, 3) };
   if (p.status === 'Two-Way') out.twoWay = true;
   if (p.agg_until) out.aggUntil = p.agg_until;
   // JJNBA also puts a date on players who were just traded. The CBA lets those be traded alone at once

@@ -8,9 +8,30 @@ async function loadTeam(code) {
   await Promise.all([
     get('games', `${api}/teams/${t[3]}/schedule?season=2027&seasontype=2`, d => d.events || []),
     get('injuries', `${api}/injuries?team=${t[3]}`, d => d.injuries || []),
+    get('ranks', 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byteam?season=2027&seasontype=2&limit=30', d => teamRanks(d)[t[3]] || []),
     get('news', `${api}/news?team=${t[3]}&limit=30`, d => teamStories(d, t[3])),
   ]);
   if (state.page === 'team' && state.arg === code) render();
+}
+
+/* Where each team ranks in the league, worked out from ESPN's team averages. */
+const RANKED = [['avgPoints', 'Points a game', 1], ['avgPoints', 'Points allowed', -1, true], ['fieldGoalPct', 'Field goal %', 1], ['threePointFieldGoalPct', 'Three-point %', 1], ['threePointFieldGoalPct', 'Threes allowed %', -1, true], ['avgAssists', 'Assists', 1], ['avgRebounds', 'Rebounds', 1], ['avgTurnovers', 'Turnovers', -1]];
+function teamRanks(d) {
+  const names = {}; for (const c of d.categories || []) if (c.names) names[c.name] ??= c.names;
+  const rows = (d.teams || []).map(t => { const v = { own: {}, opp: {} }; for (const c of t.categories || []) (names[c.name] || []).forEach((n, i) => { const side = v[/^opponent/i.test(c.displayName) ? 'opp' : 'own']; if (c.name !== 'differential') side[n] ??= c.values?.[i]; }); return { id: Number(t.team.id), v }; });
+  if (rows.length !== 30) throw new Error('Incomplete team stats');
+  return Object.fromEntries(rows.map(r => [r.id, RANKED.map(([k, label, dir, opp]) => { const at = x => x.v[opp ? 'opp' : 'own'][k], mine = at(r); return Number.isFinite(mine) && { label, value: mine.toFixed(1), rank: 1 + rows.filter(x => (at(x) - mine) * dir > 1e-6).length }; }).filter(Boolean)]));
+}
+function scheduleSection(code, games) {
+  if (!games.length) return '';
+  const months = Object.groupBy ? Object.groupBy(games, g => localDate(new Date(g.date)).slice(0, 7)) : games.reduce((o, g) => { (o[localDate(new Date(g.date)).slice(0, 7)] ||= []).push(g); return o; }, {}), now = localDate().slice(0, 7);
+  return `<section class="block"><h2 class="mid">Full schedule</h2>${Object.keys(months).sort().map(m => `<details ${m === now ? 'open' : ''}><summary>${dayName(m + '-15', { month: 'long' })}</summary><ul class="fixtures">${months[m].map(g => { const a = sides(g).find(x => x.code === code), b = sides(g).find(x => x.code !== code), p = phase(g); if (!a || !b) return ''; return `<li><a href="#game/${esc(g.id)}"><small>${esc(shortDate(g.date))}</small><b>${a.home ? 'vs' : 'at'} ${esc(teamShort(b.code))}</b><span class="${p === 'post' && a.won ? 'won' : ''}">${p === 'pre' ? esc(gameLabel(g)) : `${p === 'post' ? (a.won ? 'W' : 'L') : 'Live'} ${a.score}-${b.score}`}</span></a></li>`; }).join('')}</ul></details>`).join('')}</section>`;
+}
+/* Who plays where, by minutes. Not an official depth chart. */
+function depthSection(roster) {
+  const spots = [['Guards', /G/], ['Forwards', /F/], ['Centers', /^C/]], hurt = new Set((TEAM_PAGES[state.arg]?.injuries || []).filter(i => /^out/i.test(i.status)).map(i => playerKey(i.athlete?.displayName)));
+  const used = new Set(), groups = spots.map(([l, re]) => [l, roster.filter(p => p.stats && !used.has(p.id) && re.test(p.stats.position) && used.add(p.id)).sort((a, b) => b.stats.mpg - a.stats.mpg)]).filter(g => g[1].length);
+  return groups.length ? `<section class="block"><h2 class="mid">Who plays</h2><div class="depth">${groups.map(([l, ps]) => `<div><h3>${l}</h3><ol>${ps.slice(0, 7).map(p => `<li class="${hurt.has(playerKey(p.name)) ? 'out' : ''}"><a href="#savant/${esc(p.stats.id)}">${esc(p.name)}</a><span>${hurt.has(playerKey(p.name)) ? 'Out' : savFmt(p.stats.mpg)}</span></li>`).join('')}</ol></div>`).join('')}</div><p class="note">Sorted by minutes a game this season, including games for other teams. Not an official depth chart.</p></section>` : '';
 }
 
 function capPosition(t, rules) {
@@ -27,12 +48,12 @@ function moneySection(code) {
   if (!t) return '';
   const [title, text] = capPosition(t, rules), list = t.players.filter(p => !p.twoWay && p.salary).sort((a, b) => b.salary - a.salary), top = list[0].salary;
   const option = p => ({ player: 'player option', team: 'team option', mutual: 'mutual option' }[p.options[1]]);
-  const firsts = t.picks.filter(p => p.round === 1 && !/^no$/i.test(p.status)), seconds = t.picks.filter(p => p.round === 2 && !/^no$/i.test(p.status));
+  const firsts = t.picks.filter(p => p.round === 1), seconds = t.picks.filter(p => p.round === 2);
   return `<section class="block money">${headline(title, { lines: 2, max: 200 })}<p class="say">${esc(text)}${t.hardCap ? ` Hard capped at ${millions(t.hardCap === 1 ? rules.apron1 : rules.apron2)} this season.` : ''}</p>
 <div class="mega"><b>${millions(t.tax)}</b><small>Payroll<br>${esc(rules.season)}</small></div>
 <ul class="bars">${list.map(p => `<li style="--w:${(p.salary / top * 100).toFixed(1)}%"><b>${esc(p.name)}</b><span>${millions(p.salary)}</span><small>${esc(p.years[1] ? `Next season ${millions(p.years[1])}${option(p) ? `, ${option(p)}` : ''}` : 'Contract ends this summer')}</small></li>`).join('')}</ul>
 <p class="line"><a href="#trade/${code}">Trade with the ${esc(teamNick(code))}</a></p>
-<h2 class="mid">Draft picks</h2><ul class="picks">${firsts.map(p => `<li>${esc(pickLabel(code, p))}${/frozen/i.test(p.status) ? ' <small>Frozen, can\'t be traded</small>' : ''}</li>`).join('') || '<li>No first-round picks through 2033</li>'}</ul>${seconds.length ? `<details><summary>${seconds.length} second-rounders</summary><ul class="picks small">${seconds.map(p => `<li>${esc(pickLabel(code, p))}</li>`).join('')}</ul></details>` : ''}
+<h2 class="mid">Draft picks</h2><ul class="picks">${firsts.map(p => `<li>${esc(pickLabel(code, p))}${/^no/i.test(p.status) ? ' <small>Can\'t be traded right now</small>' : ''}</li>`).join('') || '<li>No first-round picks through 2033</li>'}</ul>${seconds.length ? `<details><summary>${seconds.length} second-rounders</summary><ul class="picks small">${seconds.map(p => `<li>${esc(pickLabel(code, p))}</li>`).join('')}</ul></details>` : ''}
 <p class="note">Salaries and picks from <a href="https://jjnba.com/" target="_blank" rel="noopener noreferrer">JJNBA</a>, updated ${esc(TRADE_DAY(LEAGUE.asOf))}. Compiled from public reports, not official team books.</p></section>`;
 }
 
@@ -48,13 +69,17 @@ function teamPage() {
 <div class="copy">${headline(esc(nick), { lines: nick.includes(' ') ? 2 : 1, max: 290, tag: 'h1', cls: 'shadow' })}<p class="line"><span>${s ? `${esc(s.overall)}, ${ordinal(Number(s.playoffSeed))} in the ${t[2]}` : esc(t[1])}</span><button data-fav="${code}">${state.fav.includes(code) ? 'Following' : 'Follow'}</button></p>${own?.credit ? `<small class="credit">${esc(own.credit)}</small>` : ''}</div></section>
 <div style="${teamStyle(code)}">
 ${s ? `<section class="block"><div class="mega wide"><b>${esc(s.overall)}</b><small>${ordinal(Number(s.playoffSeed))} in<br>the ${t[2]}</small></div><div class="stats">${bigStat(s['Last Ten Games'], 'Last 10')}${bigStat(s.streak, 'Streak')}${bigStat(s.Home, 'At home')}${bigStat(s.Road, 'On the road')}${bigStat(s.avgPointsFor, 'Points a game')}${bigStat(signed(s.differential), 'Point margin')}</div></section>` : ''}
+${page.ranks?.length ? `<section class="block"><h2 class="mid">Where they rank</h2><ul class="rank-list">${[...page.ranks].sort((a, b) => a.rank - b.rank).map(r => `<li class="${r.rank <= 5 ? 'peak' : ''}"><b>${ordinal(r.rank)}</b><span>${r.label}</span><small>${r.value}</small></li>`).join('')}</ul><p class="note">Out of 30, best to worst. From ESPN's team averages.</p></section>` : ''}
 ${next ? `<section class="block">${headline(phase(next) === 'in' ? 'On right now' : `Next: <em>${esc(teamNick(them(next).code))}</em>`, { lines: 2, max: 190 })}${versus(next, true)}<p class="line"><span>${esc(new Date(next.date).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}, ${me(next).home ? 'at home' : 'away'}</span></p></section>` : ''}
 ${star ? statSlide({ ...star.stats, team: code, nba: star.nba }, { kicker: `${nick.endsWith('s') ? nick + "'" : nick + "'s"} leading scorer` }) : ''}
 ${done.length ? `<section class="block"><h2 class="mid">Last five</h2><ul class="results">${done.slice(-5).reverse().map(g => { const a = me(g), b = them(g); return `<li class="${a.won ? 'won' : ''}"><a href="#game/${esc(g.id)}"><i>${a.won ? 'W' : 'L'}</i><b>${a.score}-${b.score}</b><span>${a.home ? 'vs' : 'at'} ${esc(teamNick(b.code))}</span><small>${esc(shortDate(g.date))}</small></a></li>`; }).join('')}</ul></section>` : ''}
+${scheduleSection(code, games)}
+${depthSection(roster)}
 ${page.injuries ? `<section class="block"><h2 class="mid">Injuries</h2>${page.injuries.length ? `<ul class="hurt">${page.injuries.map(i => `<li><b>${esc(i.athlete?.displayName)}</b><i>${esc(i.status)}</i><p>${esc(i.shortComment || '')}</p></li>`).join('')}</ul><p class="note">From ESPN's injury report.</p>` : '<p class="say">Nobody on ESPN\'s injury report.</p>'}</section>` : page.injuriesDown ? '<section class="block"><h2 class="mid">Injuries</h2><p class="note">ESPN\'s injury report isn\'t answering right now.</p></section>' : ''}
 ${roster.length ? `<section class="block"><h2 class="mid">The roster</h2></section><div class="roster" data-keep="roster">${roster.sort((a, b) => (b.stats?.ppg || 0) - (a.stats?.ppg || 0)).map(p => `<${p.stats ? `a href="#savant/${esc(p.stats.id)}"` : 'div'} class="man">${cutout({ ...p, head: p.stats?.head }, { tile: true })}<b>${esc(p.name)}</b><small>${esc([p.pos, p.twoWay ? 'two-way' : '', p.stats ? savFmt(p.stats.ppg) + ' points' : 'No stats yet'].filter(Boolean).join(' · '))}</small></${p.stats ? 'a' : 'div'}>`).join('')}</div>` : ''}
 ${sponsor ? `<section class="block sponsor"><small>Paid partnership</small><h2 class="mid">${esc(sponsor.name)}</h2><p class="say">${esc(sponsor.text)}</p><p class="line"><a href="${esc(safeUrl(sponsor.url))}" target="_blank" rel="sponsored noopener noreferrer">Visit ${esc(sponsor.name)}</a></p></section>` : ''}
 ${moneySection(code)}
+${(TOOL.moves || []).some(x => x.code === code) ? `<section class="block"><h2 class="mid">Latest moves</h2><ul class="moves">${TOOL.moves.filter(x => x.code === code).slice(0, 5).map(moveLine).join('')}</ul><p class="line"><a href="#moves">Around the league</a></p></section>` : ''}
 ${igSection({ team: code, limit: 6, title: 'Our posts' })}
 ${page.news?.length ? `<section class="block"><h2 class="mid">${esc(nick)} news</h2>${page.news.slice(0, 6).map(storyLine).join('')}</section>` : ''}
 </div>`;

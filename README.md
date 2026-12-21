@@ -8,7 +8,7 @@ Install [Node.js](https://nodejs.org) 20 or newer, then:
 
 ```sh
 npm run dev     # open http://localhost:8080
-npm test        # checks the trade rules, Instagram feed and tagging
+npm test        # checks the trade rules, stat checker, Instagram feed and tagging
 ```
 
 There is nothing else to install and no build step.
@@ -21,6 +21,10 @@ There is nothing else to install and no build step.
 | `site/dist/instagram-tags.js` | **Edit by hand:** fix how an Instagram post is tagged |
 | `site/dist/core.js` | Team colours, headlines, photos, live feeds |
 | `site/dist/app.js`, `team.js`, `savant.js`, `trade.js` | The pages |
+| `site/dist/game.js`, `player.js` | Game pages, shot charts, splits, career arcs |
+| `site/dist/tools.js`, `claims.js` | Trade finder, stat check, playoff picture, 65-game watch, rookies, free agents, picks, injuries, moves |
+| `site/dist/play.js` | The games: Who is that?, Call it, Who has more? |
+| `site/dist/cards.js` | The downloadable 3:4 graphics |
 | `site/dist/trade-engine.js` | The trade rules, with CBA section numbers |
 | `api/`, `server/` | Code that runs privately on Vercel: Instagram, cap data, player photos |
 | `docs/INSTAGRAM_SETUP.md` | How to connect Instagram |
@@ -33,6 +37,6 @@ There is nothing else to install and no build step.
 
 If a feed is down, the page says so. Nothing is filled in with made-up numbers.
 
-Each summer, update the cap numbers in `server/league.mjs` and the season year (`2027`) in `site/dist/savant.js` and `site/dist/team.js`.
+Each summer, update the cap numbers in `server/league.mjs` and the season year (`2027`). Search the `site/dist` folder and `server/league.mjs` for `2027` to find every spot.
 
 The old one-page site is still in `index.html` at the top level. It isn't used by the new site.
