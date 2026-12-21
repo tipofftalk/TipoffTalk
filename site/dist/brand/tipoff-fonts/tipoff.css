@@ -1,0 +1,76 @@
+/* TipoffTalk type family
+   The four Tipoff names are aliases for open-source fonts (SIL Open Font License 1.1).
+   Licenses are in /licenses. Font files are in /fonts. */
+
+@font-face { font-family: "Tipoff Display"; src: url("fonts/saira-extra-condensed-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Tipoff Display"; src: url("fonts/saira-extra-condensed-latin-800-normal.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "Tipoff Display"; src: url("fonts/saira-extra-condensed-latin-900-normal.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Tipoff Label";   src: url("fonts/anton-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Tipoff Stamp";   src: url("fonts/montserrat-latin-900-italic.woff2") format("woff2"); font-weight: 900; font-style: italic; font-display: swap; }
+@font-face { font-family: "Tipoff Text";    src: url("fonts/inter-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Tipoff Text";    src: url("fonts/inter-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Tipoff Text";    src: url("fonts/inter-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Tipoff Text";    src: url("fonts/inter-latin-800-normal.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
+
+:root {
+  --tipoff-display: "Tipoff Display", "Saira Extra Condensed", "Arial Narrow", sans-serif;
+  --tipoff-label:   "Tipoff Label", "Anton", "Impact", sans-serif;
+  --tipoff-stamp:   "Tipoff Stamp", "Montserrat", sans-serif;
+  --tipoff-text:    "Tipoff Text", "Inter", system-ui, sans-serif;
+}
+
+/* Headlines: big covers like WANTS OUT, REPORT, UNDERAPPRECIATED */
+.tipoff-headline {
+  font-family: var(--tipoff-display);
+  font-weight: 900;
+  text-transform: uppercase;
+  line-height: 0.8;
+  letter-spacing: -0.012em;
+  transform: scaleY(1.14);
+  transform-origin: top center;
+  color: #fff;
+}
+/* Hard offset shadow version (team colour) */
+.tipoff-headline--shadow { text-shadow: 9px 9px 0 var(--team, #c8102e); }
+/* Optional slant: skew each line separately so every line stays centred */
+.tipoff-headline--slant > span { display: block; transform: skewX(-9deg); }
+
+/* Polymarket-style heavy cover (DAMN / NOT AGAIN KAWHI) */
+.tipoff-heavy {
+  font-family: var(--tipoff-label);
+  text-transform: uppercase;
+  line-height: 0.97;
+  letter-spacing: -0.02em;
+  transform: scaleY(1.2);
+  transform-origin: top center;
+  color: #fff;
+  -webkit-text-stroke: 4px #fff;
+}
+
+/* Small caps lines: swipe cues, stat lines, pills ("AS A TEENAGER") */
+.tipoff-kicker {
+  font-family: var(--tipoff-display);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+/* Mock trade lists and team panels */
+.tipoff-label {
+  font-family: var(--tipoff-label);
+  text-transform: uppercase;
+  line-height: 1.06;
+}
+
+/* The MOCK TRADE / BREAKING band */
+.tipoff-stamp {
+  font-family: var(--tipoff-stamp);
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+
+/* Tweet cards, quote cards, body copy */
+.tipoff-text { font-family: var(--tipoff-text); font-weight: 500; line-height: 1.32; }
+.tipoff-text-name { font-family: var(--tipoff-text); font-weight: 800; font-style: italic; }

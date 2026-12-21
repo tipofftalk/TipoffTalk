@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="NBA scores, news, standings, player stats and teams.">
+<title>TipoffTalk</title>
+<link rel="icon" type="image/png" href="brand/tipoff-fonts/TT_logo.png">
+<link rel="stylesheet" href="brand/tipoff-fonts/tipoff.css"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="header"><div class="header-in">
+<button class="brand" data-nav="home" aria-label="TipoffTalk home"><img src="brand/tipoff-fonts/TT_logo.png" alt=""><span>TIPOFFTALK</span></button>
+<nav id="main-nav" aria-label="Primary navigation"><button data-nav="home" class="active">Home</button><button data-nav="scores">Scores</button><button data-nav="news">Feed</button><button data-nav="savant">Savant</button><button data-nav="standings">Standings</button><button data-nav="teams">Teams</button><button data-nav="shop">Shop</button></nav>
+<div class="header-actions"><button id="search-open" class="icon-btn" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button><button data-nav="saved" class="icon-btn" aria-label="Saved"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button><button id="mobile-menu" class="icon-btn" aria-label="Menu">☰</button></div>
+</div></header>
+<div class="scorebar"><div class="scorebar-inner"><div class="score-label">NBA<small id="today-label"></small></div><div id="ticker" class="ticker"><div class="ticker-note">Loading games…</div></div><button class="plain" data-nav="scores">All scores</button></div></div>
+<main id="main" class="main" tabindex="-1"></main>
+<footer><button data-nav="home" class="footer-brand"><img src="brand/tipoff-fonts/TT_logo.png" alt=""><strong>TIPOFFTALK</strong></button><div><button data-nav="news">News</button><button data-nav="scores">Scores</button><button data-nav="savant">Savant</button><button data-nav="teams">Teams</button><button data-nav="shop">Shop</button><a href="https://www.instagram.com/tipofftalk/" target="_blank" rel="noopener noreferrer">Instagram</a></div><small>© 2026 TipoffTalk. Independent basketball media. Not affiliated with the NBA.</small></footer>
+<dialog id="dialog"><div class="dialog-header"><strong id="dialog-title"></strong><button id="dialog-close" class="icon-btn" aria-label="Close">✕</button></div><div id="dialog-body"></div></dialog>
+<link rel="stylesheet" href="savant.css"><link rel="stylesheet" href="instagram.css"><script src="savant.js"></script><script src="instagram-tags.js"></script><script src="instagram.js"></script><script src="shop-config.js"></script><script src="app.js"></script></body></html>
