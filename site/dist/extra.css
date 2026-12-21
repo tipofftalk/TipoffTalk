@@ -101,18 +101,3 @@ button.half { width: 100%; border: 0; } button.half:disabled { cursor: default; 
   .versus.big.duel-pick .half { height: 600px; } .duel-pick .half .cutout { height: 400px; bottom: 130px; } #claim { font-size: 84px; } .moves p { font-size: 22px; }
   .same-age .duel td { font-size: 60px; }
 }
-
-/* The Critic */
-.critic .mega b { font-size: clamp(170px, 52vw, 330px); } .critic .mega small { font-size: 24px; max-width: 9em; }
-.slide.star.critic .mega b { color: #fff; } .critic .ghost.lone { opacity: .85; }
-.shots { display: grid; gap: 54px; } .shots b { display: block; font: 900 clamp(96px, 27vw, 170px)/.8 var(--tipoff-display); letter-spacing: -.02em; transform: scaleY(1.14); transform-origin: bottom; }
-.shots small { display: block; font: 20px/1.1 var(--tipoff-label); text-transform: uppercase; color: var(--ink); margin: 12px 0 8px; }
-.shots p { font-size: 20px; line-height: 1.35; max-width: 30em; } .credit-line { font: 24px/1.25 var(--tipoff-label); text-transform: uppercase; margin-top: 54px; max-width: 26em; }
-.critic-side { position: relative; overflow: hidden; isolation: isolate; background: linear-gradient(var(--team), color-mix(in srgb, var(--team) 55%, #000)); display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 90px var(--side) 22px; margin-top: 56px; }
-.critic-side .mark { position: absolute; z-index: -1; left: 50%; top: 50%; width: 320px; height: 320px; object-fit: contain; transform: translate(-50%, -50%); opacity: .35; }
-.critic-side h2, .critic-side b { font: 900 clamp(54px, 15vw, 120px)/.85 var(--tipoff-display); text-transform: uppercase; transform: scaleY(1.14); transform-origin: bottom; } .critic-side b { font-size: clamp(130px, 38vw, 240px); line-height: .78; }
-.report { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; margin: 30px calc(var(--side) * -1) 0; }
-.report a { position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: end; height: 138px; padding: 10px 12px; background: var(--team); }
-.report .mark { position: absolute; z-index: -1; right: -22px; top: -10px; width: 120px; height: 120px; object-fit: contain; opacity: .4; }
-.report b { font: 900 74px/.8 var(--tipoff-display); transform: scaleY(1.14); transform-origin: bottom; } .report small { font: 16px var(--tipoff-label); text-transform: uppercase; margin-top: 8px; }
-@media (min-width: 760px) { .shots { grid-template-columns: repeat(3, 1fr); gap: 40px; } .critic-side { padding-inline: max(var(--side), calc(50vw - 680px)); } .report { margin-inline: 0; grid-template-columns: repeat(10, 1fr); } }

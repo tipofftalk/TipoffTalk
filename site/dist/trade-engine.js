@@ -265,4 +265,3 @@ function checkTrade(league, trade) {
   result.verdict = verdicts.includes('empty') ? 'empty' : result.notes.some(n => n.level === 'fail') || verdicts.includes('fails') ? 'fails' : verdicts.includes('check') ? 'check' : 'works';
   return result;
 }
-globalThis.checkTrade = checkTrade; // lets the server use the same rules

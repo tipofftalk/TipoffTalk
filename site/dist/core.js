@@ -43,6 +43,10 @@ const dayName = (d, o = { weekday: 'long' }) => new Date(d + 'T12:00:00').toLoca
 const shortDate = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const tipTime = d => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+const plainName = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f.'’]/g, '').toLowerCase().replace(/ (jr|sr|ii|iii|iv)$/, '').trim();
+/* ESPN and the cap sheets spell a few names differently. This makes them match. */
+const NAME_FIXES = { 'emanuel sharpe': 'emanuel sharp', 'ronald holland': 'ron holland', 'herbert jones': 'herb jones', 'svi mykhailiuk': 'sviatoslav mykhailiuk', 'pelle larson': 'pelle larsson', 'nahshon hyland': 'bones hyland' };
+const playerKey = s => { const n = plainName(s).replace(/-/g, ' '); return NAME_FIXES[n] || n; };
 const millions = n => '$' + (n / 1e6).toFixed(1) + 'M';
 
 function img(url, cls = '', alt = '', fallback = '') {

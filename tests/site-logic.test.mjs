@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const read = f => readFileSync(new URL('../site/dist/' + f, import.meta.url), 'utf8');
 const noop = () => {};
 const ctx = vm.createContext({ document: { addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], fonts: { ready: { then: noop } } }, addEventListener: noop, requestAnimationFrame: noop, localStorage: { getItem: () => null, setItem: noop }, Intl, URL, console, state: { page: '' }, location: {} });
-for (const f of ['names.js', 'core.js', 'instagram-tags.js', 'savant.js', 'trade-engine.js', 'game.js', 'player.js', 'claims.js', 'team.js']) vm.runInContext(read(f), ctx);
+for (const f of ['core.js', 'instagram-tags.js', 'savant.js', 'trade-engine.js', 'game.js', 'player.js', 'claims.js', 'team.js']) vm.runInContext(read(f), ctx);
 const run = code => vm.runInContext(code, ctx);
 const plain = x => JSON.parse(JSON.stringify(x));
 
