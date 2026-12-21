@@ -17,12 +17,12 @@ There is nothing else to install and no build step.
 
 | Path | What it does |
 | --- | --- |
-| `site/dist/featured.js` | **Edit by hand:** the trade on the home page, your own team photos, paid spots |
+| `site/dist/featured.js` | **Edit by hand:** your own lead story and the trade on the home page, your own team photos, paid spots |
 | `site/dist/instagram-tags.js` | **Edit by hand:** fix how an Instagram post is tagged |
 | `site/dist/core.js` | Team colours, headlines, photos, live feeds |
 | `site/dist/app.js`, `team.js`, `savant.js`, `trade.js` | The pages |
 | `site/dist/game.js`, `player.js` | Game pages, shot charts, splits, career arcs |
-| `site/dist/tools.js`, `claims.js` | Trade finder, stat check, playoff picture, 65-game watch, rookies, free agents, picks, injuries, moves |
+| `site/dist/tools.js`, `claims.js` | Whose money matches, stat check, playoff picture, 65-game watch, rookies, free agents, injuries, latest trades |
 | `site/dist/play.js` | The games: Who is that?, Call it, Who has more? |
 | `site/dist/cards.js` | The downloadable 3:4 graphics |
 | `site/dist/trade-engine.js` | The trade rules, with CBA section numbers |

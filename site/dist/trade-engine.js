@@ -132,7 +132,7 @@ function checkTrade(league, trade) {
   const { rules } = league, date = trade.date;
   const result = { verdict: 'works', date, asOf: league.asOf, teams: {}, notes: [] };
   const report = Object.fromEntries(trade.teams.map(code => [code, { code, sends: 0, gets: 0, lines: [], outs: [], ins: [], picksOut: [], picksIn: [] }]));
-  const say = (code, level, text, rule) => report[code].lines.push({ level, text, ...(rule && { rule }) });
+  const say = (code, level, text, rule, big) => report[code].lines.push({ level, text, ...(rule && { rule }), ...(big && { big }) });
 
   if (trade.teams.length < 2) return { ...result, verdict: 'empty' };
   if (date > rules.deadline) result.notes.push({ level: 'fail', text: `The trade deadline is ${TRADE_DAY(rules.deadline)}. No trades with this season's contracts after that.` });
@@ -167,7 +167,7 @@ function checkTrade(league, trade) {
     if (!r.gets) { say(r.code, 'empty', 'Not getting anything yet.'); }
 
     for (const p of r.outs) {
-      if (p.until && p.until > date) say(r.code, 'fail', `${p.name} can't be traded until ${TRADE_DAY(p.until)}, because of when he signed his contract.`, 'CBA VII, 8(d) and 8(f)');
+      if (p.until && p.until > date) say(r.code, 'fail', `${p.name} can't be traded until ${TRADE_DAY(p.until)}, because of when he signed his contract.`, 'CBA VII, 8(d) and 8(f)', [TRADE_DAY(p.until), `${p.name} can be traded`]);
       if (p.ntc) say(r.code, 'check', `${p.name} has a no-trade clause, so he has to say yes.`);
       if (p.veto) say(r.code, 'check', `${p.name} can block any trade this season, so he has to say yes.`, 'CBA VII, 8(b)');
       if (p.nonGuaranteed && date < `${rules.deadline.slice(0, 4)}-01-08`) say(r.code, 'check', `${p.name}'s salary isn't fully guaranteed, so less of it may count for matching.`, 'CBA VII, 6(j)(6)');
@@ -196,7 +196,7 @@ function checkTrade(league, trade) {
     const money = TRADE_DOLLARS;
 
     if (e.capped) {
-      say(r.code, 'fail', `Hard capped at ${money(e.line)}. This trade would put them at ${money(after)}${Math.abs(team.apron - team.tax) > 50000 ? ' once possible bonuses are counted' : ''}, which is ${money(after - e.line)} too much.`, 'CBA VII, 2(e)');
+      say(r.code, 'fail', `Hard capped at ${money(e.line)}. This trade would put them at ${money(after)}${Math.abs(team.apron - team.tax) > 50000 ? ' once possible bonuses are counted' : ''}, which is ${money(after - e.line)} too much.`, 'CBA VII, 2(e)', [money(after - e.line), 'over their hard cap']);
     } else if (!match) {
       const over = after > rules.apron1;
       const ignoring = evaluate(false, true).match;
@@ -208,10 +208,10 @@ function checkTrade(league, trade) {
       } else if (!outSalary) {
         say(r.code, 'fail', `They're taking on ${money(inSalary)} without sending salary back, and they don't have the cap space or a trade exception big enough.`, 'CBA VII, 6(j)');
       } else if (over) {
-        say(r.code, 'fail', `They'd finish above the first apron (${money(rules.apron1)}), so they can't take back more than they send. They send ${money(outSalary)} and get ${money(inSalary)}.`, 'CBA VII, 2(e) row E');
+        say(r.code, 'fail', `They'd finish above the first apron (${money(rules.apron1)}), so they can't take back more than they send. They send ${money(outSalary)} and get ${money(inSalary)}.`, 'CBA VII, 2(e) row E', [money(inSalary - outSalary), 'more than they send out']);
       } else {
         const limit = matchingLimit(outSalary, rules, { expanded: true });
-        say(r.code, 'fail', inSalary > limit ? `Salaries don't match. For ${money(outSalary)} going out they can take back up to ${money(limit)}, and this is ${money(inSalary)}.` : `Salaries don't match. The players coming in don't fit any legal split of the ${money(outSalary)} going out.`, 'CBA VII, 6(j)(1)');
+        say(r.code, 'fail', inSalary > limit ? `Salaries don't match. For ${money(outSalary)} going out they can take back up to ${money(limit)}, and this is ${money(inSalary)}.` : `Salaries don't match. The players coming in don't fit any legal split of the ${money(outSalary)} going out.`, 'CBA VII, 6(j)(1)', inSalary > limit ? [money(inSalary - limit), 'too much coming back'] : null);
       }
     } else if (match.route === 'unknown') {
       say(r.code, 'check', 'This one has too many moving parts for us to check every way to match the salaries.');

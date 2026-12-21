@@ -28,7 +28,7 @@ function whoPage() {
   const won = g.tries.includes(a.id), over = won || g.tries.length >= 6;
   const clue = (ok, text) => `<span class="${ok ? 'yes' : ''}">${text}</span>`, arrow = (v, t, f = x => x) => clue(f(v) === f(t), `${f(v)}${f(v) === f(t) ? '' : Number(f(t)) > Number(f(v)) ? ' ↑' : ' ↓'}`);
   const rows = g.tries.map(id => all.find(p => p.id === id)).filter(Boolean).map(p => `<li><b>${esc(p.name)}</b><div class="clues">${clue(p.team === a.team, esc(teamShort(p.team)))}${clue(teamData(p.team)?.[2] === teamData(a.team)[2], teamData(p.team)?.[2] || '')}${clue(posGroup(p) === posGroup(a), posGroup(p))}${arrow(p.age, a.age)}${arrow(p.ppg, a.ppg, v => v.toFixed(0))}</div></li>`).join('');
-  return `<section class="slide star who ${over ? '' : 'hidden-man'}" style="${over ? teamStyle(a.team) : '--team:#d0112b;--trim:#fff'}">${over ? img(logo(a.team), 'ghost') : ''}${over ? cutout(a) : img(bigPhoto(leaguePlayer(a.name)?.nba || 0), 'cutout', 'Mystery player', a.head)}<i class="rise"></i><div class="copy">${headline(over ? esc(a.name) : 'Who is that?', { lines: 2, max: 190, tag: 'h1' })}${over ? `<p class="say">${won ? `Got it in ${g.tries.length}. Streak: ${g.streak}.` : 'Out of guesses. New one tomorrow.'}</p><p class="line"><button id="who-share">Share your score</button><a href="#savant/${esc(a.id)}">Player page</a></p><p id="who-say" role="status"></p>` : `<p class="say">Guess ${g.tries.length + 1} of 6</p>`}</div></section>
+  return `<section class="slide star who ${over ? '' : 'hidden-man'}" style="${over ? teamStyle(a.team) : '--team:#d0112b;--trim:#fff'}">${over ? img(logo(a.team), 'ghost') : ''}${over ? cutout(a) : img(bigPhoto(leaguePlayer(a.name)?.nba || 0), 'cutout', 'Mystery player', a.head)}<i class="rise"></i><div class="copy">${headline(over ? esc(a.name) : 'Who is that?', { lines: over ? 2 : 1, max: 190, tag: 'h1' })}${over ? `<p class="say">${won ? `Got it in ${g.tries.length}. Streak: ${g.streak}.` : 'Out of guesses. New one tomorrow.'}</p><p class="line"><button id="who-share">Share your score</button><a href="#savant/${esc(a.id)}">Player page</a></p><p id="who-say" role="status"></p>` : `<p class="say">Guess ${g.tries.length + 1} of 6</p>`}</div></section>
 <section class="block">${over ? '' : `<div class="sav-searchbar"><input class="find" type="search" id="who-search" autocomplete="off" placeholder="Your guess" aria-label="Your guess"><div id="who-results" class="sav-suggestions" hidden></div></div>`}${rows ? `<ul class="guesses">${rows}</ul><p class="note">Clues: team, conference, position, age, points a game. Green is a match. Arrows point to the answer.</p>` : '<p class="note">Any player averaging 12 points or more. Clues are team, conference, position, age and points a game.</p>'}</section>`;
 }
 function guessWho(id) {
@@ -90,12 +90,15 @@ async function gradePicks() {
   if (changed && state.page === 'play' && state.arg === 'picks') render();
 }
 const canPick = g => phase(g) === 'pre' && Date.parse(g.date) > Date.now() && !/postponed|canceled/i.test(gameLabel(g));
-function picksGame() {
-  const r = picksRecord(), games = state.today, mine = (games || []).filter(g => PLAY.picks[g.id]);
+function pickCard(g, big) {
   const half = (g, s) => { const p = PLAY.picks[g.id], open = canPick(g), on = p?.pick === s.code; return `<button class="half ${p && !on ? 'off' : ''}" data-game="${esc(g.id)}" data-side="${s.code}" aria-pressed="${on}" ${open ? '' : 'disabled'} style="${teamStyle(s.code)}">${img(logo(s.code), 'mark')}<b>${phase(g) === 'pre' ? esc(teamShort(s.code)) : s.score}</b><small>${on ? 'Your pick' : esc(s.record || teamShort(s.code))}</small></button>`; };
   const status = g => { const p = PLAY.picks[g.id]; return p?.won ? (p.won === p.pick ? 'You called it' : 'Missed it') : canPick(g) ? gameLabel(g) : p ? gameLabel(g) + ' · Locked' : gameLabel(g); };
+  return `<div class="versus ${big ? 'big' : ''} ${phase(g) === 'pre' ? '' : 'scored'}">${sides(g).map(s => half(g, s)).join('')}<span class="when ${phase(g) === 'in' ? 'live' : ''}">${esc(status(g))}</span></div>`;
+}
+function picksGame() {
+  const r = picksRecord(), games = state.today, mine = (games || []).filter(g => PLAY.picks[g.id]);
   return `<section class="block first">${headline('Call it', { lines: 1, max: 280, tag: 'h1' })}<div class="stats">${bigStat(`${r.w}-${r.l}`, 'Your record')}${r.w + r.l ? bigStat(Math.round(r.w / (r.w + r.l) * 100) + '%', 'Called right') : ''}</div><p class="say">Tap the winner. Picks lock at tipoff.</p></section>
-${!games ? '<p class="wait">Loading games</p>' : games.length ? `<div class="games">${games.map(g => `<div class="versus">${sides(g).map(s => half(g, s)).join('')}<span class="when ${phase(g) === 'in' ? 'live' : ''}">${esc(status(g))}</span></div>`).join('')}</div>` : empty(state.todayError ? 'Scores are down' : 'No games today', state.todayError ? 'Try again in a minute.' : 'Come back tomorrow.')}
+${!games ? '<p class="wait">Loading games</p>' : games.length ? `<div class="games">${games.map(g => pickCard(g)).join('')}</div>` : empty(state.todayError ? 'Scores are down' : 'No games today', state.todayError ? 'Try again in a minute.' : 'Come back tomorrow.')}
 <section class="block">${mine.length ? '<p class="line"><button id="picks-card">Download my picks</button></p>' : ''}<p class="note" id="picks-say" role="status">Just for fun. Saved on this phone or computer only.</p></section>`;
 }
 function picksCard() {
@@ -118,6 +121,8 @@ document.addEventListener('click', e => {
   else if (b.id === 'picks-card') picksCard();
   else if (b.id === 'scores-card') scoresCard();
 });
+/* On a phone, bring the guess box to the top so the names under it stay on screen. */
+document.addEventListener('focusin', e => { if (e.target.id === 'who-search' && innerWidth < 760) setTimeout(() => e.target.scrollIntoView({ block: 'start', behavior: 'smooth' }), 250); });
 document.addEventListener('input', e => {
   if (e.target.id !== 'who-search') return;
   const q = plainName(e.target.value), box = $('#who-results'), g = whoGame(); box.hidden = !q;

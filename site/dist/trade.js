@@ -43,7 +43,7 @@ function tradePoster({ band, credit, photos, gets }) {
 function assetRow(m) {
   const p = m.player ? tradePlayer(m) : tradePick(m), owner = !p && m.player ? leagueNow(m.player) : null;
   const label = p ? (m.player ? p.name : pickLabel(m.from, p)) : owner?.name || 'Unknown pick';
-  return `<li><b>${esc(label)}${m.player && p ? ` <small>${p.twoWay ? 'two-way' : millions(p.salary)}</small>` : ''}</b>${TR.teams.length > 2 ? `<label class="to">to <select data-to="${esc(moveKey(m))}" aria-label="Where ${esc(label)} goes">${TR.teams.filter(c => c !== m.from).map(c => `<option value="${c}" ${c === m.to ? 'selected' : ''}>${esc(teamNick(c))}</option>`).join('')}</select></label>` : ''}<button data-drop="${esc(moveKey(m))}" aria-label="Remove ${esc(label)}">✕</button></li>`;
+  return `<li><b>${esc(label)}${m.player && p ? ' ' + hurtTag(p.name) : ''}${m.player && p ? ` <small>${p.twoWay ? 'two-way' : millions(p.salary)}</small>` : ''}</b>${TR.teams.length > 2 ? `<label class="to">to <select data-to="${esc(moveKey(m))}" aria-label="Where ${esc(label)} goes">${TR.teams.filter(c => c !== m.from).map(c => `<option value="${c}" ${c === m.to ? 'selected' : ''}>${esc(teamNick(c))}</option>`).join('')}</select></label>` : ''}<button data-drop="${esc(moveKey(m))}" aria-label="Remove ${esc(label)}">✕</button></li>`;
 }
 const leagueNow = id => Object.values(LEAGUE.teams).flatMap(t => t.players).find(p => p.id === id);
 
@@ -71,32 +71,36 @@ const savedTrades = () => load('tt-trades', []).filter(t => t?.hash?.startsWith(
 function whyPanel(r) {
   const word = { works: 'Good to go', fails: 'Not allowed', check: 'Depends', empty: 'Not finished' }[r.verdict], rules = LEAGUE.rules;
   const line = r.apronAfter > rules.apron2 ? 'Over the second apron' : r.apronAfter > rules.apron1 ? 'Over the first apron' : r.taxAfter > rules.tax ? 'In the luxury tax' : r.capRoomAfter > 0 ? 'Under the cap' : 'Under the tax';
+  const broke = r.lines.find(l => l.level === 'fail')?.big, bonus = Math.abs(r.apronAfter - r.taxAfter) > 50000;
   return `<section class="why" style="${teamStyle(r.code)}">${img(logo(r.code), 'ghost')}<header><h3>${esc(teamNick(r.code))}</h3><b class="tag ${r.verdict}">${word}</b></header>
-<ul class="reasons">${r.lines.map(l => `<li class="${l.level}">${esc(l.text)}${l.rule ? ` <small>${esc(l.rule)}</small>` : ''}</li>`).join('')}</ul>
-<div class="stats">${bigStat(millions(r.outSalary), 'Salary out')}${bigStat(millions(r.inSalary), 'Salary in')}${bigStat(millions(r.taxAfter), 'Payroll after')}${bigStat(r.roster, 'Players after')}</div><p class="after">${line} after this trade.</p>${whatTheyGet(r).length ? `<h4>What it means for them</h4><ul class="gets">${whatTheyGet(r).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`;
+${broke ? `<div class="mega broke"><b>${esc(broke[0])}</b><small>${esc(broke[1])}</small></div>` : ''}<ul class="reasons">${r.lines.map(l => `<li class="${l.level}">${esc(l.text)}${l.rule ? ` <small>${esc(l.rule)}</small>` : ''}</li>`).join('')}</ul>
+<div class="stats">${bigStat(millions(r.outSalary), 'Salary out')}${bigStat(millions(r.inSalary), 'Salary in')}${bigStat(millions(r.taxAfter), 'Payroll after')}${bonus ? bigStat(millions(r.apronAfter), 'With possible bonuses, for the aprons') : ''}${bigStat(r.roster, 'Players after')}</div><p class="after">${line} after this trade.</p>${whatTheyGet(r).length ? `<h4>What it means for them</h4><ul class="gets">${whatTheyGet(r).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`;
 }
 
 function tradePage() {
   if (!LEAGUE) return '<section class="block first"><p class="wait">Loading salaries and picks</p></section>';
   const r = runTrade(), n = TR.teams.length, ready = r && r.verdict !== 'empty', words = ready && TRADE_WORDS[r.verdict];
   const stale = (Date.parse(localDate()) - Date.parse(LEAGUE.asOf)) / 864e5;
-  return `<div class="band page"><h1>Mock trade*</h1><small>*Checked against the NBA's trade rules</small></div>
-${stale > 3 ? `<p class="note warn">Salaries and picks were last updated ${esc(TRADE_DAY(LEAGUE.asOf))}. Newer moves aren't in here yet.</p>` : ''}
-<div class="sends" style="--n:${Math.min(n + (n < 4 ? 1 : 0), 4)}">${TR.teams.map(sendPanel).join('')}${n < 2 ? teamChooser(n) + (n ? '' : teamChooser(1)) : n < 4 ? teamChooser(n) : ''}</div>
-${n > 1 ? `<div class="block trade-tools"><label>Trade date <input type="date" id="trade-date" value="${TR.date}" min="${localDate()}" max="${LEAGUE.rules.deadline}"></label>${TR.moves.length ? '<button id="trade-clear">Start over</button>' : ''}</div>` : ''}
-${ready ? `<section class="verdict ${r.verdict}" id="verdict" aria-live="polite">${headline(words[0], { lines: 1, max: 330 })}${r.notes.map(x => `<p class="say">${esc(x.text)}</p>`).join('')}<div class="actions"><button id="trade-graphic">Download the graphic</button><button id="trade-link">Copy link</button><button id="trade-save">${savedTrades().some(t => t.hash === tradeHash()) ? 'Saved' : 'Save this trade'}</button></div><p id="trade-feedback" role="status"></p></section>
-<section class="block why-title"><h2 class="mid">${words[1]}</h2></section><div class="whys" style="--n:${n}">${Object.values(r.teams).map(whyPanel).join('')}</div>`
-    : r ? `<div class="block"><p class="say">${esc(Object.values(r.teams).filter(t => t.verdict === 'empty').map(t => 'The ' + teamNick(t.code)).join(' and '))} still ${Object.values(r.teams).filter(t => t.verdict === 'empty').length > 1 ? 'have' : 'has'} to give and get something.</p></div>`
-    : `<div class="block"><p class="line"><a href="#swaps">Not sure? Find a trade for any player</a></p><p class="say">${n < 2 ? 'Pick at least two teams. We\'ll tell you if the trade is legal, and why.' : 'Add what each team is sending.'}</p></div>`}
+  const first = ready && r.verdict === 'fails' && (r.notes.find(x => x.level === 'fail')?.text || Object.values(r.teams).map(t => [t, t.lines.find(l => l.level === 'fail')]).filter(x => x[1]).map(([t, l]) => `${teamNick(t.code)}: ${l.text}`)[0]);
+  const also = ready ? r.notes.map(x => x.text).filter(x => x !== first) : [], more = n > 1 ? `<div class="sends extra">${n < 4 ? teamChooser(n) : ''}</div><div class="block trade-tools"><label>Trade date <input type="date" id="trade-date" value="${TR.date}" min="${localDate()}" max="${LEAGUE.rules.deadline}"></label>${TR.moves.length ? '<button id="trade-clear">Start over</button>' : ''}</div>` : '';
+  const warn = stale > 3 ? `<p class="note warn">Salaries and picks were last updated ${esc(TRADE_DAY(LEAGUE.asOf))}. Newer moves aren't in here yet.</p>` : '';
+  const f = FEATURED_TRADE, start = !n ? `<section class="block first">${headline('Make a trade', { lines: 1, max: 260, tag: 'h1' })}<p class="say">Pick the teams, move the players. We tell you if the league would allow it, and why.</p><div class="actions"><button data-choose="1">Build yours</button></div></section>${f ? `<section class="block trade-story">${tradePoster({ band: f.band, credit: f.date, photos: f.photos, gets: f.gets })}<p class="line"><span>This one really happened</span><a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">Source: ${esc(f.source)}</a></p></section>` : ''}` : '';
+  return `${start || `<div class="band page"><h1>Mock trade*</h1><small>*Checked against the NBA's trade rules</small></div>`}${warn}
+${n ? `<div class="sends" style="--n:2">${TR.teams.map(sendPanel).join('')}${n < 2 ? teamChooser(n) : ''}</div>` : ''}
+${ready ? `<section class="verdict ${r.verdict}" id="verdict" aria-live="polite">${headline(words[0], { lines: 1, max: 330 })}${[first, ...also].filter(Boolean).map(x => `<p class="say">${esc(x)}</p>`).join('')}</section>
+<div class="whys" style="--n:${n}">${Object.values(r.teams).map(whyPanel).join('')}</div>
+<section class="block"><div class="actions"><button id="trade-graphic">Download the graphic</button><button id="trade-link">Copy link</button><button id="trade-save">${savedTrades().some(t => t.hash === tradeHash()) ? 'Saved' : 'Save this trade'}</button></div><p id="trade-feedback" role="status"></p></section>${more}`
+    : r ? `<div class="block"><p class="say">${esc(Object.values(r.teams).filter(t => t.verdict === 'empty').map(t => 'The ' + teamNick(t.code)).join(' and '))} still ${Object.values(r.teams).filter(t => t.verdict === 'empty').length > 1 ? 'have' : 'has'} to give and get something.</p></div>${more}`
+    : n ? `<div class="block"><p class="say">${n < 2 ? 'Now pick who they trade with.' : 'Add what each team is sending.'}</p></div>${more}` : ''}
 ${savedTrades().length ? `<section class="block"><h2 class="mid">Your trades</h2><ul class="saved-trades">${savedTrades().map((t, i) => `<li><a href="${esc(t.hash)}">${esc(t.name)}</a><button data-forget="${i}" aria-label="Delete ${esc(t.name)}">✕</button></li>`).join('')}</ul><p class="note">Saved on this phone or computer only.</p></section>` : ''}
 <div class="block"><details><summary>How this works</summary><p>We check salary matching, cap space, trade exceptions, aprons, hard caps, how recently a player signed or was traded, trade bonuses, roster size, pick ownership and the Stepien rule. The rules come from the 2023 collective bargaining agreement. It's our reading, not an official NBA ruling.</p><p>We can't see everything. Unusual contract bonuses, unlisted pick protections and deals announced in the last few hours can change the answer.</p></details>
-<p class="note">Salaries and picks from <a href="https://jjnba.com/" target="_blank" rel="noopener noreferrer">JJNBA</a> by Jeremiah Thomas (CC BY 4.0), updated ${esc(TRADE_DAY(LEAGUE.asOf))}. <a href="https://nbpa.com/cba" target="_blank" rel="noopener noreferrer">Read the CBA</a></p></div>
+<p class="note">Salaries and picks from <a href="https://jjnba.com/" target="_blank" rel="noopener noreferrer">JJNBA</a> by Jeremiah Thomas (CC BY 4.0), updated ${esc(TRADE_DAY(LEAGUE.asOf))}. <a href="https://nbpa.com/cba" target="_blank" rel="noopener noreferrer">Read the CBA</a></p></div>${moreLinks(['swaps', 'freeagents', 'moves'])}
 ${ready ? `<a class="verdict-bar ${r.verdict}" href="#verdict" data-jump="verdict"><b>${words[0]}</b><span>See why</span></a>` : ''}`;
 }
 
 /* Choosing a team, a player or a pick */
 function chooseTeam() {
-  dialog('Pick a team', `<div class="team-grid">${teams.filter(t => !TR.teams.includes(t[0])).map(t => `<button class="team-panel" data-add-team="${t[0]}" style="${teamStyle(t[0])}">${img(logo(t[0]), 'mark')}<b>${esc(teamNick(t[0]))}</b></button>`).join('')}</div>`);
+  dialog('Pick a team', `<div class="team-grid">${teams.filter(t => !TR.teams.includes(t[0])).map(t => `<button class="team-panel" data-add-team="${t[0]}" style="${teamStyle(t[0])}">${img(logo(t[0]), 'mark')}<b>${esc(teamShort(t[0]))}</b></button>`).join('')}</div>`);
 }
 function lockNote(p) {
   if (p.until > TR.date) return `Can't be traded until ${TRADE_DAY(p.until)}`;
@@ -109,7 +113,7 @@ function openSheet(code) {
   const t = LEAGUE.teams[code], on = id => TR.moves.some(m => moveKey(m) === id);
   const item = (id, attr, label, side, note, blocked) => `<li><button ${attr}="${esc(id)}" aria-pressed="${on(id)}" class="${blocked ? 'blocked' : ''}"><b>${esc(label)}</b><span>${esc(side)}</span>${note ? `<small>${esc(note)}</small>` : ''}</button></li>`;
   const list = TR.tab === 'players'
-    ? [...t.players].sort((a, b) => !!a.twoWay - !!b.twoWay || b.salary - a.salary).map(p => item(p.id, 'data-player', p.name, p.twoWay ? 'Two-way' : millions(p.salary), lockNote(p), p.until > TR.date)).join('')
+    ? [...t.players].sort((a, b) => !!a.twoWay - !!b.twoWay || b.salary - a.salary).map(p => item(p.id, 'data-player', p.name, p.twoWay ? 'Two-way' : millions(p.salary), [hurtOf(p.name)?.label, lockNote(p)].filter(Boolean).join('. '), p.until > TR.date)).join('')
     : t.picks.map(p => item(p.id, 'data-pick', pickLabel(code, p), '', /^no/i.test(p.status) ? "Can't be traded right now" : p.status !== 'Yes' ? 'Has conditions' : '', /^no/i.test(p.status))).join('');
   dialog(`${teamNick(code)} send`, `<div class="pick" role="group" aria-label="Show">${['players', 'picks'].map(x => `<button data-tab="${x}" aria-pressed="${x === TR.tab}">${x}</button>`).join('')}</div><ul class="assets">${list}</ul><button class="done" id="sheet-done">Done</button>`, teamStyle(code));
 }

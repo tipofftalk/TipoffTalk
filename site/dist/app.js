@@ -8,7 +8,7 @@ const state = {
 const scoreboard = date => fetchJSON(`${api}/scoreboard?dates=${date.replaceAll('-', '')}&limit=100`).then(d => d.events || []);
 async function refreshToday() {
   try { state.today = await scoreboard(localDate()); state.todayError = false; } catch { state.today ??= []; state.todayError = true; }
-  if (state.page === 'home') swap('tonight', tonight());
+  if (state.page === 'home') state.fav.length ? render() : swap('tonight', tonight());
   if (state.page === 'play' && state.arg === 'picks') { gradeWith(state.today); render(); }
 }
 /* The top scorer from the last finished night. */
@@ -35,6 +35,8 @@ async function refreshScores(date = state.date, quiet) {
 }
 /* No betting or fantasy content on TipoffTalk. */
 const unsafeStory = a => /\b(betting|bets?|wager|sportsbook|prop bet|fantasy|odds|gambl\w*|parlay|moneyline|spread picks)\b/i.test([a.headline, a.description, a.type, a.links?.web?.href].join(' '));
+/* Roundups and TV business aren't stories a fan came for. */
+const dullStory = a => /\b(buzz|roundup|tracker|power rankings|live updates|latest on|how to watch|RSNs?|media rights|broadcast\w*|lawsuit|legal|ownership|sale of)\b/i.test(a.headline || '');
 function story(a) {
   const cats = a.categories || [], own = type => cats.filter(c => c.type === type);
   const photo = (a.images || []).filter(i => i.width >= 1000 && /\.(jpe?g|png)/i.test(i.url)).sort((x, y) => y.width - x.width)[0];
@@ -44,7 +46,7 @@ function story(a) {
   const team = named[0] || (tagged.length <= 2 ? tagged[0] : null) || teamData(leaguePlayer(player)?.team);
   return { id: String(a.id), title: a.headline, date: a.published || a.lastModified, url: safeUrl(a.links?.web?.href), type: a.type, team: team?.[0] || '', player, photo: photo?.url || '', credit: photo?.credit || '' };
 }
-const cleanStories = d => (d.articles || []).filter(a => a.headline && a.type !== 'Media' && !unsafeStory(a)).map(story);
+const cleanStories = d => (d.articles || []).filter(a => a.headline && !['Media', 'Preview'].includes(a.type) && !/\/wnba\//.test(a.links?.web?.href || '') && !unsafeStory(a) && !dullStory(a)).map(story);
 /* League-wide stories are tagged with every team. A team page only wants stories about that team. */
 const teamStories = (d, id) => cleanStories({ articles: (d.articles || []).filter(a => { const ids = (a.categories || []).filter(c => c.type === 'team').map(c => c.teamId); return ids.length <= 3 && ids.includes(id); }) });
 async function refreshNews() {
@@ -58,13 +60,14 @@ async function refreshStandings() {
     if (rows.length !== 30) throw new Error();
     state.standings = Object.fromEntries(rows.map(r => [r.code, r])); state.standingError = false;
   } catch { state.standings ??= {}; state.standingError = true; }
-  if (['home', 'standings', 'teams', 'team', 'awards', 'playoffs', 'picks'].includes(state.page)) render();
+  if (['home', 'standings', 'teams', 'team', 'awards', 'playoffs'].includes(state.page)) render();
 }
 
 /* Stories */
+const lastName = name => name.replace(/\s+(Jr\.?|Sr\.?|II|III|IV)$/i, '').split(' ').pop();
 function paintTitle(a) {
   let html = esc(a.title);
-  const word = [a.player && a.player.split(' ').slice(-1)[0], a.team && teamNick(a.team)].find(w => w && html.includes(w));
+  const word = [a.player && lastName(a.player), a.team && teamNick(a.team)].find(w => w && html.includes(w));
   return word ? html.replace(word, `<em>${word}</em>`) : html;
 }
 function storySlide(a, tag = 'h2') {
@@ -86,7 +89,7 @@ function gameLabel(g) {
 }
 function versus(g, big) {
   const pre = phase(g) === 'pre';
-  return `<a class="versus ${big ? 'big' : ''}" href="#game/${esc(g.id)}" aria-label="${esc(sides(g).map(s => teamNick(s.code) + (pre ? '' : ' ' + s.score)).join(' at '))}, ${esc(gameLabel(g))}">${sides(g).map(s => `<span class="half ${phase(g) === 'post' && !s.won ? 'lost' : ''}" style="${teamStyle(s.code)}">${img(logo(s.code), 'mark')}<b>${pre ? esc(teamShort(s.code)) : s.score}</b><small>${esc(pre ? s.record : teamNick(s.code))}</small></span>`).join('')}<span class="when ${phase(g) === 'in' ? 'live' : ''}">${esc(gameLabel(g))}</span></a>`;
+  return `<a class="versus ${big ? 'big' : ''} ${pre ? '' : 'scored'}" href="#game/${esc(g.id)}" aria-label="${esc(sides(g).map(s => teamNick(s.code) + (pre ? '' : ' ' + s.score)).join(' at '))}, ${esc(gameLabel(g))}">${sides(g).map(s => `<span class="half ${phase(g) === 'post' && !s.won ? 'lost' : phase(g) === 'post' ? 'winner' : ''}" style="${teamStyle(s.code)}">${img(logo(s.code), 'mark')}<b>${pre ? esc(teamShort(s.code)) : s.score}</b><small>${esc(pre ? s.record : teamNick(s.code))}</small></span>`).join('')}<span class="when ${phase(g) === 'in' ? 'live' : ''}">${esc(gameLabel(g))}</span></a>`;
 }
 const wins = s => Number(s.record.split('-')[0]) || 0;
 function featuredGame(games) {
@@ -97,14 +100,17 @@ function featuredGame(games) {
 function tonight() {
   if (!state.today) return `<section class="block" id="tonight"><p class="wait">Loading tonight's games</p></section>`;
   if (!state.today.length) return `<section class="block" id="tonight">${headline(state.todayError ? 'Scores are down' : 'No games today', { lines: 1, max: 220 })}<p class="line"><a href="#scores">See other days</a></p></section>`;
-  const g = featuredGame(state.today), title = { in: 'On right now', pre: 'Tonight', post: 'Final' }[phase(g)];
+  // Your team's game already has its own spot above.
+  const others = state.today.filter(g => !sides(g).some(s => s.code === state.fav[0])), mine = others.length < state.today.length;
+  if (!others.length) return '<div id="tonight"></div>';
+  const g = featuredGame(others), title = { in: 'On right now', pre: mine ? 'Also tonight' : 'Tonight', post: 'Final' }[phase(g)];
   return `<section class="block" id="tonight">${headline(title, { lines: 1, max: 260 })}${versus(g, true)}<p class="line"><a href="#scores">${state.today.length > 1 ? `All ${state.today.length} games` : 'Scores'}</a></p></section>`;
 }
 
 /* One player, one huge number */
 function statSlide(p, { kicker, href = `#savant/${p.id}`, tag = 'h2' } = {}) {
   return `<section class="slide star" style="${teamStyle(p.team)}">${img(logo(p.team), 'ghost')}${cutout(p)}<i class="rise"></i>
-<div class="copy"><p class="kicker">${esc(kicker)}</p><a href="${href}">${headline(esc(p.name), { lines: 2, max: 170, tag })}</a>
+<div class="copy"><p class="kicker">${esc(kicker)}</p><a href="${href}">${headline(esc(p.name), { lines: 2, max: 170, tag })}</a>${SAV.year === 2027 ? hurtTag(p.name, true) : ''}
 <div class="mega"><b>${savFmt(p.ppg)}</b><small>Points<br>a game</small></div><div class="stats">${bigStat(savFmt(p.rpg), 'Rebounds')}${bigStat(savFmt(p.apg), 'Assists')}${bigStat(savFmt(p.ts, true), 'True shooting')}</div></div></section>`;
 }
 const regulars = () => SAV.currentData.filter(p => p.gp >= 10 && p.mpg >= 15 && Number.isFinite(p.ppg));
@@ -120,23 +126,41 @@ function bestSlide() {
   const s = sides(p.game), me = s.find(x => x.code === p.team), them = s.find(x => x.code !== p.team);
   return `<section class="slide star" style="${teamStyle(p.team)}">${img(logo(p.team), 'ghost')}${cutout(p)}<i class="rise"></i><div class="copy"><p class="kicker">Best of ${esc(dayName(p.day))} night</p><a href="#game/${esc(p.game.id)}">${headline(esc(p.name), { lines: 2, max: 170 })}</a><div class="mega"><b>${p.pts}</b><small>Points ${me.home ? 'vs' : 'at'}<br>${esc(teamShort(them.code))}</small></div><p class="line"><a href="#game/${esc(p.game.id)}">${me.won ? 'Won' : 'Lost'} ${me.score}-${them.score}. See the game</a></p></div></section>`;
 }
-const teamPanel = t => `<a class="team-panel" href="#team/${t[0]}" style="${teamStyle(t[0])}">${img(logo(t[0]), 'mark')}<b>${esc(teamNick(t[0]))}</b><small>${esc(state.standings?.[t[0]]?.overall || '')}</small></a>`;
+const teamPanel = t => `<a class="team-panel" href="#team/${t[0]}" style="${teamStyle(t[0])}">${img(logo(t[0]), 'mark')}<b>${esc(teamShort(t[0]))}</b><small>${esc(state.standings?.[t[0]]?.overall || '')}</small></a>`;
 
+/* The team you follow opens the home page: last result, who is out, what is next. */
+const loadMyTeam = () => { if (state.fav[0]) loadTeam(state.fav[0]); };
+function myTeam() {
+  const code = state.fav[0], page = TEAM_PAGES[code];
+  if (!code) return '';
+  const nick = teamNick(code), s = state.standings?.[code], games = page?.games || [], me = g => sides(g).find(x => x.code === code), them = g => sides(g).find(x => x.code !== code);
+  const last = games.filter(g => phase(g) === 'post').pop(), soon = games.find(g => phase(g) !== 'post'), next = state.today?.find(g => g.id === soon?.id) || soon;
+  const star = SAV.currentData.filter(p => p.team === code && p.gp >= 5 && hurtOf(p.name)?.kind !== 'out').sort((a, b) => b.ppg - a.ppg)[0], outs = hurtOn(code);
+  const ago = last && Math.round((Date.parse(localDate()) - Date.parse(localDate(new Date(last.date)))) / 864e5);
+  return `<section class="slide star mine" style="${teamStyle(code)}">${img(logo(code), 'ghost')}${star ? cutout(star) : ''}<i class="rise"></i><div class="copy"><p class="kicker">Your team${s ? `. ${esc(s.overall)}, ${ordinal(Number(s.playoffSeed))} in the ${teamData(code)[2]}` : ''}</p><a href="#team/${code}">${headline(esc(nick), { lines: 1, max: 200 })}</a>
+${last ? `<div class="mega score"><b>${me(last).score}-${them(last).score}</b></div><p class="line"><a href="#game/${esc(last.id)}">${me(last).won ? 'Beat' : 'Lost to'} the ${esc(teamNick(them(last).code))} ${ago === 0 ? 'today' : ago === 1 ? 'last night' : esc(dayName(localDate(new Date(last.date)), ago < 7 ? undefined : { month: 'short', day: 'numeric' }))}</a></p>` : page?.games === undefined ? '<p class="say">Loading their last game.</p>' : ''}</div></section>
+<div style="${teamStyle(code)}">${next ? `<section class="block">${headline(phase(next) === 'in' ? 'On right now' : localDate(new Date(next.date)) === localDate() ? 'Tonight' : `Next: ${esc(dayName(localDate(new Date(next.date)), Date.parse(next.date) - Date.now() < 6 * 864e5 ? undefined : { month: 'short', day: 'numeric' }))}`, { lines: 1, max: 260 })}${state.today?.includes(next) && canPick(next) ? `${pickCard(next, true)}<p class="say">${PLAY.picks[next.id] ? `You've got the ${esc(teamNick(PLAY.picks[next.id].pick))}. Locks at tipoff.` : 'Tap who wins.'}${picksRecord().w + picksRecord().l ? ` You're ${picksRecord().w}-${picksRecord().l}.` : ' We\'ll keep your record.'}</p>` : versus(next, true)}</section>` : ''}
+${outs.length ? `<section class="block"><h2 class="mid">Who is out</h2>${hurtList(outs.slice(0, 3))}${outs.length > 3 ? `<p class="line"><a href="#team/${code}">See all ${outs.length}</a></p>` : ''}</section>` : ''}</div>`;
+}
+
+/* The top of the home page: your pinned lead from featured.js, or the best game of the last finished night. */
+function leadSlide() {
+  const l = HOME_LEAD;
+  if (l) return `<section class="slide ${l.photo ? '' : 'no-photo'}" style="${teamStyle(l.team)}">${l.photo ? img(l.photo, 'photo') : img(logo(l.team), 'ghost')}<i class="rise"></i><div class="copy">${headline(esc(l.headline), { lines: innerWidth < 760 ? 4 : 3, max: 190 })}${l.take ? `<p class="say">${esc(l.take)}</p>` : ''}${l.link ? `<p class="line"><a href="${esc(l.link.startsWith('#') ? l.link : safeUrl(l.link))}">${esc(l.linkText || 'See more')}</a></p>` : ''}${l.credit ? `<small class="credit">${esc(l.credit)}</small>` : ''}</div></section>`;
+  if (state.best) return bestSlide();
+  const leader = regulars().sort((a, b) => b.ppg - a.ppg)[0];
+  return leader ? statSlide(leader, { kicker: 'Leading the league in scoring' }) : '<section class="slide loading"></section>';
+}
 function home() {
-  const withPhoto = (state.news || []).filter(a => a.photo).sort((a, b) => (b.type === 'HeadlineNews') - (a.type === 'HeadlineNews') || (!!b.team) - (!!a.team));
-  const [lead, second] = withPhoto, leader = regulars().sort((a, b) => b.ppg - a.ppg)[0];
-  const order = [...teams].sort((a, b) => state.fav.includes(b[0]) - state.fav.includes(a[0]));
+  const mine = myTeam(), list = (state.news || []).slice(0, 4), order = [...teams].sort((a, b) => state.fav.includes(b[0]) - state.fav.includes(a[0]));
   return `<h1 class="sr">TipoffTalk</h1>
-${lead ? storySlide(lead) : state.news ? '' : '<section class="slide loading"></section>'}
-${lead || !state.news ? '' : '<div class="under-top"></div>'}
+${mine}${leadSlide()}
 ${tonight()}
-${bestSlide()}
 ${igSection()}
 ${featuredTrade()}
-${leader ? statSlide(leader, { kicker: 'Leading the league in scoring' }) : ''}
-<section class="block">${toolLinks(PLAY_LINKS.slice(0, 1).concat([TOOLS[0], TOOLS[1]]))}<p class="line"><a href="#tools">All the tools</a><a href="#play">All the games</a></p></section>
-${second ? storySlide(second) : ''}
-<section class="block">${headline('Pick your team', { lines: 1, max: 260 })}</section><div class="team-row" data-keep="teams">${order.map(teamPanel).join('')}</div>`;
+<section class="block">${toolLinks(PLAY_LINKS.slice(0, 1).concat(TOOLS.slice(0, 2)))}</section>
+${list.length ? `<section class="block"><h2 class="mid">Around the league</h2>${list.map(storyLine).join('')}<p class="line"><a href="#news">More from ESPN</a></p></section>` : ''}
+<section class="block">${headline(mine ? 'All 30' : 'Pick your team', { lines: 1, max: 260 })}${mine ? '' : '<p class="say">Follow one and it opens this page every day.</p>'}</section><div class="team-row" data-keep="teams">${order.map(teamPanel).join('')}</div>`;
 }
 
 function scorePage() {
@@ -147,10 +171,11 @@ function scorePage() {
 ${!games ? '<p class="wait">Loading games</p>' : games.length ? `<div class="games">${games.map(g => versus(g)).join('')}</div><section class="block"><p class="line"><button id="scores-card">Download as a graphic</button></p><p class="note" id="scores-say" role="status"></p></section>` : state.scoreError ? empty('Scores are down', "ESPN's score feed isn't answering. Try again in a minute.") : empty('No games', 'Nobody plays this day. Try another one.')}`;
 }
 
+const standingsViews = on => `<div class="pick views">${[['standings', 'Table'], ['playoffs', 'If it ended today']].map(([p, l]) => `<a href="#${p}" ${p === on ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</div>`;
 function standingsPage() {
   const rows = Object.values(state.standings || {}).filter(r => teamData(r.code)[2] === state.conf).sort((a, b) => a.playoffSeed - b.playoffSeed);
-  return `<section class="block first">${headline(`The ${state.conf}`, { lines: 1, max: 260, tag: 'h1' })}<div class="pick" role="group" aria-label="Conference">${['East', 'West'].map(c => `<button data-conf="${c}" aria-pressed="${c === state.conf}">${c}</button>`).join('')}<a href="#playoffs">If it ended today</a></div></section>
-${rows.length ? `<ol class="ranks">${rows.map((r, i) => `<li style="${teamStyle(r.code)}">${i === 6 ? '<p>Play-in</p>' : i === 10 ? '<p>Out of it</p>' : ''}<a href="#team/${r.code}"><i>${esc(r.playoffSeed)}</i>${img(logo(r.code), 'mark')}<b>${esc(teamNick(r.code))}</b><span>${esc(r.wins)}-${esc(r.losses)}</span><small>${esc(r.streak)}</small><small>${r.gamesBehind === '-' || !r.gamesBehind ? 'First' : esc(r.gamesBehind) + ' back'}</small></a></li>`).join('')}</ol>` : state.standingError ? empty('Standings are down', "ESPN's feed isn't answering. Try again in a minute.") : '<p class="wait">Loading standings</p>'}`;
+  return `<section class="block first">${headline(`The ${state.conf}`, { lines: 1, max: 260, tag: 'h1' })}<div class="pick" role="group" aria-label="Conference">${['East', 'West'].map(c => `<button data-conf="${c}" aria-pressed="${c === state.conf}">${c}</button>`).join('')}</div>${standingsViews('standings')}</section>
+${rows.length ? `<ol class="ranks">${rows.map((r, i) => `<li style="${teamStyle(r.code)}">${i === 6 ? '<p>Play-in</p>' : i === 10 ? '<p>Outside looking in</p>' : ''}<a href="#team/${r.code}"><i>${esc(r.playoffSeed)}</i>${img(logo(r.code), 'mark')}<b>${esc(teamNick(r.code))}</b><span>${esc(r.wins)}-${esc(r.losses)}</span><small>${esc(r.streak)}</small><small class="back">${r.gamesBehind === '-' || !r.gamesBehind ? 'First' : esc(r.gamesBehind) + ' back'}</small></a></li>`).join('')}</ol>` : state.standingError ? empty('Standings are down', "ESPN's feed isn't answering. Try again in a minute.") : '<p class="wait">Loading standings</p>'}`;
 }
 
 const filteredTeams = () => teams.filter(t => t.join(' ').toLowerCase().includes(state.teamQuery.trim().toLowerCase())).sort((a, b) => state.fav.includes(b[0]) - state.fav.includes(a[0]));
@@ -158,10 +183,10 @@ const teamGrid = () => filteredTeams().map(teamPanel).join('') || empty('No team
 const teamsPage = () => `<section class="block first">${headline('All 30', { lines: 1, max: 300, tag: 'h1' })}<input class="find" id="team-search" type="search" placeholder="Find a team" aria-label="Find a team" value="${esc(state.teamQuery)}"></section><div class="team-grid" id="team-results">${teamGrid()}</div>`;
 
 function newsPage() {
-  const list = state.news || [], slides = list.filter(a => a.photo).slice(0, 6), rest = list.filter(a => !slides.includes(a));
+  const list = state.news || [], slides = list.filter(a => a.photo).slice(0, 1), rest = list.filter(a => !slides.includes(a)).slice(0, 8);
   if (!state.news) return '<section class="slide loading"></section>';
   if (!list.length) return `<div class="under-top"></div>${empty('News is down', "ESPN's feed isn't answering. Try again in a minute.")}`;
-  return `<h1 class="sr">NBA news</h1>${slides.map(a => storySlide(a)).join('')}${rest.length ? `<section class="block">${headline('More', { lines: 1, max: 220 })}${rest.map(storyLine).join('')}</section>` : ''}`;
+  return `<h1 class="sr">NBA news</h1>${slides.map(a => storySlide(a)).join('')}${rest.length ? `<section class="block">${headline('Around the league', { lines: 2, max: 220 })}${rest.map(storyLine).join('')}</section>` : ''}`;
 }
 function savedPage() {
   return `<section class="block first">${headline('Saved', { lines: 1, max: 260, tag: 'h1' })}${state.savedStories.length ? state.savedStories.map(storyLine).join('') : '<p class="note">Tap Save on a story and it lands here. Saved on this phone or computer only.</p>'}</section>
@@ -180,14 +205,17 @@ function searchResults(q) {
 }
 function dialog(title, body, style = '') { const d = $('#dialog'); d.style.cssText = style; $('#dialog-title').textContent = title; $('#dialog-body').innerHTML = body; if (!d.open) d.showModal(); }
 
+/* Which menu item lights up for pages that aren't in the menu. */
+const NAV_HOME = { playoffs: '#standings', swaps: '#trade', freeagents: '#trade', moves: '#trade', rookies: '#savant', awards: '#savant', injuries: '#savant', check: '#savant' };
 /* Showing pages. The address after # says which page, e.g. #team/TOR */
-const pages = { home, scores: scorePage, game: gamePage, news: newsPage, savant: savantPage, standings: standingsPage, teams: teamsPage, team: teamPage, trade: tradePage, saved: savedPage, tools: toolsPage, rookies: rookiesPage, awards: awardsPage, playoffs: playoffsPage, freeagents: freeAgentsPage, picks: picksPage, check: checkPage, swaps: swapsPage, moves: movesPage, injuries: injuriesPage, play: playPage };
+const pages = { home, scores: scorePage, game: gamePage, news: newsPage, savant: savantPage, standings: standingsPage, teams: teamsPage, team: teamPage, trade: tradePage, saved: savedPage, tools: toolsPage, rookies: rookiesPage, awards: awardsPage, playoffs: playoffsPage, freeagents: freeAgentsPage, check: checkPage, swaps: swapsPage, moves: movesPage, injuries: injuriesPage, play: playPage };
 function render() {
   const typing = document.activeElement?.closest('#main') && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'date' ? { id: document.activeElement.id, value: document.activeElement.value } : null;
   const main = $('#main'), rows = Object.fromEntries($$('[data-keep]').map(el => [el.dataset.keep, el.scrollLeft]));
   main.dataset.page = state.page;
   main.innerHTML = pages[state.page]();
   $$('[data-keep]').forEach(el => { el.scrollLeft = rows[el.dataset.keep] || 0; });
+  $$('.tabs-big').forEach(el => { const on = el.querySelector('[aria-current], [aria-pressed="true"]'); if (on && (on.offsetLeft < el.scrollLeft || on.offsetLeft + on.offsetWidth > el.scrollLeft + el.clientWidth)) el.scrollLeft = on.offsetLeft - 16; });
   fitHeadlines();
   // Live data can redraw the page while someone is typing. Give them their words back.
   const box = typing?.value && document.getElementById(typing.id);
@@ -196,24 +224,24 @@ function render() {
 function swap(id, html) { const el = document.getElementById(id); if (el) { el.outerHTML = html; fitHeadlines(); } }
 function route() {
   const [page, ...rest] = decodeURIComponent(location.hash.slice(1)).split('/');
-  const next = Object.hasOwn(pages, page) ? page : 'home', arg = rest.join('/');
+  const next = Object.hasOwn(pages, page) ? page : page === 'picks' ? 'teams' : 'home', tabbed = ['team', 'savant'].includes(next), tab = tabbed ? rest[1] || '' : '', arg = tabbed ? rest[0] || '' : rest.join('/');
   const changed = next !== state.page || arg !== state.arg;
-  Object.assign(state, { page: next, arg });
+  Object.assign(state, { page: next, arg, tab });
   if (next === 'team' && !teamData(arg)) { location.replace('#teams'); return; }
   document.body.classList.remove('menu-open'); $('#menu').setAttribute('aria-expanded', 'false');
   if ($('#dialog').open) $('#dialog').close();
-  if (next === 'savant' && arg) openSavant(arg);
+  if (next === 'savant') openSavant(arg, tab);
   if (next === 'trade') openTrade(arg);
   render();
   if (changed) scrollTo({ top: 0, behavior: 'instant' });
-  $$('#main-nav a').forEach(a => { const on = a.hash === '#' + next || (next === 'team' && a.hash === '#teams') || (next === 'game' && a.hash === '#scores') || (TOOLS.some(t => t[0] === next) && a.hash === '#tools'); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  const names = { home: 'TipoffTalk', team: teamData(arg)?.[1], trade: 'Trade machine', news: 'NBA news', game: 'Game', rookies: 'Rookie race', awards: '65-game watch', playoffs: 'Playoff picture', freeagents: 'Free agents', picks: 'Who owns the picks', check: 'Stat check', swaps: 'Find a trade', moves: 'Latest moves' };
+  $$('#main-nav a').forEach(a => { const on = a.hash === '#' + next || (next === 'team' && a.hash === '#teams') || (next === 'game' && a.hash === '#scores') || a.hash === NAV_HOME[next]; on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  const names = { home: 'TipoffTalk', team: teamData(arg)?.[1], trade: 'Trade machine', news: 'NBA news', game: 'Game', rookies: 'Rookie race', awards: '65-game watch', playoffs: 'Playoff picture', freeagents: 'Free agents', check: 'Stat check', swaps: 'Whose money matches', moves: 'Latest trades', savant: 'Players', tools: 'More' };
   document.title = next === 'home' ? names.home : `${names[next] || next[0].toUpperCase() + next.slice(1)} | TipoffTalk`;
   if (next === 'scores') refreshScores();
   if (next === 'game') loadGame(arg);
   if (next === 'team') { loadTeam(arg); if (!TOOL.moves) loadMoves(); }
   if (next === 'moves') loadMoves();
-  if (next === 'injuries') loadInjuries();
+  if (next === 'home') loadMyTeam();
   if (next === 'play' && arg === 'picks') gradePicks();
 }
 
@@ -226,7 +254,7 @@ document.addEventListener('click', e => {
     state.savedStories = isSaved(d.save) ? state.savedStories.filter(x => x.id !== d.save) : [a, ...state.savedStories].filter(Boolean).slice(0, 100);
     persist(); if (state.page === 'saved') render(); else $$(`[data-save="${CSS.escape(d.save)}"]`).forEach(x => { x.textContent = isSaved(d.save) ? 'Saved' : 'Save'; });
   } else if (d.fav) {
-    state.fav = state.fav.includes(d.fav) ? state.fav.filter(x => x !== d.fav) : [...state.fav, d.fav]; persist(); b.textContent = state.fav.includes(d.fav) ? 'Following' : 'Follow';
+    state.fav = state.fav.includes(d.fav) ? state.fav.filter(x => x !== d.fav) : [...state.fav, d.fav]; persist(); if (state.page === 'team') render(); else b.textContent = state.fav.includes(d.fav) ? 'Following' : 'Follow';
   } else if (d.day) refreshScores(d.day);
   else if (d.conf) { state.conf = d.conf; render(); }
   else if (b.id === 'menu') { const open = document.body.classList.toggle('menu-open'); b.setAttribute('aria-expanded', open); b.textContent = open ? 'Close' : 'Menu'; }
@@ -242,12 +270,16 @@ document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.ke
 addEventListener('hashchange', () => { $('#menu').textContent = 'Menu'; route(); });
 
 $$('[data-logo]').forEach(i => { i.src = brandLogo(); });
+/* The bar at the top slides away going down and comes back going up. */
+let lastY = 0;
+addEventListener('scroll', () => { const y = scrollY; if (Math.abs(y - lastY) < 6) return; document.body.classList.toggle('bar-away', y > lastY && y > 160); document.body.classList.toggle('bar-solid', y > 60); lastY = y; }, { passive: true });
 route();
 refreshLeague().then(() => { if (!['news', 'scores', 'saved'].includes(state.page)) { if (state.page === 'trade') openTrade(state.arg); render(); } });
-refreshToday().then(refreshBest); refreshNews(); refreshStandings(); refreshInstagram(); refreshSavant();
+refreshToday().then(refreshBest); refreshNews(); refreshStandings(); refreshInstagram(); refreshSavant(); loadInjuries();
 setInterval(() => {
   if (document.hidden) return;
   refreshToday();
+  if (Date.now() - TOOL.injuriesAt > 600000) loadInjuries();
   if (state.page === 'scores' && state.date === localDate()) refreshScores(state.date, true);
   if (state.page === 'game' && state.game.data && phase({ competitions: state.game.data.header?.competitions }) === 'in') loadGame(state.arg);
 }, 60000);

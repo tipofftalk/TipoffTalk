@@ -87,7 +87,7 @@ const gamesCard = ({ title, sub, games, note }) => async k => {
     [g.away, g.home].forEach((c, s) => {
       const left = s ? 543 : 0, off = g.pick && g.pick !== c;
       k.clip(left, y, 537, h - gap, () => { k.x.fillStyle = (TEAM_COLORS[c] || ['#222'])[0]; k.x.fillRect(left, y, 537, h - gap); k.ghost(art[i][s], s ? 955 : 125, mid, Math.min(190, h * 1.25), .95); if (off) { k.x.fillStyle = 'rgba(0,0,0,.72)'; k.x.fillRect(left, y, 537, h - gap); } });
-      k.tall(s ? g.homeText : g.awayText, s ? 625 : 455, mid + size * .41, size, { align: s ? 'left' : 'right', max: 230, color: off || (g.won && g.won !== c) ? 'rgba(255,255,255,.45)' : '#fff' });
+      k.tall(s ? g.homeText : g.awayText, s ? 625 : 455, mid + size * .41, size, { align: s ? 'left' : 'right', max: 230, color: off || (g.won && g.won !== c) ? off ? 'rgba(255,255,255,.45)' : 'rgba(255,255,255,.72)' : '#fff' });
     });
     if (g.middle) { k.x.font = '18px "Tipoff Label"'; const w = k.x.measureText(g.middle.toUpperCase()).width + 24; k.x.fillStyle = '#000'; k.x.fillRect(540 - w / 2, mid - 17, w, 34); k.small(g.middle, 540, mid + 7, 18, { align: 'center' }); }
   });

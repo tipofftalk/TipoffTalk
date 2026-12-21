@@ -1,5 +1,10 @@
 /* Things Jay picks by hand. Safe to edit. */
 
+/* Your own lead story at the top of the home page. While it is null, the site leads with the best game of the
+   last finished night. To pin one, copy this shape (only headline and team are required):
+     const HOME_LEAD = { team: 'TOR', headline: 'Your headline', take: 'Your one-line take.', link: '#team/TOR', linkText: 'See the team', photo: 'photos/raptors.jpg', credit: 'Photo: Your Name' }; */
+const HOME_LEAD = null;
+
 /* The trade shown on the home page. Set to null to hide it. */
 const FEATURED_TRADE = {
   band: 'BREAKING',

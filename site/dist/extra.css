@@ -101,3 +101,35 @@ button.half { width: 100%; border: 0; } button.half:disabled { cursor: default; 
   .versus.big.duel-pick .half { height: 600px; } .duel-pick .half .cutout { height: 400px; bottom: 130px; } #claim { font-size: 84px; } .moves p { font-size: 22px; }
   .same-age .duel td { font-size: 60px; }
 }
+
+/* Top bar: out of the way going down, back going up */
+.top { pointer-events: none; } .top > * { pointer-events: auto; }
+.top::before { content: ""; position: absolute; inset: 0 0 -26px; z-index: -1; background: linear-gradient(rgba(0, 0, 0, .94) 40%, transparent); opacity: 0; transition: opacity .2s; }
+.bar-solid .top::before { opacity: 1; } .bar-away:not(.menu-open) .top:not(:focus-within) { transform: translateY(-130%); }
+.menu-open .top { transform: none; }
+@media (prefers-reduced-motion: reduce) { .top { transition: none; } }
+
+/* Who is hurt: always the same red and yellow, never the team colour */
+.hurt-tag { display: inline-block; font: 400 15px/1 var(--tipoff-label); font-style: normal; text-transform: uppercase; letter-spacing: .03em; padding: 5px 8px 4px; margin-right: 7px; background: #ffc61a; color: #000; vertical-align: middle; }
+.hurt-tag.out { background: #d3122c; color: #fff; } :is(.slide, .man, .rank-man, .send) .hurt-tag.out { box-shadow: 0 0 0 2px #fff; margin-left: 2px; }
+.slide .hurt-tag { font-size: 18px; padding: 7px 10px 6px; margin: 12px 0 4px; } .hurt .hurt-tag { margin: 0; align-self: center; } .when-hurt.when-hurt { font: 400 15px/1 var(--tipoff-label); color: #fff; margin-right: 6px; }
+.send .hurt-tag { text-shadow: none; }
+
+/* Big tabs on team and player pages */
+.views a { color: #b5b5b5; text-decoration: none; font: 20px var(--tipoff-label); } .views [aria-current] { color: #fff; border-color: var(--ink, #fff); }
+.pick.tabs-big { margin-inline: auto; padding-inline: var(--side); } .tabs-big { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 22px var(--side) 0; gap: 26px; max-width: 1360px; margin-inline: auto; } .tabs-big::-webkit-scrollbar { display: none; }
+.tabs-big :is(a, button) { flex: none; font: 900 40px/1 var(--tipoff-display); text-transform: uppercase; letter-spacing: -.01em; min-height: 62px; border-bottom-width: 6px; }
+.tabs-big + .roster { margin-top: 28px; }
+.mega.score b { font-size: clamp(92px, 27vw, 220px); }
+.mega.broke { margin: 26px 0 4px; } .mega.broke { display: block; } .mega.broke b { display: block; font-size: clamp(76px, 22vw, 130px); text-transform: uppercase; } .mega.broke small { display: block; margin-top: 10px; padding: 0; }
+.sends.extra { margin-top: 56px; background: none; } .sends.extra .choose { min-height: 110px; } .sends.extra { grid-template-columns: 1fr; }
+.whys { margin-top: 40px; }
+.slide.star.who { --photo: 62vw; min-height: 0; } .who + .block { padding-top: 26px; } #who-search { scroll-margin-top: 20px; }
+.phone-only.ranks { margin-top: 18px; padding: 0; }
+@media (max-width: 759px) {
+  .rank-man .hurt-tag { font-size: 12px; padding: 3px 5px 2px; margin-right: 5px; }
+  .sav-view:has(.phone-only) { padding-top: 8px; display: flex; flex-direction: column; } .sav-view > .toolbar.sav-finder { order: 1; } .sav-view > .sav-settings { order: 2; }
+  .wide-only, .sav-table-wrap, .sav-finder > :not(#top-card) { display: none !important; }
+  .ranks a:not(.rank-man) { grid-template-columns: 38px 52px 1fr auto; } .ranks a:not(.rank-man) .back { display: block; grid-column: 3 / -1; margin-top: -2px; font-size: 15px; }
+}
+@media (min-width: 760px) { .phone-only { display: none !important; } .tabs-big :is(a, button) { font-size: 60px; min-height: 84px; } .slide.star.who { --photo: min(70vh, 700px); min-height: var(--photo); } .hurt-tag { font-size: 18px; } .slide .hurt-tag { font-size: 22px; } }

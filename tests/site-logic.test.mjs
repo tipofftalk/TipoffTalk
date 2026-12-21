@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const read = f => readFileSync(new URL('../site/dist/' + f, import.meta.url), 'utf8');
 const noop = () => {};
 const ctx = vm.createContext({ document: { addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], fonts: { ready: { then: noop } } }, addEventListener: noop, requestAnimationFrame: noop, localStorage: { getItem: () => null, setItem: noop }, Intl, URL, console, state: { page: '' }, location: {} });
-for (const f of ['core.js', 'instagram-tags.js', 'savant.js', 'trade-engine.js', 'game.js', 'player.js', 'claims.js', 'team.js']) vm.runInContext(read(f), ctx);
+for (const f of ['core.js', 'instagram-tags.js', 'savant.js', 'trade-engine.js', 'game.js', 'player.js', 'claims.js', 'tools.js', 'team.js']) vm.runInContext(read(f), ctx);
 const run = code => vm.runInContext(code, ctx);
 const plain = x => JSON.parse(JSON.stringify(x));
 
@@ -66,4 +66,24 @@ test('shots: free throws and plays with no location are left out', () => {
   const shot = (o = {}) => ({ shootingPlay: true, scoringPlay: true, scoreValue: 2, pointsAttempted: 2, type: { text: 'Jump Shot' }, team: { id: '13' }, participants: [{ athlete: { id: '1' } }], coordinate: { x: 25, y: 2 }, ...o });
   ctx.g = { plays: [shot(), shot({ pointsAttempted: 3, scoreValue: 3, coordinate: { x: 2, y: 3 } }), shot({ pointsAttempted: 1, type: { text: 'Free Throw - 1 of 2' } }), shot({ coordinate: { x: -214748340, y: -214748365 } }), shot({ shootingPlay: false })] };
   assert.deepEqual(plain(run('shotsIn(g).map(shotZone)')), ['At the rim', 'Corner threes']);
+});
+
+/* Injuries, trades and headlines */
+const app = read('app.js'), pull = re => app.match(re)[0];
+for (const re of [/^const unsafeStory = .*$/m, /^const dullStory = .*$/m, /^const lastName = .*$/m]) vm.runInContext(pull(re), ctx);
+const injury = (status, fantasy, note) => plain(run(`readInjury(${JSON.stringify({ athlete: { displayName: 'Test Player' }, status, shortComment: note, date: '2026-12-10T20:24Z', details: { type: 'Knee', fantasyStatus: { description: fantasy } } })}, 'DET')`));
+test('an injury tag never shouts Out when the report says questionable', () => {
+  assert.deepEqual([injury('Out', 'GTD', "Boozer (ankle) is listed as questionable for Monday's game.")].map(i => [i.kind, i.label]), [['maybe', 'Questionable']]);
+  const out = injury('Out', 'OUT', 'Will miss at least two more weeks.'); assert.equal(out.kind, 'out'); assert.equal(out.label, 'Out'); assert.equal(out.date, '2026-12-10T20:24Z');
+  assert.equal(injury('Day-To-Day', 'GTD', '').label, 'Day-to-day');
+});
+test('each trade is listed once, and small moves are left out', () => {
+  const t = (id, date, description) => ({ team: { id }, date, description });
+  const list = [t(21, '2026-12-03', 'Acquired G Dejounte Murray and a pick from New Orleans in exchange for G Jalen Green.'), t(3, '2026-12-03', 'Acquired G Jalen Green from Phoenix Suns for G Dejounte Murray, a future second-round pick and a second-round pick swap.'), t(26, '2026-12-02', 'Signed G Cam Thomas to a rest-of-season contract. Waived C Tony Bradley.'), t(26, '2026-11-30', 'Signed G Cam Thomas to a rest-of-season contract. Waived C Tony Bradley.'), t(27, '2026-12-08', 'Signed F John Ukomadu to a two-way contract. Waived G Reece Beekman.')];
+  const got = plain(run(`oneEach(tidyMoves(${JSON.stringify(list)}), ['dejounte murray', 'jalen green', 'cam thomas'])`));
+  assert.equal(got.length, 2); assert.deepEqual(got[0].codes, ['PHX', 'NO']); assert.equal(got[1].text, 'Signed G Cam Thomas to a rest-of-season contract.');
+});
+test('headlines colour the last name, and roundups stay off the home page', () => {
+  assert.equal(run("lastName('Gary Trent Jr.')"), 'Trent'); assert.equal(run("lastName('Trey Murphy III')"), 'Murphy'); assert.equal(run("lastName('Luka Doncic')"), 'Doncic');
+  assert.equal(run("dullStory({headline:'NBA Buzz: Latest on trades, news, roster moves and intel'})"), true); assert.equal(run("dullStory({headline:'Tatum scores 36 as Celtics beat Wizards'})"), false);
 });
