@@ -1,5 +1,6 @@
 /* Tools: playoff picture, award watch, rookies, free agents, picks, stat check, swaps, injuries, moves. */
 const TOOLS = [
+  ['critic', 'The Critic', 'He grades players, teams and trades. He is not nice.'],
   ['swaps', 'Find a trade', 'Pick a player. See every straight-up swap that is legal today.'],
   ['check', 'Stat check', 'Paste a claim. Find out if it is true.'],
   ['playoffs', 'If it ended today', 'The playoff and play-in matchups right now.'],

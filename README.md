@@ -24,6 +24,7 @@ There is nothing else to install and no build step.
 | `site/dist/game.js`, `player.js` | Game pages, shot charts, splits, career arcs |
 | `site/dist/tools.js`, `claims.js` | Trade finder, stat check, playoff picture, 65-game watch, rookies, free agents, picks, injuries, moves |
 | `site/dist/play.js` | The games: Who is that?, Call it, Who has more? |
+| `server/critic.mjs`, `site/dist/critic.js` | The Critic: how he grades and what he says (server), and his page |
 | `site/dist/cards.js` | The downloadable 3:4 graphics |
 | `site/dist/trade-engine.js` | The trade rules, with CBA section numbers |
 | `api/`, `server/` | Code that runs privately on Vercel: Instagram, cap data, player photos |

@@ -134,7 +134,7 @@ ${bestSlide()}
 ${igSection()}
 ${featuredTrade()}
 ${leader ? statSlide(leader, { kicker: 'Leading the league in scoring' }) : ''}
-<section class="block">${toolLinks(PLAY_LINKS.slice(0, 1).concat([TOOLS[0], TOOLS[1]]))}<p class="line"><a href="#tools">All the tools</a><a href="#play">All the games</a></p></section>
+<section class="block">${toolLinks(PLAY_LINKS.slice(0, 1).concat(TOOLS.slice(0, 3)))}<p class="line"><a href="#tools">All the tools</a><a href="#play">All the games</a></p></section>
 ${second ? storySlide(second) : ''}
 <section class="block">${headline('Pick your team', { lines: 1, max: 260 })}</section><div class="team-row" data-keep="teams">${order.map(teamPanel).join('')}</div>`;
 }
@@ -181,7 +181,7 @@ function searchResults(q) {
 function dialog(title, body, style = '') { const d = $('#dialog'); d.style.cssText = style; $('#dialog-title').textContent = title; $('#dialog-body').innerHTML = body; if (!d.open) d.showModal(); }
 
 /* Showing pages. The address after # says which page, e.g. #team/TOR */
-const pages = { home, scores: scorePage, game: gamePage, news: newsPage, savant: savantPage, standings: standingsPage, teams: teamsPage, team: teamPage, trade: tradePage, saved: savedPage, tools: toolsPage, rookies: rookiesPage, awards: awardsPage, playoffs: playoffsPage, freeagents: freeAgentsPage, picks: picksPage, check: checkPage, swaps: swapsPage, moves: movesPage, injuries: injuriesPage, play: playPage };
+const pages = { home, scores: scorePage, game: gamePage, news: newsPage, savant: savantPage, standings: standingsPage, teams: teamsPage, team: teamPage, trade: tradePage, saved: savedPage, tools: toolsPage, rookies: rookiesPage, awards: awardsPage, playoffs: playoffsPage, freeagents: freeAgentsPage, picks: picksPage, check: checkPage, swaps: swapsPage, critic: criticPage, moves: movesPage, injuries: injuriesPage, play: playPage };
 function render() {
   const typing = document.activeElement?.closest('#main') && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'date' ? { id: document.activeElement.id, value: document.activeElement.value } : null;
   const main = $('#main'), rows = Object.fromEntries($$('[data-keep]').map(el => [el.dataset.keep, el.scrollLeft]));
@@ -207,11 +207,12 @@ function route() {
   render();
   if (changed) scrollTo({ top: 0, behavior: 'instant' });
   $$('#main-nav a').forEach(a => { const on = a.hash === '#' + next || (next === 'team' && a.hash === '#teams') || (next === 'game' && a.hash === '#scores') || (TOOLS.some(t => t[0] === next) && a.hash === '#tools'); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  const names = { home: 'TipoffTalk', team: teamData(arg)?.[1], trade: 'Trade machine', news: 'NBA news', game: 'Game', rookies: 'Rookie race', awards: '65-game watch', playoffs: 'Playoff picture', freeagents: 'Free agents', picks: 'Who owns the picks', check: 'Stat check', swaps: 'Find a trade', moves: 'Latest moves' };
+  const names = { home: 'TipoffTalk', team: teamData(arg)?.[1], trade: 'Trade machine', news: 'NBA news', game: 'Game', rookies: 'Rookie race', awards: '65-game watch', playoffs: 'Playoff picture', freeagents: 'Free agents', picks: 'Who owns the picks', check: 'Stat check', swaps: 'Find a trade', critic: 'The Critic', moves: 'Latest moves' };
   document.title = next === 'home' ? names.home : `${names[next] || next[0].toUpperCase() + next.slice(1)} | TipoffTalk`;
   if (next === 'scores') refreshScores();
   if (next === 'game') loadGame(arg);
   if (next === 'team') { loadTeam(arg); if (!TOOL.moves) loadMoves(); }
+  if (next === 'critic') loadCritic(arg);
   if (next === 'moves') loadMoves();
   if (next === 'injuries') loadInjuries();
   if (next === 'play' && arg === 'picks') gradePicks();
