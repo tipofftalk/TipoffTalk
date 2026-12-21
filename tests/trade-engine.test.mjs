@@ -1,0 +1,181 @@
+// The 8 trades from trade-machine/TRADE_MACHINE_NOTES.md, checked with cap data saved on December 21, 2026.
+// Where the CBA text gives a different answer from the notes, the test follows the CBA and says why.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
+const ctx = vm.createContext({});
+vm.runInContext(read('../site/dist/trade-engine.js'), ctx);
+const fresh = () => JSON.parse(read('./fixtures/league-2026-12-21.json'));
+const NOW = '2026-12-21';
+
+function trade(league, deals, date = NOW) {
+  const moves = [];
+  for (const [from, to, ...names] of deals) for (const n of names) {
+    if (typeof n === 'object') { moves.push({ from, to, ...n }); continue; }
+    const p = Object.values(league.teams).flatMap(t => t.players).find(x => x.name === n);
+    assert.ok(p, 'missing ' + n);
+    moves.push({ player: p.id, from, to });
+  }
+  return JSON.parse(JSON.stringify(ctx.checkTrade(league, { date, teams: [...new Set(deals.flatMap(d => [d[0], d[1]]))], moves })));
+}
+const text = (r, code) => r.teams[code].lines.map(l => l.text).join(' ');
+const pickOf = (league, code, year, round, desc) => ({ pick: league.teams[code].picks.find(p => p.year === year && p.round === round && p.desc.startsWith(desc)).id });
+
+// Puts the real trade back to how rosters and payrolls stood before it.
+function beforeGordonTrade() {
+  const L = fresh(), back = { DEN: ['Aaron Gordon', 'Zeke Nnaji'], LAC: ['Rui Hachimura', 'Derrick Jones Jr.', 'Kris Dunn'] };
+  for (const [home, names] of Object.entries(back)) {
+    const other = home === 'DEN' ? 'LAC' : 'DEN';
+    for (const n of names) {
+      const i = L.teams[other].players.findIndex(p => p.name === n), [p] = L.teams[other].players.splice(i, 1);
+      delete p.aggUntil;
+      L.teams[home].players.push(p);
+      for (const [c, sign] of [[home, 1], [other, -1]]) { L.teams[c].apron += sign * p.salary; L.teams[c].tax += sign * p.salary; L.teams[c].capRoom -= sign * p.salary; }
+    }
+  }
+  L.teams.DEN.tpes = L.teams.DEN.tpes.filter(t => t.from !== 'Aaron Gordon');
+  return L;
+}
+
+test('1. REAL: Gordon and Nnaji to the Clippers is legal', () => {
+  const L = beforeGordonTrade();
+  const r = trade(L, [['DEN', 'LAC', 'Aaron Gordon', 'Zeke Nnaji'], ['LAC', 'DEN', 'Rui Hachimura', 'Derrick Jones Jr.', 'Kris Dunn']], '2026-12-17');
+  assert.equal(r.verdict, 'works', JSON.stringify(r, null, 1));
+  assert.ok(r.teams.DEN.groups.every(g => g.players.length === 1), 'Denver can do it without combining salaries');
+  assert.ok(r.teams.DEN.apronBefore > L.rules.apron1 && r.teams.DEN.apronAfter < L.rules.apron2);
+});
+
+test('2. Randle to the Lakers for Vanderbilt and Grimes is legal, Brooklyn waives a player', () => {
+  const r = trade(fresh(), [['BKN', 'LAL', 'Julius Randle'], ['LAL', 'BKN', 'Jarred Vanderbilt', 'Quentin Grimes']]);
+  assert.equal(r.verdict, 'works', JSON.stringify(r, null, 1));
+  assert.match(text(r, 'BKN'), /waive a player/);
+  assert.ok(r.teams.LAL.taxAfter > 200428000 && r.teams.LAL.apronAfter < 209015000, 'above the tax, below the first apron');
+});
+
+test('3. Randle to Denver for Cam Johnson alone is illegal', () => {
+  const r = trade(fresh(), [['BKN', 'DEN', 'Julius Randle'], ['DEN', 'BKN', 'Cameron Johnson']]);
+  assert.equal(r.verdict, 'fails');
+  assert.match(text(r, 'DEN'), /first apron/);
+});
+
+test('3b. Adding Strawther and Spencer Jones: notes say legal, but Jones signed July 31 and is locked until Jan 15', () => {
+  const deal = [['BKN', 'DEN', 'Julius Randle'], ['DEN', 'BKN', 'Cameron Johnson', 'Julian Strawther', 'Spencer Jones']];
+  const now = trade(fresh(), deal);
+  assert.equal(now.verdict, 'fails');
+  assert.match(text(now, 'DEN'), /Spencer Jones can't be traded until Jan 15, 2027/);
+  const later = trade(fresh(), deal, '2027-01-15');
+  assert.equal(later.verdict, 'check'); // The money works. Jones can still block it.
+  assert.match(text(later, 'DEN'), /Spencer Jones can block any trade/);
+});
+
+test('3c. Kris Dunn instead of Spencer Jones is illegal, because he was just traded', () => {
+  const r = trade(fresh(), [['BKN', 'DEN', 'Julius Randle'], ['DEN', 'BKN', 'Cameron Johnson', 'Julian Strawther', 'Kris Dunn']]);
+  assert.equal(r.verdict, 'fails');
+  assert.match(text(r, 'DEN'), /Kris Dunn can't be combined/);
+});
+
+test('4. Randle to Houston for Eason and Adams: notes say legal, but Eason re-signed July 9 and is locked until Jan 15', () => {
+  const deal = [['BKN', 'HOU', 'Julius Randle'], ['HOU', 'BKN', 'Tari Eason', 'Steven Adams']];
+  const now = trade(fresh(), deal);
+  assert.equal(now.verdict, 'fails');
+  assert.match(text(now, 'HOU'), /Tari Eason can't be traded until Jan 15, 2027/);
+  const later = trade(fresh(), deal, '2027-01-15');
+  assert.equal(later.verdict, 'works', JSON.stringify(later, null, 1));
+  assert.match(text(later, 'HOU'), /luxury tax/);
+});
+
+test('5. Randle for Zion is legal, with only $262,533 to spare', () => {
+  const L = fresh();
+  const r = trade(L, [['BKN', 'NO', 'Julius Randle'], ['NO', 'BKN', 'Zion Williamson']]);
+  assert.equal(r.verdict, 'works', JSON.stringify(r, null, 1));
+  assert.equal(r.teams.BKN.groups[0].limit - 42166510, 262533);
+});
+
+test('6. Randle and Poole for Anthony Davis: notes say illegal, but Brooklyn can use cap space, so nothing is combined', () => {
+  const r = trade(fresh(), [['BKN', 'WSH', 'Julius Randle', 'Jordan Poole'], ['WSH', 'BKN', 'Anthony Davis']]);
+  assert.equal(r.verdict, 'works', JSON.stringify(r, null, 1));
+  assert.equal(r.teams.BKN.matchedBy, 'room');
+});
+
+test('6b. The two-month rule does stop Poole for a team without cap space', () => {
+  const L = fresh();
+  L.teams.BKN.capRoom = -30000000; L.teams.BKN.apron += 30166150;
+  const deal = [['BKN', 'WSH', 'Julius Randle', 'Jordan Poole'], ['WSH', 'BKN', 'Anthony Davis']];
+  assert.match(text(trade(L, deal), 'BKN'), /Jordan Poole can't be combined with other salaries until Feb 10, 2027/);
+  assert.equal(trade(L, deal, '2027-02-10').teams.BKN.verdict, 'works');
+});
+
+test("7. Denver can't trade Cleveland's 2031 first, because the Clippers own it", () => {
+  const L = fresh();
+  const r = trade(L, [['DEN', 'TOR', pickOf(L, 'LAC', 2031, 1, 'CLE')], ['TOR', 'DEN', pickOf(L, 'TOR', 2028, 2, 'Own')]]);
+  assert.equal(r.verdict, 'fails');
+  assert.match(text(r, 'DEN'), /belongs to the Los Angeles Clippers/);
+});
+
+test("8. Indiana can't trade Mathurin, because he's a Pelican", () => {
+  const r = trade(fresh(), [['IND', 'NO', 'Bennedict Mathurin'], ['NO', 'IND', 'Zion Williamson']]);
+  assert.equal(r.verdict, 'fails');
+  assert.match(text(r, 'IND'), /Mathurin isn't on this team.*New Orleans Pelicans/);
+});
+
+test('matching limits agree with the CBA formula and the hand-checked numbers', () => {
+  const rules = fresh().rules, limit = (out, o = { expanded: true }) => ctx.matchingLimit(out, rules, o);
+  assert.equal(limit(26382060), 35477769);
+  assert.equal(limit(27051724), 36147433);
+  assert.equal(limit(33333334), 42429043);
+  assert.equal(limit(58456566), 73320707); // 125% + $250K, rounded down to a whole dollar
+  assert.equal(limit(5000000), 10250000);
+  assert.equal(limit(5000000, { expanded: true, overFirstApron: true }), 5000000);
+  assert.equal(limit(5000000, {}), 5250000);
+  assert.equal(Math.round(7500000 * rules.cap / 136021000), rules.addOn); // 6(j)(1)(iv)
+});
+
+test('Stepien rule: Toronto has no 2031 first, so it cannot trade both 2030 or 2032', () => {
+  const L = fresh();
+  const r = trade(L, [['TOR', 'BKN', pickOf(L, 'TOR', 2030, 1, 'Own')], ['BKN', 'TOR', pickOf(L, 'BKN', 2030, 2, 'Own')]]);
+  assert.equal(r.verdict, 'fails');
+  assert.match(text(r, 'TOR'), /no first-round pick in 2030 and 2031/);
+});
+
+test('a hard-capped team cannot go over its line, and trades stop at the deadline', () => {
+  const L = fresh();
+  const r = trade(L, [['TOR', 'WSH', 'Jakob Poeltl'], ['WSH', 'TOR', 'Alex Sarr', 'Trae Young']]);
+  assert.match(text(r, 'TOR'), /Hard capped/);
+  assert.equal(trade(L, [['BKN', 'NO', 'Julius Randle'], ['NO', 'BKN', 'Zion Williamson']], '2027-02-12').verdict, 'fails');
+});
+
+test('three-team trades check every team', () => {
+  const r = trade(fresh(), [['BKN', 'NO', 'Julius Randle'], ['NO', 'WSH', 'Zion Williamson'], ['WSH', 'BKN', 'Trae Young']]);
+  assert.deepEqual(Object.keys(r.teams).sort(), ['BKN', 'NO', 'WSH']);
+  assert.ok(['works', 'check', 'fails'].includes(r.verdict));
+});
+
+test('a big, messy trade still finishes quickly', () => {
+  const L = fresh(), top = c => L.teams[c].players.filter(p => !p.twoWay && !p.until).slice(0, 8).map(p => p.name);
+  const start = Date.now();
+  trade(L, [['OKC', 'SAC', ...top('OKC')], ['SAC', 'OKC', ...top('SAC')]]);
+  assert.ok(Date.now() - start < 3000, `${Date.now() - start}ms`);
+});
+
+test("a half-built trade isn't called illegal yet", () => {
+  assert.equal(trade(fresh(), [['TOR', 'NO', 'R.J. Barrett']]).verdict, 'empty');
+});
+
+test('an unprotected first counts as a sure thing for the Stepien rule', () => {
+  const L = fresh();
+  const r = trade(L, [['TOR', 'BKN', pickOf(L, 'TOR', 2028, 1, 'Own')], ['BKN', 'TOR', pickOf(L, 'BKN', 2028, 2, '')]]);
+  assert.doesNotMatch(text(r, 'TOR'), /first-round pick in 2027/);
+});
+
+test('every team and every player can be checked without an error', () => {
+  const L = fresh(), codes = Object.keys(L.teams);
+  codes.forEach((a, i) => {
+    const b = codes[(i + 7) % codes.length], [p, q] = [a, b].map(c => L.teams[c].players[0]);
+    const r = ctx.checkTrade(L, { date: NOW, teams: [a, b], moves: [{ player: p.id, from: a, to: b }, { player: q.id, from: b, to: a }] });
+    assert.ok(['works', 'fails', 'check'].includes(r.verdict));
+    assert.doesNotMatch(JSON.stringify(r), /NaN|undefined/);
+  });
+});

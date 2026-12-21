@@ -1,0 +1,70 @@
+// Turns JJNBA's openly licensed cap sheets (CC BY 4.0, https://jjnba.com/methodology/) into the
+// small file the trade machine and team pages use.
+const SOURCE = 'https://jjnba.com/data';
+const FILES = ['teams', 'summary', 'draft', 'exceptions'];
+const CODES = {
+  'Atlanta Hawks': 'ATL', 'Boston Celtics': 'BOS', 'Brooklyn Nets': 'BKN', 'Charlotte Hornets': 'CHA', 'Chicago Bulls': 'CHI',
+  'Cleveland Cavaliers': 'CLE', 'Dallas Mavericks': 'DAL', 'Denver Nuggets': 'DEN', 'Detroit Pistons': 'DET', 'Golden State Warriors': 'GS',
+  'Houston Rockets': 'HOU', 'Indiana Pacers': 'IND', 'Los Angeles Clippers': 'LAC', 'Los Angeles Lakers': 'LAL', 'Memphis Grizzlies': 'MEM',
+  'Miami Heat': 'MIA', 'Milwaukee Bucks': 'MIL', 'Minnesota Timberwolves': 'MIN', 'New Orleans Pelicans': 'NO', 'New York Knicks': 'NY',
+  'Oklahoma City Thunder': 'OKC', 'Orlando Magic': 'ORL', 'Philadelphia 76ers': 'PHI', 'Phoenix Suns': 'PHX', 'Portland Trail Blazers': 'POR',
+  'Sacramento Kings': 'SAC', 'San Antonio Spurs': 'SA', 'Toronto Raptors': 'TOR', 'Utah Jazz': 'UTAH', 'Washington Wizards': 'WSH',
+};
+// Poison pill players are listed on JJNBA's restriction page but not flagged in its data files.
+const POISON_PILL = new Set(['Cason Wallace', 'Victor Wembanyama', 'Keyonte George']);
+
+// 2026-27 amounts: https://overtheapron.com/blog/nba-salary-cap-2026-27. Trade deadline: NBA.com key dates.
+export const RULES = {
+  season: '2026-27', cap: 164961000, tax: 200428000, apron1: 209015000, apron2: 221686000,
+  addOn: 9095709, cushion: 250000, deadline: '2027-02-11', minimums: [1357763, 2185116, 2449421],
+};
+
+// A pick's id is built from what the pick is, so shared trade links keep pointing at the same one.
+const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+const number = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+function player(p) {
+  const tr = p.tr || {};
+  const out = {
+    id: String(p.nba_id || p.name), nba: p.nba_id || null, name: p.name, pos: p.pos, age: number(p.age),
+    salary: number(p.s26) || 0, years: [p.s26, p.s27, p.s28, p.s29, p.s30].map(number),
+    options: (p.fills || []).map(f => ({ '#FFFF00': 'player', '#A2CA34': 'team', '#D99694': 'mutual' }[f] || null)),
+  };
+  if (p.status === 'Two-Way') out.twoWay = true;
+  if (p.agg_until) out.aggUntil = p.agg_until;
+  // JJNBA also puts a date on players who were just traded. The CBA lets those be traded alone at once
+  // (Art. VII, 6(j)(4)(i) only stops combining them), so only signing restrictions are kept here.
+  else if (tr.until) out.until = tr.until;
+  if (tr.kicker) out.kicker = tr.kicker;
+  if (tr.veto) out.veto = true;
+  if (tr.ntc) out.ntc = true;
+  if (p.ng?.[0]) out.nonGuaranteed = true;
+  if (POISON_PILL.has(p.name)) out.poison = true;
+  return out;
+}
+
+export function buildLeague({ teams, summary, draft, exceptions }) {
+  const league = { asOf: exceptions.as_of, source: { name: 'JJNBA', url: 'https://jjnba.com/', licence: 'CC BY 4.0' }, rules: RULES, teams: {} };
+  for (const [name, code] of Object.entries(CODES)) {
+    const t = teams[name], s = summary[name];
+    const apron = s?.apron_total?.[0], tax = s?.tax_total?.[0];
+    if (!t?.players?.length || !number(apron) || !number(tax) || !number(t.cap_space)) throw new Error(`incomplete data for ${name}`);
+    league.teams[code] = {
+      name, apron, tax, capRoom: t.cap_space, hardCap: { '1st Apron': 1, '2nd Apron': 2 }[t.hard_cap] || 0,
+      active: s.active, dead: s.dead,
+      players: t.players.map(player),
+      tpes: exceptions.tpes.filter(x => x.team === name && !x.expired).map(({ from, amount, expires }) => ({ from, amount, expires })),
+      picks: (draft[name] || []).map(p => ({ id: `${code}-${p.year}-${p.round}-${hash(p.desc)}`, year: p.year, round: p.round, desc: p.desc, status: p.tradeable || '' })),
+    };
+  }
+  return league;
+}
+
+export async function fetchLeague() {
+  const parts = await Promise.all(FILES.map(async f => {
+    const r = await fetch(`${SOURCE}/${f}.json`, { signal: AbortSignal.timeout(9000) });
+    if (!r.ok) throw new Error(`${f}: ${r.status}`);
+    return [f, await r.json()];
+  }));
+  return buildLeague(Object.fromEntries(parts));
+}

@@ -68,7 +68,7 @@ function igCard(post) {
   const tags = igTags(post), code = tags.teams[0], title = igTitle(post);
   const when = post.date ? new Date(post.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
   const type = { video: 'Video', carousel: 'Swipe' }[post.kind];
-  return `<a class="ig-card" href="${esc(safeUrl(post.permalink))}" target="_blank" rel="noopener noreferrer" style="--team:${savTeamColors[code] || '#fff'}">
+  return `<a class="ig-card" href="${esc(safeUrl(post.permalink))}" target="_blank" rel="noopener noreferrer" style="${teamStyle(code)}">
 <span class="ig-shot"><span class="ig-fallback" aria-hidden="true">${esc(title || 'See it on Instagram')}</span>${post.image ? `<img src="${esc(post.image)}" alt="${esc(post.alt || title || 'TipoffTalk Instagram post')}" loading="lazy" onerror="this.remove()">` : ''}${type ? `<b class="ig-type">${type}</b>` : ''}</span>
 <strong>${esc(title)}</strong><small>${esc([when, ...tags.teams.slice(0, 3)].filter(Boolean).join(' · '))}</small></a>`;
 }
@@ -77,7 +77,7 @@ function igCard(post) {
 function igSection({ team, player, limit = 12, title = 'Latest posts' } = {}) {
   const posts = IG.posts.filter(p => (!team || igTags(p).teams.includes(team)) && (!player || igTags(p).players.some(n => igPlain(n) === igPlain(player)))).slice(0, limit);
   if (!posts.length) return '';
-  return `<section class="ig" aria-label="${esc(title)} from TipoffTalk on Instagram"><header><h2>${esc(title)}</h2><a href="https://www.instagram.com/tipofftalk/" target="_blank" rel="noopener noreferrer">@tipofftalk</a></header><div class="ig-row">${posts.map(igCard).join('')}</div></section>`;
+  return `<section class="ig" aria-label="TipoffTalk on Instagram"><div class="block">${headline(esc(title), { lines: 1, max: 220 })}</div><div class="ig-row" data-keep="ig-${esc(team || player || 'home')}">${posts.map(igCard).join('')}</div><p class="line block"><a href="https://www.instagram.com/tipofftalk/" target="_blank" rel="noopener noreferrer">Follow @tipofftalk</a></p></section>`;
 }
 
 async function refreshInstagram() {
@@ -89,5 +89,5 @@ async function refreshInstagram() {
     IG.status = 'error';
   }
   IG.tagCache.clear();
-  if (IG.posts.length && ['home', 'savant'].includes(state.page)) render();
+  if (IG.posts.length && ['home', 'savant', 'team'].includes(state.page)) render();
 }

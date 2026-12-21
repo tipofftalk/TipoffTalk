@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const read = f => readFileSync(new URL('../site/dist/' + f, import.meta.url), 'utf8');
-const app = read('app.js');
+const core = read('core.js');
 const ctx = vm.createContext({});
-vm.runInContext(`${app.match(/^const teams=.*$/m)[0]}
+vm.runInContext(`${core.match(/^const teams=.*$/m)[0]}
 function teamData(c){return teams.find(t=>t[0]===c)}
 const SAV={currentData:[['Shai Gilgeous-Alexander','OKC'],['Luka Doncic','LAL'],['Luka Garza','BOS'],['Scottie Barnes','TOR'],['Derrick Jones Jr.','DEN'],['PJ Washington','DAL'],['Jamal Murray','DEN']].map(([name,team])=>({name,team}))};
 ${read('instagram-tags.js')}\n${read('instagram.js')}
