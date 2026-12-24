@@ -93,7 +93,7 @@ function tradePage() {
 ${n ? `<div class="sends" style="--n:2">${TR.teams.map(sendPanel).join('')}${n < 2 ? teamChooser(n) : ''}</div>` : ''}
 ${ready ? `<section class="verdict ${r.verdict}" id="verdict" aria-live="polite">${headline(words[0], { lines: 1, max: 330 })}${[first, ...also].filter(Boolean).map(x => `<p class="say">${esc(x)}</p>`).join('')}</section>
 <div class="whys" style="--n:${n}">${Object.values(r.teams).map(whyPanel).join('')}</div>
-<section class="block"><div class="actions"><button id="trade-graphic">Download the graphic</button><button id="trade-link">Copy link</button><button id="trade-save">${savedTrades().some(t => t.hash === tradeHash()) ? 'Saved' : 'Save this trade'}</button></div><p id="trade-feedback" role="status"></p></section>${more}`
+<section class="block"><div class="actions">${makeButton('trade')}<button id="trade-link">Copy link</button><button id="trade-save">${savedTrades().some(t => t.hash === tradeHash()) ? 'Saved' : 'Save this trade'}</button></div><p id="trade-feedback" role="status"></p></section>${more}`
     : r ? `<div class="block"><p class="say">${esc(Object.values(r.teams).filter(t => t.verdict === 'empty').map(t => 'The ' + teamNick(t.code)).join(' and '))} still ${Object.values(r.teams).filter(t => t.verdict === 'empty').length > 1 ? 'have' : 'has'} to give and get something.</p></div>${more}`
     : n ? `<div class="block"><p class="say">${n < 2 ? 'Now pick who they trade with.' : 'Add what each team is sending.'}</p></div>${more}` : ''}
 ${savedTrades().length ? `<section class="block"><h2 class="mid">Your trades</h2><ul class="saved-trades">${savedTrades().map((t, i) => `<li><a href="${esc(t.hash)}">${esc(t.name)}</a><button data-forget="${i}" aria-label="Delete ${esc(t.name)}">✕</button></li>`).join('')}</ul><p class="note">Saved on this phone or computer only.</p></section>` : ''}
@@ -156,7 +156,6 @@ document.addEventListener('click', e => {
     if (!l.some(t => t.hash === hash)) saveLocal('tt-trades', [{ hash, name: names }, ...l].slice(0, 30));
     render(); tradeSay('Saved below.');
   }
-  else if (b.id === 'trade-graphic') downloadTradeGraphic(b);
 });
 document.addEventListener('change', e => {
   if (e.target.dataset.to) { TR.moves.find(m => moveKey(m) === e.target.dataset.to).to = e.target.value; tradeChanged(); }
@@ -212,13 +211,4 @@ async function drawTradeGraphic(result) {
   x.fillText({ works: '*WORKS UNDER THE CBA', fails: `*NOT LEGAL ON ${TRADE_DAY(result.date).toUpperCase()}`, check: '*LEGAL WITH CONDITIONS' }[result.verdict] + '  ·  @TIPOFFTALK', W / 2, bandY + 134); x.letterSpacing = '0px';
   if (mark) { const h = 150; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 12; x.drawImage(mark, 40, 32, h * mark.width / mark.height, h); x.shadowBlur = 0; }
   return canvas;
-}
-async function downloadTradeGraphic(button) {
-  button.disabled = true; tradeSay('Making your graphic.');
-  try {
-    const canvas = await drawTradeGraphic(runTrade()), blob = await new Promise(done => canvas.toBlob(done, 'image/png'));
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `tipofftalk-mock-trade-${TR.teams.join('-').toLowerCase()}.png`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000); tradeSay('Saved to your downloads.');
-  } catch { tradeSay("The graphic didn't save. Try again."); }
-  button.disabled = false;
 }

@@ -108,10 +108,10 @@ function tonight() {
 }
 
 /* One player, one huge number */
-function statSlide(p, { kicker, href = `#savant/${p.id}`, tag = 'h2' } = {}) {
+function statSlide(p, { kicker, href = `#savant/${p.id}`, tag = 'h2', make = ['form', { id: p.id }] } = {}) {
   return `<section class="slide star" style="${teamStyle(p.team)}">${p.oldTeam ? '' : img(logo(p.team), 'ghost')}${cutout(p)}<i class="rise"></i>
 <div class="copy"><p class="kicker">${esc(kicker)}</p><a href="${href}">${headline(esc(p.name), { lines: 2, max: 170, tag })}</a>${SAV.year === 2027 ? hurtTag(p.name, true) : ''}
-<div class="mega"><b>${savFmt(p.ppg)}</b><small>Points<br>a game</small></div><div class="stats">${bigStat(savFmt(p.rpg), 'Rebounds')}${bigStat(savFmt(p.apg), 'Assists')}${Number.isFinite(p.ts) || !p.all ? bigStat(savFmt(p.ts, true), 'True shooting') : bigStat(savFmt(p.fgPct, true), 'Field goals')}</div></div></section>`;
+<div class="mega"><b>${savFmt(p.ppg)}</b><small>Points<br>a game</small></div><div class="stats">${bigStat(savFmt(p.rpg), 'Rebounds')}${bigStat(savFmt(p.apg), 'Assists')}${Number.isFinite(p.ts) || !p.all ? bigStat(savFmt(p.ts, true), 'True shooting') : bigStat(savFmt(p.fgPct, true), 'Field goals')}</div>${make ? `<p class="line">${makeButton(...make)}</p>` : ''}</div></section>`;
 }
 
 function featuredTrade() {
@@ -123,7 +123,7 @@ function bestSlide() {
   const p = state.best;
   if (!p) return '';
   const s = sides(p.game), me = s.find(x => x.code === p.team), them = s.find(x => x.code !== p.team);
-  return `<section class="slide star" style="${teamStyle(p.team)}">${img(logo(p.team), 'ghost')}${cutout(p)}<i class="rise"></i><div class="copy"><p class="kicker">Best of ${esc(dayName(p.day))} night</p><a href="#game/${esc(p.game.id)}">${headline(esc(p.name), { lines: 2, max: 170 })}</a><div class="mega"><b>${p.pts}</b><small>Points ${me.home ? 'vs' : 'at'}<br>${esc(teamShort(them.code))}</small></div><p class="line"><a href="#game/${esc(p.game.id)}">${me.won ? 'Won' : 'Lost'} ${me.score}-${them.score}. See the game</a></p></div></section>`;
+  return `<section class="slide star" style="${teamStyle(p.team)}">${img(logo(p.team), 'ghost')}${cutout(p)}<i class="rise"></i><div class="copy"><p class="kicker">Best of ${esc(dayName(p.day))} night</p><a href="#game/${esc(p.game.id)}">${headline(esc(p.name), { lines: 2, max: 170 })}</a><div class="mega"><b>${p.pts}</b><small>Points ${me.home ? 'vs' : 'at'}<br>${esc(teamShort(them.code))}</small></div><p class="line"><a href="#game/${esc(p.game.id)}">${me.won ? 'Won' : 'Lost'} ${me.score}-${them.score}. See the game</a></p><p class="line">${makeButton('receipt', { id: p.game.id, who: p.id })}</p></div></section>`;
 }
 const teamPanel = t => `<a class="team-panel" href="#team/${t[0]}" style="${teamStyle(t[0])}">${img(logo(t[0]), 'mark')}<b>${esc(teamShort(t[0]))}</b><small>${esc(state.standings?.[t[0]]?.overall || '')}</small></a>`;
 
@@ -167,14 +167,14 @@ function scorePage() {
   const title = state.date === localDate() ? 'Today' : state.date === localDate(new Date(Date.now() - 864e5)) ? 'Yesterday' : dayName(state.date);
   const games = state.games && [...state.games].sort((a, b) => ['in', 'pre', 'post'].indexOf(phase(a)) - ['in', 'pre', 'post'].indexOf(phase(b)));
   return `<section class="block first">${headline(title, { lines: 1, max: 260, tag: 'h1' })}<div class="day"><button data-day="${shift(-1)}">${dayName(shift(-1), { weekday: 'short' })}</button><label><span>${dayName(state.date, { month: 'long', day: 'numeric' })}</span><input type="date" id="gamedate" value="${state.date}" aria-label="Pick a date"></label><button data-day="${shift(1)}">${dayName(shift(1), { weekday: 'short' })}</button></div></section>
-${!games ? '<p class="wait">Loading games</p>' : games.length ? `<div class="games">${games.map(g => versus(g)).join('')}</div><section class="block"><p class="line"><button id="scores-card">Download as a graphic</button></p><p class="note" id="scores-say" role="status"></p></section>` : state.scoreError ? empty('Scores are down', "ESPN's score feed isn't answering. Try again in a minute.") : empty('No games', 'Nobody plays this day. Try another one.')}`;
+${!games ? '<p class="wait">Loading games</p>' : games.length ? `<div class="games">${games.map(g => versus(g)).join('')}</div><section class="block"><p class="line">${makeButton('scores')}</p></section>` : state.scoreError ? empty('Scores are down', "ESPN's score feed isn't answering. Try again in a minute.") : empty('No games', 'Nobody plays this day. Try another one.')}`;
 }
 
 const standingsViews = on => `<div class="pick views">${[['standings', 'Table'], ['playoffs', 'If it ended today']].map(([p, l]) => `<a href="#${p}" ${p === on ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</div>`;
 function standingsPage() {
   const rows = Object.values(state.standings || {}).filter(r => teamData(r.code)[2] === state.conf).sort((a, b) => a.playoffSeed - b.playoffSeed);
   return `<section class="block first">${headline(`The ${state.conf}`, { lines: 1, max: 260, tag: 'h1' })}<div class="pick" role="group" aria-label="Conference">${['East', 'West'].map(c => `<button data-conf="${c}" aria-pressed="${c === state.conf}">${c}</button>`).join('')}</div>${standingsViews('standings')}</section>
-${rows.length ? `<ol class="ranks">${rows.map((r, i) => `<li style="${teamStyle(r.code)}">${i === 6 ? '<p>Play-in</p>' : i === 10 ? '<p>Outside looking in</p>' : ''}<a href="#team/${r.code}"><i>${esc(r.playoffSeed)}</i>${img(logo(r.code), 'mark')}<b>${esc(teamNick(r.code))}</b><span>${esc(r.wins)}-${esc(r.losses)}</span><small>${esc(r.streak)}</small><small class="back">${r.gamesBehind === '-' || !r.gamesBehind ? 'First' : esc(r.gamesBehind) + ' back'}</small></a></li>`).join('')}</ol>` : state.standingError ? empty('Standings are down', "ESPN's feed isn't answering. Try again in a minute.") : '<p class="wait">Loading standings</p>'}`;
+${rows.length ? `<ol class="ranks">${rows.map((r, i) => `<li style="${teamStyle(r.code)}">${i === 6 ? '<p>Play-in</p>' : i === 10 ? '<p>Outside looking in</p>' : ''}<a href="#team/${r.code}"><i>${esc(r.playoffSeed)}</i>${img(logo(r.code), 'mark')}<b>${esc(teamNick(r.code))}</b><span>${esc(r.wins)}-${esc(r.losses)}</span><small>${esc(r.streak)}</small><small class="back">${r.gamesBehind === '-' || !r.gamesBehind ? 'First' : esc(r.gamesBehind) + ' back'}</small></a></li>`).join('')}</ol><section class="block"><p class="line">${makeButton('standings', { conf: state.conf })}</p></section>` : state.standingError ? empty('Standings are down', "ESPN's feed isn't answering. Try again in a minute.") : '<p class="wait">Loading standings</p>'}`;
 }
 
 const filteredTeams = () => teams.filter(t => t.join(' ').toLowerCase().includes(state.teamQuery.trim().toLowerCase())).sort((a, b) => state.fav.includes(b[0]) - state.fav.includes(a[0]));

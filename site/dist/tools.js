@@ -32,7 +32,7 @@ function rookiesPage() {
   if (!top) return pageTop('Rookie race') + empty('No rookies yet', 'Nobody has played 5 games.');
   return `${statSlide(top, { kicker: `Leads all rookies in ${label.toLowerCase()}`, tag: 'h1' })}<section class="block"><h2 class="mid">Rookie race</h2><div class="pick scroll" data-keep="rookies" role="group" aria-label="Sort by">${ROOKIE_STATS.map(([v, l]) => `<button data-rookie="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div></section>
 <ol class="ranks">${rows.slice(0, 20).map((p, i) => manRow({ n: i + 1, code: p.team, name: p.name, p, value: savFmt(p[k], k === 'ts'), small: `${teamShort(p.team)}, ${p.gp} games`, href: '#savant/' + p.id })).join('')}</ol>
-<div class="block"><p class="line"><button data-card="rookies">Download the top 10</button></p><p class="note" id="tool-say" role="status">Players in their first NBA season, with at least 5 games and 10 minutes a game. Someone who sat out a first year hurt can still count as a rookie for the award, and isn't listed here. This is a stat table, not a prediction.</p></div>`;
+<div class="block"><p class="line">${makeButton('rookies', { key: k })}</p><p class="note">Players in their first NBA season, with at least 5 games and 10 minutes a game. Someone who sat out a first year hurt can still count as a rookie for the award, and isn't listed here. This is a stat table, not a prediction.</p></div>`;
 }
 
 /* 65-game watch */
@@ -46,7 +46,7 @@ function awardsPage() {
   const group = (title, list) => (list.length ? `<section class="block"><h2 class="mid">${title}</h2></section><ol class="ranks">${list.map(row).join('')}</ol>` : '');
   const hurt = r => hurtOf(r.p.name)?.kind === 'out', risk = rows.filter(r => r.spare >= 0 && hurt(r)), lead = [...risk].sort((a, b) => a.spare - b.spare)[0];
   const top = lead ? `<section class="slide star" style="${teamStyle(lead.p.team)}">${img(logo(lead.p.team), 'ghost')}${cutout(lead.p)}<i class="rise"></i><div class="copy"><p class="kicker">65-game watch</p><a href="#savant/${esc(lead.p.id)}">${headline(esc(lead.p.name), { lines: 2, max: 170, tag: 'h1' })}</a>${hurtTag(lead.p.name, true)}<div class="mega"><b>${lead.spare}</b><small>${lead.spare === 1 ? 'miss' : 'misses'}<br>left</small></div></div></section><section class="block"><p class="say">MVP and All-NBA need 65 games. This is how many more each of the top 40 scorers can miss.</p></section>` : pageTop('65 or nothing', '<p class="say">MVP and All-NBA need 65 games. This is how many more each of the top 40 scorers can miss.</p>', 2);
-  return `${top}${group('Out right now', risk)}${group("Can't get there", rows.filter(r => r.spare < 0))}${group('Running out', rows.filter(r => r.spare >= 0 && r.spare <= 7 && !hurt(r)))}${group('Next closest', rows.filter(r => r.spare > 7 && !hurt(r)).slice(0, 6))}<p class="say block">Everyone else in the top 40 has more room.</p>
+  return `${top}${group('Out right now', risk)}${group("Can't get there", rows.filter(r => r.spare < 0))}${group('Running out', rows.filter(r => r.spare >= 0 && r.spare <= 7 && !hurt(r)))}${group('Next closest', rows.filter(r => r.spare > 7 && !hurt(r)).slice(0, 6))}<p class="say block">Everyone else in the top 40 has more room.</p><div class="block"><p class="line">${makeButton('awards')}</p></div>
 <p class="note block">This is the best case. A game only counts at 20 minutes or more, with two exceptions of 15 to 20 minutes, so a short night can cost one. Players at 62 games with a season-ending injury can still qualify. Each player's page has the exact count. Rule: CBA Article XXIX, Section 6. Rookie of the Year and Sixth Man aren't covered by it.</p>`;
 }
 
@@ -66,7 +66,7 @@ function playoffsPage() {
   return `${pageTop(`The ${state.conf}`, pick + views)}<div class="games">${match(half(b[0]), blank('', '8th'), 'Round one')}${match(half(b[1]), blank('', '7th'), 'Round one')}${match(half(b[2]), half(b[5]), 'Round one')}${match(half(b[3]), half(b[4]), 'Round one')}</div>
 <section class="block"><h2 class="mid">The play-in</h2><p class="say">The 7-8 winner is the 7 seed. The loser gets one more shot at the 8 seed, against the 9-10 winner.</p></section><div class="games">${match(half(b[6]), half(b[7]), diff(6, 7))}${match(half(b[8]), half(b[9]), diff(8, 9))}</div>
 <section class="block"><h2 class="mid">The cut lines</h2><div class="stats">${bigStat(Math.max(0, back(b[6]) - back(b[5])), `Games between 6th (${teamShort(b[5].code)}) and 7th (${teamShort(b[6].code)})`)}${bigStat(Math.max(0, back(b[10]) - back(b[9])), `Games between 10th (${teamShort(b[9].code)}) and 11th (${teamShort(b[10].code)})`)}</div>
-<p class="line"><button data-card="standings">Download the standings</button></p><p class="note" id="tool-say" role="status">Seeds from ESPN, which breaks ties for us.</p></section>`;
+<p class="line">${makeButton('standings', { conf: state.conf })}</p><p class="note">Seeds from ESPN, which breaks ties for us.</p></section>`;
 }
 
 /* Free agents */
@@ -80,7 +80,7 @@ function freeAgentsPage() {
   if (!LEAGUE) return pageTop('Free agents', '<p class="wait">Loading contracts</p>');
   const rows = freeRows(), books = Object.entries(LEAGUE.teams).map(([code, t]) => ({ code, v: t.players.reduce((n, p) => n + (p.years[1] || 0), 0) })).sort((a, b) => a.v - b.v), max = Math.max(...books.map(b => b.v));
   return `${pageTop('Free agents', `<p class="say">Summer 2027. Biggest salaries first.</p><div class="pick scroll" data-keep="free" role="group" aria-label="Type">${[['all', 'Everyone'], ...Object.entries(FREE_KINDS)].map(([v, l]) => `<button data-free="${v}" aria-pressed="${v === TOOL.free}">${l}</button>`).join('')}</div><label class="solo">Team <select id="free-team"><option value="">All teams</option>${teams.map(t => `<option value="${t[0]}" ${t[0] === TOOL.freeTeam ? 'selected' : ''}>${esc(t[1])}</option>`).join('')}</select></label>`)}
-${rows.length ? `<ol class="ranks">${rows.slice(0, 40).map(p => { const s = statsOf(p.name); return manRow({ code: p.code, name: p.name, p: { ...p, head: s?.head }, value: millions(p.salary), small: `${FREE_KINDS[p.kind]}${p.kind !== 'open' && p.years[1] ? `, ${millions(p.years[1])}` : ''}${s ? `. ${savFmt(s.ppg)} points` : ''}`, href: s && '#savant/' + s.id }); }).join('')}</ol>${rows.length > 40 ? `<p class="note block">Showing the 40 biggest of ${rows.length}.</p>` : ''}` : empty('Nobody', 'No player fits that.')}
+${rows.length ? `<ol class="ranks">${rows.slice(0, 40).map(p => { const s = statsOf(p.name); return manRow({ code: p.code, name: p.name, p: { ...p, head: s?.head }, value: millions(p.salary), small: `${FREE_KINDS[p.kind]}${p.kind !== 'open' && p.years[1] ? `, ${millions(p.years[1])}` : ''}${s ? `. ${savFmt(s.ppg)} points` : ''}`, href: s && '#savant/' + s.id }); }).join('')}</ol><div class="block"><p class="line">${makeButton('freeagents')}</p></div>${rows.length > 40 ? `<p class="note block">Showing the 40 biggest of ${rows.length}.</p>` : ''}` : empty('Nobody', 'No player fits that.')}
 <section class="block"><h2 class="mid">Already spent</h2><p class="say">Salaries on the books for 2027-28, lowest first.</p><ul class="bars">${books.map(b => `<li style="${teamStyle(b.code)};--w:${(b.v / max * 100).toFixed(1)}%"><b><a href="#team/${b.code}">${esc(teamNick(b.code))}</a></b><span>${millions(b.v)}</span></li>`).join('')}</ul><p class="note">Options are counted as picked up. New signings, cap holds and draft picks aren't in here. The 2027-28 salary cap isn't set yet, so this isn't cap space.</p></section>${jjCredit()}`;
 }
 
@@ -120,7 +120,7 @@ function swapsPage() {
 function checkPage() {
   const v = TOOL.verdict, word = v && !v.problem ? (v.truth ? 'True' : 'Nope') : '';
   return `${pageTop('Stat check', `<form id="claim-form"><textarea id="claim" class="find" rows="2" aria-label="The claim" placeholder="Paste a claim">${esc(TOOL.claim)}</textarea><p class="line"><button>Check it</button></p></form>`)}
-<div id="claim-answer" aria-live="polite">${!v ? '' : v.wait ? '<p class="wait">Checking</p>' : v.problem ? `<section class="block"><p class="say">${esc(v.problem)}</p></section>` : `<section class="slide star" style="${teamStyle(v.player.team)}">${img(logo(v.player.team), 'ghost')}${cutout(v.player)}<i class="rise"></i><div class="copy"><p class="kicker">${esc(v.player.name)}</p>${headline(word, { lines: 1, max: 260 })}<div class="mega"><b>${esc(v.value)}</b><small>${esc(v.label)}</small></div><p class="say">${esc(v.detail)}</p><p class="line"><a href="#savant/${esc(v.player.id)}">Player page</a></p></div></section>`}</div>
+<div id="claim-answer" aria-live="polite">${!v ? '' : v.wait ? '<p class="wait">Checking</p>' : v.problem ? `<section class="block"><p class="say">${esc(v.problem)}</p></section>` : `<section class="slide star" style="${teamStyle(v.player.team)}">${img(logo(v.player.team), 'ghost')}${cutout(v.player)}<i class="rise"></i><div class="copy"><p class="kicker">${esc(v.player.name)}</p>${headline(word, { lines: 1, max: 260 })}<div class="mega"><b>${esc(v.value)}</b><small>${esc(v.label)}</small></div><p class="say">${esc(v.detail)}</p><p class="line">${makeButton('claim')}<a href="#savant/${esc(v.player.id)}">Player page</a></p></div></section>`}</div>
 <section class="block"><h2 class="mid">Try one</h2><ul class="tries">${claimIdeas().map(c => `<li><button data-claim="${esc(c)}">${esc(c)}</button></li>`).join('')}</ul><p class="note">Checks this regular season only, using ESPN's numbers. Averages are matched to the decimals you type, so 30 is true for 30.4. Rankings need 10 games, 15 minutes a game and enough attempts.</p></section>`;
 }
 function claimIdeas() {
@@ -161,7 +161,7 @@ const hurtList = (list, league) => `<ul class="hurt">${list.map(r => { const s =
 function injuriesPage() {
   const rows = [...(TOOL.injuries || [])].map(i => ({ ...i, s: statsOf(i.name) })).sort((a, b) => (b.s?.ppg || 0) - (a.s?.ppg || 0));
   if (!rows.length) return pageTop('Who is hurt', `<p class="wait">${TOOL.hurtError ? "ESPN's injury report isn't answering." : 'Loading the injury report'}</p>`);
-  return `${pageTop('Who is hurt', `<div class="stats">${bigStat(rows.filter(r => r.kind === 'out').length, 'Out')}${bigStat(rows.filter(r => r.kind !== 'out').length, 'Day-to-day')}</div>`)}<section class="block">${hurtList(rows.slice(0, 25), true)}<p class="note">From ESPN's injury report. The date is when each note was written, so an old "two more weeks" may nearly be up. Biggest scorers first${rows.length > 25 ? ', top 25 shown' : ''}. Every team page has its full list.</p></section>`;
+  return `${pageTop('Who is hurt', `<div class="stats">${bigStat(rows.filter(r => r.kind === 'out').length, 'Out')}${bigStat(rows.filter(r => r.kind !== 'out').length, 'Day-to-day')}</div><p class="line">${makeButton('hurt')}</p>`)}<section class="block">${hurtList(rows.slice(0, 25), true)}<p class="note">From ESPN's injury report. The date is when each note was written, so an old "two more weeks" may nearly be up. Biggest scorers first${rows.length > 25 ? ', top 25 shown' : ''}. Every team page has its full list.</p></section>`;
 }
 
 /* Trades and signings that matter. Both teams announce the same trade, so each deal is shown once. */
@@ -188,19 +188,12 @@ function movesPage() {
   return `${pageTop('Latest trades', TOOL.moves ? '' : `<p class="wait">${TOOL.movesError ? "ESPN's transaction feed isn't answering." : 'Loading moves'}</p>`, 2)}${part('Trades', all.filter(x => x.deal).slice(0, 10))}${part('Signings and firings', all.filter(x => !x.deal).slice(0, 10))}<p class="note block">Completed moves only, in ESPN's words. No rumours. Two-way deals, 10-day contracts and waivers are left out.</p>`;
 }
 
-/* Graphics from this page */
-function toolCard(kind) {
-  const say = t => { const el = $('#tool-say'); if (el) el.textContent = t; }, k = TOOL.rookie, day = shortDate(Date.now());
-  if (kind === 'rookies') return saveCard('rookies-' + k, listCard({ title: 'Rookie race', sub: ROOKIE_STATS.find(x => x[0] === k)[1] + (['ts', 'mpg'].includes(k) ? '' : ' a game'), rows: rookieRows().slice(0, 10).map((p, i) => ({ n: i + 1, code: p.team, name: p.name, p, value: savFmt(p[k], k === 'ts') })), note: `Min. 5 games, 10 minutes. Stats: ESPN, ${day}` }), say);
-  if (kind === 'standings') return saveCard(state.conf + '-standings', listCard({ title: `The ${state.conf}`, sub: 'If the season ended today', rows: bracket(state.conf).slice(0, 10).map(r => ({ n: r.playoffSeed, code: r.code, name: teamNick(r.code), value: `${r.wins}-${r.losses}` })), note: `7 to 10 go to the play-in. Standings: ESPN, ${day}` }), say);
-}
 document.addEventListener('click', e => {
   const b = e.target.closest('button'), d = b?.dataset;
   if (!b) return;
   if (d.rookie) { TOOL.rookie = d.rookie; render(); }
   else if (d.free) { TOOL.free = d.free; render(); }
   else if (d.two !== undefined) { TOOL.two = !!d.two; render(); }
-  else if (d.card) toolCard(d.card);
   else if (d.claim) runClaim(d.claim);
 });
 document.addEventListener('submit', e => { if (e.target.id === 'claim-form') { e.preventDefault(); runClaim($('#claim').value); } });

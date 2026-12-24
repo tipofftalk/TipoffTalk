@@ -130,16 +130,7 @@ function picksGame() {
   const r = picksRecord(), games = state.today, mine = (games || []).filter(g => PLAY.picks[g.id]);
   return `<section class="block first">${headline('Call it', { lines: 1, max: 280, tag: 'h1' })}<div class="stats">${bigStat(`${r.w}-${r.l}`, 'Your record')}${r.w + r.l ? bigStat(Math.round(r.w / (r.w + r.l) * 100) + '%', 'Called right') : ''}</div><p class="say">Tap the winner. Picks lock at tipoff.</p></section>
 ${!games ? '<p class="wait">Loading games</p>' : games.length ? `<div class="games">${games.map(g => pickCard(g)).join('')}</div>` : empty(state.todayError ? 'Scores are down' : 'No games today', state.todayError ? 'Try again in a minute.' : 'Come back tomorrow.')}
-<section class="block">${mine.length ? '<p class="line"><button id="picks-card">Download my picks</button></p>' : ''}<p class="note" id="picks-say" role="status">Just for fun. Saved on this phone or computer only.</p></section>`;
-}
-function picksCard() {
-  const mine = state.today.filter(g => PLAY.picks[g.id]), r = picksRecord();
-  return saveCard('my-picks-' + localDate(), gamesCard({ title: 'My picks', sub: dayName(localDate(), { weekday: 'long', month: 'long', day: 'numeric' }), games: mine.map(g => { const [a, h] = sides(g); return { away: a.code, home: h.code, awayText: teamShort(a.code), homeText: teamShort(h.code), middle: 'at', pick: PLAY.picks[g.id].pick }; }), note: r.w + r.l ? `My record: ${r.w}-${r.l}  ·  @tipofftalk` : '@tipofftalk' }), t => { $('#picks-say').textContent = t; });
-}
-/* Tonight's games or final scores as one graphic */
-function scoresCard() {
-  const games = state.games.slice(0, 15), pre = games.every(g => phase(g) === 'pre');
-  return saveCard('games-' + state.date, gamesCard({ title: pre ? 'Tonight' : games.every(g => phase(g) === 'post') ? 'Final scores' : 'Scores', sub: dayName(state.date, { weekday: 'long', month: 'long', day: 'numeric' }), games: games.map(g => { const [a, h] = sides(g); return { away: a.code, home: h.code, awayText: phase(g) === 'pre' ? teamShort(a.code) : a.score, homeText: phase(g) === 'pre' ? teamShort(h.code) : h.score, middle: gameLabel(g).replace('Live · ', ''), won: phase(g) === 'post' && (a.won ? a.code : h.code) }; }), note: 'Scores: ESPN  ·  @tipofftalk' }), t => { $('#scores-say').textContent = t; });
+<section class="block">${mine.length ? '<p class="line">' + makeButton('mypicks') + '</p>' : ''}<p class="note">Just for fun. Saved on this phone or computer only.</p></section>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'), d = b?.dataset;
@@ -151,8 +142,6 @@ document.addEventListener('click', e => {
   else if (b.id === 'who-share') shareWho();
   else if (b.id === 'who-next') nextWho();
   else if (b.id === 'who-show') { const g = whoGame(); g.shown = true; g.streak = 0; saveLocal('tt-who', g); render(); scrollTo({ top: 0, behavior: 'smooth' }); }
-  else if (b.id === 'picks-card') picksCard();
-  else if (b.id === 'scores-card') scoresCard();
 });
 /* On a phone, bring the guess box to the top so the names under it stay on screen. */
 document.addEventListener('focusin', e => { if (e.target.id === 'who-search' && innerWidth < 760) setTimeout(() => e.target.scrollIntoView({ block: 'start', behavior: 'smooth' }), 250); });

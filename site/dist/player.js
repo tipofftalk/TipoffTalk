@@ -24,7 +24,8 @@ function splitSection(p) {
   return `<section class="block"><h2 class="mid">Recent form</h2><div class="pick scroll" data-keep="splits" role="group" aria-label="Split">${list.map(([k, l]) => `<button data-split="${k}" aria-pressed="${k === on[0]}">${esc(l)}</button>`).join('')}</div>
 <div class="mega"><b>${savFmt(s.pts)}</b><small>Points<br>a game</small></div><p class="gap">${gap(s.pts, all.pts)}</p>
 <div class="stats">${bigStat(savFmt(s.reb), 'Rebounds')}${bigStat(savFmt(s.ast), 'Assists')}${bigStat(savFmt(s.ts, true), 'True shooting')}${bigStat(savFmt(s.three, true), 'From three')}${bigStat(savFmt(s.mins), 'Minutes')}</div>
-<p class="note">${s.n} ${s.n === 1 ? 'game' : 'games'} played. ${last}Games missed aren't counted.${s.n < 5 ? ' That is a small sample.' : ''}</p><p class="line"><button id="form-card">Download the graphic</button></p><p class="note" id="form-say" role="status"></p></section>`;
+<p class="line">${makeButton('form', { id: p.id, y: SAV.year, pick: on[0] }, /^last/.test(on[0]) ? `Make a ${on[1]} graphic` : `Make a graphic: ${on[1]}`)}</p>
+<p class="note">${s.n} ${s.n === 1 ? 'game' : 'games'} played. ${last}Games missed aren't counted.${s.n < 5 ? ' That is a small sample.' : ''}</p></section>`;
 }
 
 /* CBA Article XXIX, Section 6: a game counts at 20 minutes, plus up to two games of 15 to 20 minutes. */
@@ -55,7 +56,7 @@ function shotLogSection(p) {
   if (store?.loading) body = '<p class="wait">Loading shots</p>';
   else if (store?.count) {
     const window = rows.slice(0, store.count), got = window.filter(r => store.games[r.id]), shots = got.flatMap(r => store.games[r.id]), tries = got.reduce((n, r) => n + (r.fga || 0), 0);
-    body = shots.length ? `<div class="court-wrap">${court(shots)}<div>${zoneStats(shots)}<p class="note">${shots.length} shots from the play-by-play of ${got.length} ${got.length === 1 ? 'game' : 'games'}. The box scores list ${tries} attempts.${got.length < window.length ? ` ${window.length - got.length} didn't load.` : ''} Spots are from ESPN, to the nearest foot.</p></div></div>` : '<p class="note">No shot locations for these games.</p>';
+    body = shots.length ? `<div class="court-wrap">${court(shots)}<div>${zoneStats(shots)}<p class="note">${shots.length} shots from the play-by-play of ${got.length} ${got.length === 1 ? 'game' : 'games'}. The box scores list ${tries} attempts.${got.length < window.length ? ` ${window.length - got.length} didn't load.` : ''} Spots are from ESPN, to the nearest foot.</p></div></div><p class="line">${makeButton('shots', { id: p.id, y: SAV.year, n: store.count })}</p>` : '<p class="note">No shot locations for these games.</p>';
   }
   return `<section class="block"><h2 class="mid">Shot chart</h2>${buttons}${body}</section>`;
 }
@@ -92,7 +93,7 @@ function careerSection(p) {
   return `<section class="block"><h2 class="mid">Career arc</h2><div class="pick scroll" data-keep="career" role="group" aria-label="Stat">${CAREER_STATS.map(([v, l]) => `<button data-career="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>
 <div class="mega"><b>${best[k].toFixed(1)}</b><small>Career best<br>${esc(best.label)}</small></div>
 <div class="arc" style="--n:${list.length}" role="img" aria-label="${esc(label)} by season: ${list.map(s => `${s.label} ${s[k]}`).join(', ')}">${list.map(s => `<div class="${s === best ? 'peak' : ''}"><b>${s[k].toFixed(1)}</b><i style="height:calc((100% - 28px) * ${(s[k] / max).toFixed(4)})"></i><small>'${String(s.year).slice(-2)}</small></div>`).join('')}</div>
-<p class="note">${esc(label)}${/Pct/.test(k) ? '' : ' a game'}, regular season. Labels show the year each season ends. ${c.draft ? `Drafted ${esc(c.draft)}.` : ''}</p></section>`;
+<p class="line">${makeButton('career', { id: p.id, y: SAV.year, key: k })}</p><p class="note">${esc(label)}${/Pct/.test(k) ? '' : ' a game'}, regular season. Labels show the year each season ends. ${c.draft ? `Drafted ${esc(c.draft)}.` : ''}</p></section>`;
 }
 
 /* Two players in the season they were the same age. */
@@ -107,7 +108,7 @@ function ageSection() {
   const x = ca.seasons.find(s => s.age === PLAYER.age), y = cb.seasons.find(s => s.age === PLAYER.age);
   return `<section class="same-age"><h2 class="mid">At the same age</h2><div class="pick scroll" data-keep="ages" role="group" aria-label="Age">${ages.map(n => `<button data-age="${n}" aria-pressed="${n === PLAYER.age}">${n}</button>`).join('')}</div>
 <div class="face-names"><span>${esc(a.name)}<small>${esc(x.label)}</small></span><span>${esc(b.name)}<small>${esc(y.label)}</small></span></div>${faceOff(ageRows(x, y), a.name, b.name)}
-<p class="line"><button id="age-card">Download the graphic</button></p><p class="note" id="age-say" role="status">Age on February 1 of that season. Eras, roles and minutes differ, so check the minutes.</p></section>`;
+<p class="line">${makeButton('age')}</p><p class="note">Age on February 1 of that season. Eras, roles and minutes differ, so check the minutes.</p></section>`;
 }
 /* One stat for two players: [label, left text, right text, left leads, right leads, left value, right value].
    Nobody leads when a number is missing, the shown numbers are equal, or `fair` is false. */
@@ -125,20 +126,6 @@ const tally = rows => [rows.filter(r => r[3]).length, rows.filter(r => r[4]).len
 const callName = p => (FIRST_NAMES.includes(p.name) ? p.name.split(' ')[0] : lastName(p.name));
 const shortNames = (a, b) => (callName(a) === callName(b) ? [a.name, b.name] : [callName(a), callName(b)]);
 const ageRows = (x, y) => [['Points', 'avgPoints'], ['Rebounds', 'avgRebounds'], ['Assists', 'avgAssists'], ['Steals', 'avgSteals'], ['Blocks', 'avgBlocks'], ['FG %', 'fieldGoalPct'], ['3PT %', 'threePointFieldGoalPct'], ['Minutes', 'avgMinutes'], ['Games', 'gamesPlayed']].map(([l, k]) => { const r = winRow(l, x[k], y[k], v => (k === 'gamesPlayed' ? String(v) : savFmt(v))); return ['Minutes', 'Games'].includes(l) ? [...r.slice(0, 3), false, false, ...r.slice(5)] : r; });
-function compareCard() {
-  const a = savPlayer(SAV.player), b = savPlayer(SAV.opponent), rows = compareRows(a, b);
-  return saveCard(`${a.name}-vs-${b.name}`, versusCard({ ...a, sub: a.all ? a.span : `${a.gp} games` }, { ...b, sub: b.all ? b.span : `${b.gp} games` }, `${SAV.season} head to head`, rows, `Per game. Stats: ESPN${a.wiki || b.wiki ? ' and Wikipedia (CC BY-SA)' : ''}`), t => { $('#compare-say').textContent = t; });
-}
-function ageCard() {
-  const a = savPlayer(SAV.player), b = savPlayer(SAV.opponent), x = PLAYER.career[a.id].seasons.find(s => s.age === PLAYER.age), y = PLAYER.career[b.id].seasons.find(s => s.age === PLAYER.age);
-  return saveCard(`${a.name}-vs-${b.name}-age-${PLAYER.age}`, versusCard({ ...a, sub: x.label }, { ...b, sub: y.label }, `At age ${PLAYER.age}`, ageRows(x, y), 'Regular season, per game. Age on Feb 1. Stats: ESPN'), t => { $('#age-say').textContent = t; });
-}
-function topCard() {
-  const col = SAV_COLUMNS.find(x => x[0] === SAV.sort), metric = SAV_METRICS.find(m => m.key === SAV.sort), name = { ppg: 'Points a game', rpg: 'Rebounds a game', apg: 'Assists a game', gp: 'Games played', mpg: 'Minutes a game' }[SAV.sort] || metric?.label || col[1];
-  const who = [SAV.team !== 'all' ? SAV.team : '', SAV.pos !== 'all' ? SAV.pos : ''].filter(Boolean).join(' '), limits = [SAV.minPoints && `${SAV.minPoints}+ points a game`, SAV.minTS && `${SAV.minTS}%+ true shooting`, SAV.query && `search: ${SAV.query}`].filter(Boolean).join(', ');
-  const rows = savFiltered().filter(p => Number.isFinite(p[SAV.sort])).slice(0, 10).map((p, i) => ({ n: i + 1, code: p.team, name: p.name, p, value: SAV.sort === 'gp' ? p.gp : savFmt(p[SAV.sort], !!metric?.pct) }));
-  return saveCard(`top-10-${name}`, listCard({ title: name, sub: `${who || 'League'} ${SAV.direction === 'desc' ? 'leaders' : 'lowest'}, ${SAV.season}`, rows, note: `Min. ${SAV.year === 'all' ? '400 games' : SAV.min === 'rotation' ? '10 games, 15 minutes' : '5 games, 5 minutes'}${limits ? ', ' + limits : ''}. Stats: ESPN${SAV.year === 'all' ? ' and Wikipedia (CC BY-SA)' : ''}, ${shortDate(Date.now())}` }), t => { $('#top-say').textContent = t; });
-}
 document.addEventListener('click', e => {
   const b = e.target.closest('button'), d = b?.dataset;
   if (!b) return;
@@ -146,8 +133,5 @@ document.addEventListener('click', e => {
   else if (d.career) { PLAYER.careerStat = d.career; render(); }
   else if (d.age) { PLAYER.age = Number(d.age); render(); }
   else if (d.shots) loadShots(SAV.player, Number(d.shots));
-  else if (b.id === 'compare-card') compareCard();
   else if (b.id === 'compare-link') shareText(new URL(savHash('compare'), location.href).href, $('#compare-say'));
-  else if (b.id === 'age-card') ageCard();
-  else if (b.id === 'top-card') topCard();
 });

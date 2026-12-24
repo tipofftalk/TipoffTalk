@@ -126,3 +126,18 @@ test('the trend compares the latest games with the ones before them, using total
   const line = plain(run("trendLine(trendRows, 'ts', 5)")); assert.equal(line.length, 11); assert.equal(line[0].value, 50); assert.equal(line.at(-1).value, up.now); assert.equal(line.at(-1).to, '2026-11-30');
   assert.deepEqual(plain(run('trendScale([42.6, 77, 58.2])')), { min: 40, max: 80, ticks: [40, 50, 60, 70, 80] });
 });
+
+test('every "Make a graphic" button opens a graphic that exists', () => {
+  const files = ['app.js', 'game.js', 'player.js', 'form.js', 'savant.js', 'trade.js', 'tools.js', 'team.js', 'play.js', 'graphics.js'], used = new Set();
+  for (const f of files) for (const m of read(f).matchAll(/(?:makeButton\('|data-make="|make:\['|make = \['|\[\[?')([a-z]+)'?(?:"|'|\)|,)/g)) if (!/^\[/.test(m[0]) || f === 'graphics.js' && /^\[\[?'[a-z]+',$/.test(m[0]) && read(f).includes(`['${m[1]}', {`)) used.add(m[1]);
+  vm.runInContext(read('cards.js') + read('graphics.js'), ctx);
+  const made = new Set(plain(run('Object.keys(GRAPHICS)')));
+  assert.ok(used.size > 20); assert.deepEqual([...used].filter(k => !made.has(k)), []); assert.deepEqual([...made].filter(k => !used.has(k)), []);
+});
+
+test('graphics: long names split at the first space, and shot totals add up', () => {
+  assert.deepEqual(plain(run("nameLines('Shai Gilgeous-Alexander')")), ['Shai', 'Gilgeous-Alexander']); assert.deepEqual(plain(run("nameLines('Nene')")), ['Nene']);
+  assert.equal(run("shade('#ce1141', .5)"), '#670921');
+  assert.deepEqual(plain(run("shotCells([{x:25,y:1,made:true},{x:25,y:2,made:false},{x:25,y:15,made:true},{x:2,y:3,made:true,three:true}])")), [['1-2', 'at the rim'], ['1-1', 'other twos'], ['1-1', 'threes']]);
+  assert.equal(run("fileName('Luka Dončić-Last 5')"), 'tipofftalk-luka-doncic-last-5.png');
+});

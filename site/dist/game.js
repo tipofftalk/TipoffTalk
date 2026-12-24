@@ -32,26 +32,36 @@ function shotSection(data, codes) {
   const code = codes[GAME_VIEW.side], mine = all.filter(s => s.team === code), shooters = boxRows(data).find(t => t.code === code)?.rows.filter(p => mine.some(s => s.player === p.id)) || [];
   const shown = GAME_VIEW.player ? mine.filter(s => s.player === GAME_VIEW.player) : mine;
   return `<section class="block" style="${teamStyle(code)}">${headline('Shot chart', { lines: 1, max: 200 })}<div class="pick" role="group" aria-label="Team">${codes.map((c, i) => `<button data-shot-side="${i}" aria-pressed="${i === GAME_VIEW.side}">${esc(teamNick(c))}</button>`).join('')}</div>
-<select id="shot-player" aria-label="Player"><option value="">Everyone</option>${shooters.map(p => `<option value="${p.id}" ${p.id === GAME_VIEW.player ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select><div class="court-wrap">${court(shown)}<div>${shotSplit(shown)}<p class="note">Filled dots went in. Spots are from ESPN, to the nearest foot.</p></div></div></section>`;
+<select id="shot-player" aria-label="Player"><option value="">Everyone</option>${shooters.map(p => `<option value="${p.id}" ${p.id === GAME_VIEW.player ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select><div class="court-wrap">${court(shown)}<div>${shotSplit(shown)}<p class="note">Filled dots went in. Spots are from ESPN, to the nearest foot.</p></div></div><p class="line">${makeButton('gameshots', { id: state.game.id, side: code, who: GAME_VIEW.player })}</p></section>`;
 }
 
 /* Lead over time. Above the line the home team is ahead, below it the away team. */
-function gameFlow(data, away, home) {
+function flowPoints(data) {
   const plays = (data.plays || []).filter(p => Number.isFinite(p.homeScore) && Number.isFinite(p.awayScore) && p.period?.number && /\d/.test(p.clock?.displayValue || ''));
-  if (plays.length < 30) return '';
+  if (plays.length < 30) return null;
   const secs = p => { const [m, s] = p.clock.displayValue.includes(':') ? p.clock.displayValue.split(':').map(Number) : [0, Number(p.clock.displayValue)]; const n = p.period.number, len = n <= 4 ? 720 : 300; return (n <= 4 ? (n - 1) * 720 : 2880 + (n - 5) * 300) + len - (m * 60 + s); };
   const points = [[0, 0]]; for (const p of plays) { const t = Math.max(secs(p), points.at(-1)[0]), m = p.homeScore - p.awayScore; if (m !== points.at(-1)[1]) points.push([t, points.at(-1)[1]], [t, m]); }
   const last = Math.max(secs(plays.at(-1)), points.at(-1)[0]); points.push([last, points.at(-1)[1]]);
-  const end = Math.max(2880, last), high = Math.max(...points.map(p => p[1])), low = Math.min(...points.map(p => p[1])), span = Math.max(high, -low, 6) * 1.12, X = t => (t / end * 100).toFixed(2), Y = m => (30 - m / span * 30).toFixed(2);
-  const area = keep => `M0 30${points.map(([t, m]) => `L${X(t)} ${Y(keep(m))}`).join('')}L${X(last)} 30Z`;
+  const end = Math.max(2880, last), high = Math.max(...points.map(p => p[1])), low = Math.min(...points.map(p => p[1]));
   let changes = 0, sign = 0; for (const [, m] of points) if (m && Math.sign(m) !== sign) { if (sign) changes++; sign = Math.sign(m); }
+  return { points, last, end, high, low, changes };
+}
+function gameFlow(data, away, home) {
+  const f = flowPoints(data); if (!f) return '';
+  const { points, last, end, high, low, changes } = f, span = Math.max(high, -low, 6) * 1.12, X = t => (t / end * 100).toFixed(2), Y = m => (30 - m / span * 30).toFixed(2);
+  const area = keep => `M0 30${points.map(([t, m]) => `L${X(t)} ${Y(keep(m))}`).join('')}L${X(last)} 30Z`;
   return `<section class="block">${headline('How it went', { lines: 1, max: 200 })}<div class="flow"><b style="color:${TEAM_COLORS[home][2]}">${esc(teamNick(home))} up</b><svg viewBox="0 0 100 60" preserveAspectRatio="none" role="img" aria-label="Lead through the game"><path d="${area(m => Math.max(m, 0))}" fill="${TEAM_COLORS[home][2]}"/><path d="${area(m => Math.min(m, 0))}" fill="${TEAM_COLORS[away][2]}"/>${[1, 2, 3, 4].map(q => `<path d="M${X(q * 720)} 0V60" class="tick"/>`).join('')}<path d="M0 30H100" class="zero"/></svg><b style="color:${TEAM_COLORS[away][2]}">${esc(teamNick(away))} up</b></div>
-<div class="stats">${bigStat(high > 0 ? high : 0, `${teamShort(home)} biggest lead`)}${bigStat(low < 0 ? -low : 0, `${teamShort(away)} biggest lead`)}${bigStat(changes, 'Lead changes')}</div></section>`;
+<div class="stats">${bigStat(high > 0 ? high : 0, `${teamShort(home)} biggest lead`)}${bigStat(low < 0 ? -low : 0, `${teamShort(away)} biggest lead`)}${bigStat(changes, 'Lead changes')}</div><p class="line">${makeButton('flow', { id: state.game.id })}</p></section>`;
+}
+/* [[label, away, home, away leads, home leads]] */
+function teamCompareRows(data, codes) {
+  const sets = codes.map(c => record((data.boxscore?.teams || []).find(t => espnTeam(t.team.id) === c)?.statistics));
+  const rows = [['fieldGoalPct', 'Field goal %'], ['threePointFieldGoalPct', 'Three-point %'], ['totalRebounds', 'Rebounds'], ['assists', 'Assists'], ['totalTurnovers', 'Turnovers', true], ['pointsInPaint', 'In the paint'], ['fastBreakPoints', 'Fast break']].filter(([k]) => sets.every(s => s[k] !== undefined && s[k] !== ''));
+  return rows.length > 3 ? rows.map(([k, l, less]) => { const [a, b] = sets.map(s => Number(s[k])); return [l, sets[0][k], sets[1][k], less ? a < b : a > b, less ? b < a : b > a]; }) : null;
 }
 function teamCompare(data, codes) {
-  const sets = codes.map(c => record((data.boxscore?.teams || []).find(t => espnTeam(t.team.id) === c)?.statistics));
-  const rows = [['fieldGoalPct', 'Field goal %'], ['threePointFieldGoalPct', 'Three-point %'], ['totalRebounds', 'Rebounds'], ['assists', 'Assists'], ['totalTurnovers', 'Turnovers', true], ['pointsInPaint', 'Points in the paint'], ['fastBreakPoints', 'Fast break points']].filter(([k]) => sets.every(s => s[k] !== undefined && s[k] !== ''));
-  return rows.length > 3 ? `<section class="block"><h2 class="mid">Side by side</h2><table class="duel"><thead><tr>${`<th>${esc(teamShort(codes[0]))}</th><th></th><th>${esc(teamShort(codes[1]))}</th>`}</tr></thead><tbody>${rows.map(([k, l, less]) => { const [a, b] = sets.map(s => Number(s[k])); return `<tr><td class="${(less ? a > b : a < b) ? 'dim' : ''}">${esc(sets[0][k])}</td><th>${l}</th><td class="${(less ? b > a : b < a) ? 'dim' : ''}">${esc(sets[1][k])}</td></tr>`; }).join('')}</tbody></table></section>` : '';
+  const rows = teamCompareRows(data, codes);
+  return rows ? `<section class="block"><h2 class="mid">Side by side</h2><table class="duel"><thead><tr><th>${esc(teamShort(codes[0]))}</th><th></th><th>${esc(teamShort(codes[1]))}</th></tr></thead><tbody>${rows.map(([l, a, b, up, down]) => `<tr><td class="${down ? 'dim' : ''}">${esc(a)}</td><th>${l}</th><td class="${up ? 'dim' : ''}">${esc(b)}</td></tr>`).join('')}</tbody></table><p class="line">${makeButton('sides', { id: state.game.id })}</p></section>` : '';
 }
 
 function gamePage() {
@@ -67,23 +77,16 @@ function gamePage() {
   const recent = now === 'in' ? (data.plays || []).filter(p => p.text).slice(-6).reverse() : [], hurt = now === 'pre' ? (data.injuries || []).filter(t => t.injuries?.length) : [], series = (data.seasonseries || []).find(x => x.type === 'season')?.summary;
   return `<section class="block first" style="${teamStyle(ahead.code)}">${headline(title, { lines: 2, max: 240, tag: 'h1' })}${versus(g, true)}
 ${n ? `<table class="quarters"><thead><tr><th></th>${Array.from({ length: n }, (_, i) => `<th>${i < 4 ? i + 1 : 'OT' + (i > 4 ? i - 3 : '')}</th>`).join('')}<th>T</th></tr></thead><tbody>${s.map((x, i) => `<tr><th>${esc(teamShort(x.code))}</th>${Array.from({ length: n }, (_, q) => `<td>${esc(quarters[i][q] ?? '')}</td>`).join('')}<td class="hot">${x.score}</td></tr>`).join('')}</tbody></table>` : ''}
-<p class="line"><span>${esc(dayName(localDate(new Date(g.date)), { weekday: 'long', month: 'long', day: 'numeric' }))}</span>${codes.map(c => `<a href="#team/${c}">${esc(teamNick(c))}</a>`).join('')}</p>${series ? `<p class="note">${esc(series)}</p>` : ''}</section>
+<p class="line"><span>${esc(dayName(localDate(new Date(g.date)), { weekday: 'long', month: 'long', day: 'numeric' }))}</span>${codes.map(c => `<a href="#team/${c}">${esc(teamNick(c))}</a>`).join('')}</p>${series ? `<p class="note">${esc(series)}</p>` : ''}<p class="line">${makeButton('game', { id }, now === 'pre' ? 'Make a matchup graphic' : 'Make a score graphic')}</p></section>
 ${recent.length ? `<section class="block"><h2 class="mid">Just happened</h2><ul class="plays">${recent.map(p => `<li style="${teamStyle(espnTeam(p.team?.id))}"><i>${esc(p.clock?.displayValue)}</i>${esc(p.text)}<b>${p.scoringPlay ? `${p.awayScore}-${p.homeScore}` : ''}</b></li>`).join('')}</ul></section>` : ''}
-${best ? `<section class="slide star short" style="${teamStyle(best.team)}">${img(logo(best.team), 'ghost')}${cutout(best)}<i class="rise"></i><div class="copy"><p class="kicker">${now === 'post' ? 'Top scorer' : 'Leading all scorers'}</p><a href="#savant/${esc(best.id)}">${headline(esc(best.name), { lines: 2, max: 150 })}</a><div class="stats">${bigStat(best.pts, 'Points')}${bigStat(best.reb, 'Rebounds')}${bigStat(best.ast, 'Assists')}${bigStat(best.fg, 'Shooting')}</div><p class="line"><button data-receipt="${esc(best.id)}">Download the receipt</button></p></div></section>` : ''}
+${best ? `<section class="slide star short" style="${teamStyle(best.team)}">${img(logo(best.team), 'ghost')}${cutout(best)}<i class="rise"></i><div class="copy"><p class="kicker">${now === 'post' ? 'Top scorer' : 'Leading all scorers'}</p><a href="#savant/${esc(best.id)}">${headline(esc(best.name), { lines: 2, max: 150 })}</a><div class="stats">${bigStat(best.pts, 'Points')}${bigStat(best.reb, 'Rebounds')}${bigStat(best.ast, 'Assists')}${bigStat(best.fg, 'Shooting')}</div><p class="line">${makeButton('receipt', { id, who: best.id })}</p></div></section>` : ''}
 ${gameFlow(data, codes[0], codes[1])}${shotSection(data, codes)}${now === 'pre' ? '' : teamCompare(data, codes)}
 ${hurt.map(t => `<section class="block" style="${teamStyle(espnTeam(t.team.id))}"><h2 class="mid">${esc(teamNick(espnTeam(t.team.id)))} injuries</h2><ul class="hurt">${t.injuries.map(i => `<li><b>${esc(i.athlete?.displayName)}</b><i>${esc(i.status)}</i></li>`).join('')}</ul></section>`).join('')}
-${box.filter(t => t.rows.some(r => !r.dnp)).map(t => `<section class="block box" style="${teamStyle(t.code)}"><h2 class="mid">${esc(teamNick(t.code))}</h2><div class="table" tabindex="0"><table><thead><tr><th>Player</th>${t.labels.map(l => `<th>${esc(l)}</th>`).join('')}<th></th></tr></thead><tbody>${t.rows.filter(r => !r.dnp).map(r => `<tr><th><a href="#savant/${esc(r.id)}">${esc(r.short)}</a></th>${r.stats.map((v, i) => `<td class="${t.labels[i] === 'PTS' ? 'hot' : ''}">${esc(v)}</td>`).join('')}<td><button class="plain" data-receipt="${esc(r.id)}" aria-label="Download a graphic of ${esc(r.name)}'s game">Graphic</button></td></tr>`).join('')}</tbody></table></div>${t.rows.some(r => r.dnp) ? `<p class="note">Didn't play: ${t.rows.filter(r => r.dnp).map(r => esc(r.short)).join(', ')}</p>` : ''}</section>`).join('')}
-${now === 'pre' ? '<p class="note block">The box score, shot chart and game flow show up here after tipoff.</p>' : '<p class="block note" id="game-feedback" role="status"></p>'}`;
-}
-function downloadReceipt(id, button) {
-  const data = state.game.data, p = boxRows(data).flatMap(t => t.rows).find(r => r.id === id), comp = data.header.competitions[0], g = { competitions: [comp] };
-  const me = sides(g).find(x => x.code === p.team), them = sides(g).find(x => x.code !== p.team), done = phase(g) === 'post';
-  const old = button.textContent; button.disabled = true;
-  saveCard(`${p.name}-${p.pts}-points`, receiptCard(p, `${done ? (me.won ? 'W' : 'L') : gameLabel({ ...g, date: comp.date })} ${me.score}-${them.score} ${me.home ? 'vs' : 'at'} ${teamNick(them.code)}  ·  ${shortDate(comp.date)}  ·  Box score: ESPN`), t => { button.textContent = /Making/.test(t) ? 'Making it' : /Saved/.test(t) ? 'Saved' : 'Try again'; }).then(() => { button.disabled = false; setTimeout(() => { button.textContent = old; }, 2500); });
+${box.filter(t => t.rows.some(r => !r.dnp)).map(t => `<section class="block box" style="${teamStyle(t.code)}"><h2 class="mid">${esc(teamNick(t.code))}</h2><p class="line">${makeButton('receipt', { id, team: t.code }, 'Make a player graphic')}</p><div class="table" tabindex="0"><table><thead><tr><th>Player</th>${t.labels.map(l => `<th>${esc(l)}</th>`).join('')}<th></th></tr></thead><tbody>${t.rows.filter(r => !r.dnp).map(r => `<tr><th><a href="#savant/${esc(r.id)}">${esc(r.short)}</a></th>${r.stats.map((v, i) => `<td class="${t.labels[i] === 'PTS' ? 'hot' : ''}">${esc(v)}</td>`).join('')}<td><button class="make small" data-make="receipt" data-args="${esc(JSON.stringify({ id, who: r.id }))}" aria-label="Make a graphic of ${esc(r.name)}'s game">Graphic</button></td></tr>`).join('')}</tbody></table></div>${t.rows.some(r => r.dnp) ? `<p class="note">Didn't play: ${t.rows.filter(r => r.dnp).map(r => esc(r.short)).join(', ')}</p>` : ''}</section>`).join('')}
+${now === 'pre' ? '<p class="note block">The box score, shot chart and game flow show up here after tipoff.</p>' : ''}`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'), d = b?.dataset;
-  if (d?.receipt) downloadReceipt(d.receipt, b);
   if (d?.shotSide) { GAME_VIEW.side = Number(d.shotSide); GAME_VIEW.player = ''; render(); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'shot-player') { GAME_VIEW.player = e.target.value; render(); } });

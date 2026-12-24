@@ -50,7 +50,7 @@ function moneySection(code) {
   return `<section class="block money">${headline(title, { lines: 2, max: 200 })}<p class="say">${esc(text)}${t.hardCap ? ` Hard capped at ${millions(t.hardCap === 1 ? rules.apron1 : rules.apron2)} this season.` : ''}</p>
 <div class="mega"><b>${millions(t.tax)}</b><small>Payroll<br>${esc(rules.season)}</small></div>
 <ul class="bars">${list.map(p => `<li style="--w:${(p.salary / top * 100).toFixed(1)}%"><b>${esc(p.name)}</b><span>${millions(p.salary)}</span><small>${esc(p.years[1] ? `Next season ${millions(p.years[1])}${option(p) ? `, ${option(p)}` : ''}` : 'Contract ends this summer')}</small></li>`).join('')}</ul>
-<p class="line"><a href="#trade/${code}">Trade with the ${esc(teamNick(code))}</a></p>
+<p class="line">${makeButton('payroll', { code })}<a href="#trade/${code}">Trade with the ${esc(teamNick(code))}</a></p>
 ${jjNote()}</section>`;
 }
 const jjNote = () => `<p class="note">Salaries and picks from <a href="https://jjnba.com/" target="_blank" rel="noopener noreferrer">JJNBA</a>, updated ${esc(TRADE_DAY(LEAGUE.asOf))}. Compiled from public reports, not official team books.</p>`;
@@ -58,7 +58,7 @@ function pickSection(code) {
   const t = LEAGUE?.teams[code]; if (!t) return '';
   const firsts = t.picks.filter(p => p.round === 1), seconds = t.picks.filter(p => p.round === 2);
   return `<section class="block"><h2 class="mid">Draft picks</h2><p class="say">First-rounders through 2033. Some are swaps or protected, so read the fine print.</p><ul class="picks">${firsts.map(p => `<li>${esc(pickLabel(code, p))}${/^no/i.test(p.status) ? ' <small>Can\'t be traded right now</small>' : ''}</li>`).join('') || '<li>No first-round picks through 2033</li>'}</ul>${seconds.length ? `<details><summary>${seconds.length} second-rounders</summary><ul class="picks small">${seconds.map(p => `<li>${esc(pickLabel(code, p))}</li>`).join('')}</ul></details>` : ''}
-${jjNote()}</section>`;
+${firsts.length ? `<p class="line">${makeButton('picks', { code })}</p>` : ''}${jjNote()}</section>`;
 }
 
 function teamPage() {
@@ -81,14 +81,14 @@ const TEAM_VIEWS = {
     const hurt = hurtOn(code);
     return `${next ? `<section class="block">${headline(phase(next) === 'in' ? 'On right now' : `Next: <em>${esc(teamShort(them(next).code))}</em>`, { lines: 2, max: 190 })}${versus(next, true)}<p class="line"><span>${esc(new Date(next.date).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}, ${me(next).home ? 'at home' : 'away'}</span></p></section>` : ''}
 ${star ? statSlide({ ...star.stats, team: code, nba: star.nba }, { kicker: `${nick.endsWith('s') ? nick + "'" : nick + "'s"} leading scorer` }) : ''}
-${done.length ? `<section class="block"><h2 class="mid">Last five</h2><ul class="results">${done.slice(-5).reverse().map(g => { const a = me(g), b = them(g); return `<li class="${a.won ? 'won' : ''}"><a href="#game/${esc(g.id)}"><i>${a.won ? 'W' : 'L'}</i><b>${a.score}-${b.score}</b><span>${a.home ? 'vs' : 'at'} ${esc(teamNick(b.code))}</span><small>${esc(shortDate(g.date))}</small></a></li>`; }).join('')}</ul></section>` : ''}
-<section class="block"><h2 class="mid">Injuries</h2>${hurt.length ? hurtList(hurt) + `<p class="note">From ESPN's injury report. Dates are when each note was written.</p>` : TOOL.injuries ? '<p class="say">Nobody on ESPN\'s injury report.</p>' : `<p class="note">${TOOL.hurtError ? "ESPN's injury report isn't answering right now." : 'Loading the injury report.'}</p>`}</section>
+${done.length ? `<section class="block"><h2 class="mid">Last five</h2><ul class="results">${done.slice(-5).reverse().map(g => { const a = me(g), b = them(g); return `<li class="${a.won ? 'won' : ''}"><a href="#game/${esc(g.id)}"><i>${a.won ? 'W' : 'L'}</i><b>${a.score}-${b.score}</b><span>${a.home ? 'vs' : 'at'} ${esc(teamNick(b.code))}</span><small>${esc(shortDate(g.date))}</small></a></li>`; }).join('')}</ul><p class="line">${makeButton('lastfive', { code })}</p></section>` : ''}
+<section class="block"><h2 class="mid">Injuries</h2>${hurt.length ? hurtList(hurt) + `<p class="note">From ESPN's injury report. Dates are when each note was written.</p><p class="line">${makeButton('hurt', { code })}</p>` : TOOL.injuries ? '<p class="say">Nobody on ESPN\'s injury report.</p>' : `<p class="note">${TOOL.hurtError ? "ESPN's injury report isn't answering right now." : 'Loading the injury report.'}</p>`}</section>
 ${sponsor ? `<section class="block sponsor" ${sponsor.id ? `data-spot="${esc(sponsor.id)}"` : ''}><small>Paid partnership</small><h2 class="mid">${esc(sponsor.name)}</h2><p class="say">${esc(sponsor.text)}</p><p class="line"><a href="${esc(sponsor.id ? sponsor.url : safeUrl(sponsor.url))}" target="_blank" rel="sponsored noopener">Visit ${esc(sponsor.name)}</a></p></section>` : ''}
 ${igSection({ team: code, limit: 6, title: 'Our posts' })}
 ${page.news?.length ? `<section class="block"><h2 class="mid">${esc(nick)} news</h2>${page.news.slice(0, 3).map(storyLine).join('')}</section>` : ''}`;
   },
   season: ({ code, page, s, games, signed }) => `${s ? `<section class="block"><div class="stats">${bigStat(s['Last Ten Games'], 'Last 10')}${bigStat(s.streak, 'Streak')}${bigStat(s.Home, 'At home')}${bigStat(s.Road, 'On the road')}${bigStat(signed(s.differential), 'Point margin')}</div></section>` : ''}
-${page.ranks?.length ? `<section class="block"><h2 class="mid">Where they rank</h2><ul class="rank-list">${[...page.ranks].sort((a, b) => a.rank - b.rank).map(r => `<li class="${r.rank <= 5 ? 'peak' : ''}"><b>${ordinal(r.rank)}</b><span>${r.label}</span><small>${r.value}</small></li>`).join('')}</ul><p class="note">Out of 30, best to worst. From ESPN's team averages.</p></section>` : ''}
+${page.ranks?.length ? `<section class="block"><h2 class="mid">Where they rank</h2><ul class="rank-list">${[...page.ranks].sort((a, b) => a.rank - b.rank).map(r => `<li class="${r.rank <= 5 ? 'peak' : ''}"><b>${ordinal(r.rank)}</b><span>${r.label}</span><small>${r.value}</small></li>`).join('')}</ul><p class="note">Out of 30, best to worst. From ESPN's team averages.</p><p class="line">${makeButton('ranks', { code })}</p></section>` : ''}
 ${scheduleSection(code, games)}`,
   roster: ({ code, roster }) => {
     const deal = deals().filter(x => x.codes.includes(code)).slice(0, 4);

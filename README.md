@@ -27,7 +27,8 @@ There is nothing else to install and no build step.
 | `site/dist/partners/`, `server/portal.mjs` | The partner portal at `/partners`. Setup: `docs/PARTNER_PORTAL.md` |
 | `site/dist/tools.js`, `claims.js` | Whose money matches, stat check, playoff picture, 65-game watch, rookies, free agents, injuries, latest trades |
 | `site/dist/play.js` | The games: Who is that?, Call it, Who has more? |
-| `site/dist/cards.js` | The downloadable 3:4 graphics |
+| `site/dist/cards.js` | How the 3:4 graphics are drawn: one layout, margins and text sizes for all of them |
+| `site/dist/graphics.js` | What each graphic shows, the "Make a graphic" button and its preview |
 | `site/dist/trade-engine.js` | The trade rules, with CBA section numbers |
 | `api/`, `server/` | Code that runs privately on Vercel: Instagram, cap data, player photos |
 | `docs/INSTAGRAM_SETUP.md` | How to connect Instagram |
