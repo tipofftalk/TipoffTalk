@@ -1,7 +1,7 @@
 /* All-timers: the Savant pages for whole careers, #alltime. Loads data/alltime.json the first time it's opened.
    ESPN players carry career totals through last season (this season is added live). Greats ESPN doesn't cover
    carry the career averages from their Wikipedia page, so anything that needs shot totals is blank for them. */
-const ALL_TIME = { raw: null, loading: false };
+const ALL_TIME = { raw: null, loading: false, failed: false };
 const ALL_MIN = { threePct: p => p.threeA >= 250, three36: p => p.threeA >= 250, ftPct: p => p.wiki || p.fta >= 500, astto: p => p.to >= 100 };
 const nbaTile = id => `https://cdn.nba.com/headshots/nba/latest/260x190/${id}.png`;
 const careerSpan = (first, last, active) => `${first - 1} to ${active ? 'now' : last}`;
@@ -53,9 +53,9 @@ function savScope(all) {
 async function loadAllTime() {
   if (ALL_TIME.loading) return;
   ALL_TIME.loading = true;
-  try { const r = await fetch('data/alltime.json'); if (!r.ok) throw new Error(r.status); ALL_TIME.raw = await r.json(); buildAllTime(); } catch { if (SAV.year === 'all') SAV.status = 'error'; }
+  try { const r = await fetch('data/alltime.json'); if (!r.ok) throw new Error(r.status); ALL_TIME.raw = await r.json(); buildAllTime(); ALL_TIME.failed = false; } catch { ALL_TIME.failed = true; if (SAV.year === 'all') SAV.status = 'error'; }
   ALL_TIME.loading = false;
-  if (state.page === 'savant') render();
+  if (['savant', 'play'].includes(state.page)) render();
 }
 /* Greats most fans call by their first name. */
 const FIRST_NAMES = ['LeBron James', 'Magic Johnson', 'Kobe Bryant', 'Luka Doncic', 'Giannis Antetokounmpo'];

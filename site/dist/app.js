@@ -113,7 +113,6 @@ function statSlide(p, { kicker, href = `#savant/${p.id}`, tag = 'h2' } = {}) {
 <div class="copy"><p class="kicker">${esc(kicker)}</p><a href="${href}">${headline(esc(p.name), { lines: 2, max: 170, tag })}</a>${SAV.year === 2027 ? hurtTag(p.name, true) : ''}
 <div class="mega"><b>${savFmt(p.ppg)}</b><small>Points<br>a game</small></div><div class="stats">${bigStat(savFmt(p.rpg), 'Rebounds')}${bigStat(savFmt(p.apg), 'Assists')}${Number.isFinite(p.ts) || !p.all ? bigStat(savFmt(p.ts, true), 'True shooting') : bigStat(savFmt(p.fgPct, true), 'Field goals')}</div></div></section>`;
 }
-const regulars = () => SAV.currentData.filter(p => p.gp >= 10 && p.mpg >= 15 && Number.isFinite(p.ppg));
 
 function featuredTrade() {
   const t = FEATURED_TRADE;

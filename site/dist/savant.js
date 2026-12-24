@@ -20,6 +20,8 @@ const savRatio=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&b>0?a/b:null;
 const savPer36=(n,m)=>Number.isFinite(n)&&Number.isFinite(m)&&m>0?n/m*36:null;
 const savName=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 /* Everything worked out from totals. */
+/* Players with a real role this season. */
+const regulars = () => SAV.currentData.filter(p => p.gp >= 10 && p.mpg >= 15 && Number.isFinite(p.ppg));
 function savDerive(p){
    const complete=(...a)=>a.every(Number.isFinite);
    p.ts=complete(p.pts,p.fga,p.fta)&&p.fga+.44*p.fta>0?100*p.pts/(2*(p.fga+.44*p.fta)):null;

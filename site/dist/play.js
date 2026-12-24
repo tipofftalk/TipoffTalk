@@ -11,11 +11,29 @@ function playPage() {
 /* Same number for everyone on the same day. */
 const dayHash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ (h >>> 13)) >>> 0; };
 
+/* Everyone the games can use. Someone hurt most of the season (under 10 games) is still a star, so he plays with his career numbers. */
+let gameMen = { key: [], list: [] };
+function playMen() {
+  const key = [SAV.currentData, ALL_TIME.players, LEAGUE];
+  if (key.every((k, i) => k === gameMen.key[i])) return gameMen.list;
+  const list = regulars().filter(p => teamData(p.team)), have = new Set(list.map(p => p.id)), now = new Map(SAV.currentData.map(p => [p.id, p]));
+  for (const c of ALL_TIME.players || []) {
+    // Careers are matched by ESPN id. Only active players go by name, so a retired dad never gets mixed up with his son.
+    if (!c.active) continue;
+    const s = now.get(c.id), l = s ? null : leaguePlayer(c.name), team = s?.team || l?.team, age = s?.age || l?.age;
+    if (!have.has(c.id) && !(s?.gp >= 10) && !c.wiki && c.gp >= 80 && teamData(team) && age) list.push({ ...c, all: false, oldTeam: false, team, age, position: s?.position || c.position, head: s?.head || `https://a.espncdn.com/i/headshots/nba/players/full/${c.id}.png`, career: true });
+  }
+  gameMen = { key, list };
+  return list;
+}
+/* The games wait for careers and rosters, so everyone gets the same first player each day. */
+const menReady = () => { if (!ALL_TIME.players && !ALL_TIME.failed) loadAllTime(); return SAV.currentData.length > 0 && !!LEAGUE && (!!ALL_TIME.players || ALL_TIME.failed); };
+
 /* Guess the player */
-const whoPool = () => regulars().filter(p => p.ppg >= 12 && teamData(p.team) && p.age);
+const whoPool = () => (menReady() ? playMen().filter(p => p.ppg >= 12 && p.age) : []);
 function whoGame() {
   const day = localDate(), pool = whoPool();
-  if (!pool.length || (PLAY.guess?.day === day && SAV.currentData.some(p => p.id === PLAY.guess.answer))) return PLAY.guess;
+  if (!pool.length || (PLAY.guess?.day === day && pool.some(p => p.id === PLAY.guess.answer))) return PLAY.guess;
   const saved = load('tt-who', {}), same = saved.day === day && pool.some(p => p.id === saved.answer);
   const answer = same ? saved.answer : pool.reduce((a, b) => (dayHash(day + b.id) < dayHash(day + a.id) ? b : a)).id;
   PLAY.guess = { day, answer, round: same ? saved.round || 1 : 1, tries: same ? saved.tries : [], shown: same && !!saved.shown, seen: same ? saved.seen || [] : [], streak: saved.streak || 0, best: Math.max(saved.best || 0, saved.streak || 0) };
@@ -33,13 +51,13 @@ function nextWho() {
 }
 const posGroup = p => (/G/.test(p.position) ? 'Guard' : /C/.test(p.position) ? 'Center' : 'Forward');
 function whoPage() {
-  const g = whoGame(), all = SAV.currentData, a = g && all.find(p => p.id === g.answer);
+  const g = whoGame(), all = playMen(), a = g && all.find(p => p.id === g.answer);
   if (!a) return pageTop('Who is that?', '<p class="wait">Loading players</p>', 2);
   const won = g.tries.includes(a.id), over = whoOver(g);
   const clue = (ok, text) => `<span class="${ok ? 'yes' : ''}">${text}</span>`, arrow = (v, t, f = x => x) => clue(f(v) === f(t), `${f(v)}${f(v) === f(t) ? '' : Number(f(t)) > Number(f(v)) ? ' ↑' : ' ↓'}`);
-  const rows = g.tries.map(id => all.find(p => p.id === id)).filter(Boolean).map(p => `<li><b>${esc(p.name)}</b><div class="clues">${clue(p.team === a.team, esc(teamShort(p.team)))}${clue(teamData(p.team)?.[2] === teamData(a.team)[2], teamData(p.team)?.[2] || '')}${clue(posGroup(p) === posGroup(a), posGroup(p))}${arrow(p.age, a.age)}${arrow(p.ppg, a.ppg, v => v.toFixed(0))}</div></li>`).join('');
+  const rows = g.tries.map(id => all.find(p => p.id === id)).filter(Boolean).map(p => `<li><b>${esc(p.name)}</b><div class="clues">${clue(p.team === a.team, esc(teamShort(p.team)))}${clue(teamData(p.team)?.[2] === teamData(a.team)[2], teamData(p.team)?.[2] || '')}${clue(posGroup(p) === posGroup(a), posGroup(p))}${arrow(p.age, a.age)}${arrow(p.ppg, a.ppg, v => v.toFixed(0)).replace(/>(\d+)/, p.career ? '>$1*' : '>$1')}</div></li>`).join('');
   return `<section class="slide star who ${over ? '' : 'hidden-man'}" style="${over ? teamStyle(a.team) : '--team:#d0112b;--trim:#fff'}">${over ? img(logo(a.team), 'ghost') : ''}${over ? cutout(a) : img(bigPhoto(leaguePlayer(a.name)?.nba || 0), 'cutout', 'Mystery player', a.head)}<i class="rise"></i><div class="copy">${headline(over ? esc(a.name) : 'Who is that?', { lines: over ? 2 : 1, max: 190, tag: 'h1' })}${over ? `<p class="say">${won ? `Got it in ${g.tries.length}. ${g.streak} in a row${g.streak > 1 && g.streak >= g.best ? ', your best' : ''}.` : g.shown ? 'Streak over. Get the next one.' : 'Out of guesses. Get the next one.'}</p><p class="line"><button class="btn" id="who-next">Next player</button><button id="who-share">Share your score</button><a href="#savant/${esc(a.id)}">Player page</a></p><p id="who-say" role="status"></p>` : `<p class="say">Guess ${g.tries.length + 1} of 6${g.streak ? `. ${g.streak} in a row` : ''}</p>`}</div></section>
-<section class="block">${over ? '' : `<div class="sav-searchbar"><input class="find" type="search" id="who-search" autocomplete="off" placeholder="Your guess" aria-label="Your guess"><div id="who-results" class="sav-suggestions" hidden></div></div><p class="line"><button id="who-show">Give up</button></p>`}${rows ? `<ul class="guesses">${rows}</ul><p class="note">Clues: team, conference, position, age, points a game. Green is a match. Arrows point to the answer.</p>` : '<p class="note">Any player averaging 12 points or more. Clues are team, conference, position, age and points a game.</p>'}</section>`;
+<section class="block">${over ? '' : `<div class="sav-searchbar"><input class="find" type="search" id="who-search" autocomplete="off" placeholder="Your guess" aria-label="Your guess"><div id="who-results" class="sav-suggestions" hidden></div></div><p class="line"><button id="who-show">Give up</button></p>`}${rows ? `<ul class="guesses">${rows}</ul><p class="note">Clues: team, conference, position, age, points a game. Green is a match. Arrows point to the answer. ${g.tries.some(id => all.find(p => p.id === id)?.career) ? ' *Career average, because he has played under 10 games this season.' : ''}</p>` : '<p class="note">Any player averaging 12 points or more, hurt stars included. Clues are team, conference, position, age and points a game. Under 10 games this season, we use his career average.</p>'}</section>`;
 }
 function guessWho(id) {
   const g = whoGame();
@@ -53,7 +71,7 @@ async function shareText(text, el) {
   try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; } await navigator.clipboard.writeText(text); el.textContent = 'Copied.'; } catch (e) { if (e?.name !== 'AbortError') el.textContent = text; }
 }
 function shareWho() {
-  const g = PLAY.guess, all = SAV.currentData, a = all.find(p => p.id === g.answer), box = ok => (ok ? '🟩' : '⬛');
+  const g = PLAY.guess, all = playMen(), a = all.find(p => p.id === g.answer), box = ok => (ok ? '🟩' : '⬛');
   const lines = g.tries.map(id => all.find(p => p.id === id)).filter(Boolean).map(p => [p.team === a.team, teamData(p.team)?.[2] === teamData(a.team)[2], posGroup(p) === posGroup(a), p.age === a.age, p.ppg.toFixed(0) === a.ppg.toFixed(0)].map(box).join(''));
   shareText(`TipoffTalk Who is that? ${g.round > 1 ? `Player ${g.round}` : shortDate(Date.now())} ${g.tries.includes(a.id) ? g.tries.length : 'X'}/6\n${lines.join('\n')}`, $('#who-say'));
 }
@@ -61,18 +79,21 @@ function shareWho() {
 /* Higher or lower */
 const DUEL_STATS = [['ppg', 'points a game'], ['rpg', 'rebounds a game'], ['apg', 'assists a game'], ['threePct', 'from three', true], ['mpg', 'minutes a game']];
 function newDuel(streak = 0) {
-  const pool = regulars().filter(p => p.ppg >= 10 && teamData(p.team)), [key, label, pct] = DUEL_STATS[Math.floor(Math.random() * DUEL_STATS.length)], ok = pool.filter(p => Number.isFinite(p[key]) && (key !== 'threePct' || p.threeA >= 50));
+  if (!menReady()) return null;
+  // Half the questions are about this season, half about whole careers. Hurt stars only come up in the career ones.
+  const career = !!ALL_TIME.players && Math.random() < .5, active = new Map(playMen().map(p => [p.id, p]));
+  const pool = (career ? ALL_TIME.players.filter(p => active.has(p.id)).map(p => ({ ...active.get(p.id), ...Object.fromEntries(['ppg', 'rpg', 'apg', 'threePct', 'mpg', 'threeA'].map(k => [k, p[k]])) })) : playMen().filter(p => !p.career)).filter(p => p.ppg >= 10), [key, label, pct] = DUEL_STATS[Math.floor(Math.random() * DUEL_STATS.length)], ok = pool.filter(p => Number.isFinite(p[key]) && (key !== 'threePct' || p.threeA >= (career ? 250 : 50)));
   if (ok.length < 10) return null;
   const f = p => p[key].toFixed(1); let a, b, n = 0;
   do { a = ok[Math.floor(Math.random() * ok.length)]; b = ok[Math.floor(Math.random() * ok.length)]; } while ((f(a) === f(b)) && ++n < 200);
-  return { a, b, key, label, pct, streak, pick: '' };
+  return { a, b, key, label, pct, career, streak, pick: '' };
 }
 function duelPage() {
   const d = (PLAY.duel ||= newDuel()), best = load('tt-duel-best', 0);
   if (!d) return pageTop('Who has more?', '<p class="wait">Loading players</p>', 2);
   const half = p => `<button class="half" data-duel="${esc(p.id)}" ${d.pick ? 'disabled' : ''} style="${teamStyle(p.team)}">${img(logo(p.team), 'mark')}${cutout(p)}<b>${d.pick ? savFmt(p[d.key], d.pct) : ''}</b><small>${esc(p.name)}</small></button>`;
   const right = d.pick && d[d.pick][d.key] > d[d.pick === 'a' ? 'b' : 'a'][d.key];
-  return `<section class="block first">${headline(!d.pick ? 'Who has more?' : right ? 'Yes' : 'Nope', { lines: 1, max: 220, tag: 'h1' })}<p class="say">${d.label === 'from three' ? 'Who shoots better from three this season?' : `Who has more ${d.label} this season?`}</p></section>
+  return `<section class="block first">${headline(!d.pick ? 'Who has more?' : right ? 'Yes' : 'Nope', { lines: 1, max: 220, tag: 'h1' })}<p class="say">${d.label === 'from three' ? 'Who shoots better from three' : `Who has more ${d.label}`} ${d.career ? 'over his career' : 'this season'}?</p></section>
 <div class="versus big duel-pick">${half(d.a)}${half(d.b)}</div><section class="block"><div class="stats">${bigStat(d.streak, 'In a row')}${bigStat(best, 'Your best')}</div>${d.pick ? `<p class="line"><button id="duel-next">${right ? 'Next' : 'Start again'}</button></p>` : ''}</section>`;
 }
 function pickDuel(id) {

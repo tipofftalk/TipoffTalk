@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const read = f => readFileSync(new URL('../site/dist/' + f, import.meta.url), 'utf8');
 const noop = () => {};
 const ctx = vm.createContext({ document: { addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], fonts: { ready: { then: noop } } }, addEventListener: noop, requestAnimationFrame: noop, localStorage: { getItem: () => null, setItem: noop }, Intl, URL, console, state: { page: '' }, location: {} });
-for (const f of ['core.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'game.js', 'player.js', 'claims.js', 'tools.js', 'team.js']) vm.runInContext(read(f), ctx);
+for (const f of ['core.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'game.js', 'player.js', 'claims.js', 'tools.js', 'team.js', 'play.js']) vm.runInContext(read(f), ctx);
 const run = code => vm.runInContext(code, ctx);
 const plain = x => JSON.parse(JSON.stringify(x));
 
@@ -105,4 +105,14 @@ test('stats nobody counted stay blank, and this season is added to active career
   const wilt = plain(run(`allTimePlayer(${JSON.stringify(who('Wilt Chamberlain'))})`)); assert.equal(wilt.spg, null); assert.equal(wilt.ts, null); assert.equal(wilt.span, '1959 to 1973');
   const r = who('Stephen Curry'), now = { team: 'GS', gp: 10, mins: 300, fgm: 90, fga: 180, threeM: 50, threeA: 120, ftm: 40, fta: 44, reb: 40, ast: 60, stl: 10, blk: 3, to: 30, pts: 270 };
   const p = plain(run(`allTimePlayer(${JSON.stringify(r)}, ${JSON.stringify(now)})`)); assert.equal(p.gp, r.t[0] + 10); assert.equal(p.pts, r.t[13] + 270); assert.equal(p.ppg, p.pts / p.gp);
+});
+
+test('the games keep hurt stars, using their career numbers', () => {
+  const names = plain(run(`(() => { const old = [SAV.currentData, ALL_TIME.players, LEAGUE, leagueByName];
+    const man = (id, name, gp, ppg, team) => ({ id, name, gp, mpg: 30, ppg, team, age: 27, position: 'F', head: '' });
+    SAV.currentData = [man('1', 'Healthy Man', 25, 20, 'TOR'), man('2', 'Hurt Star', 2, 9, 'TOR'), man('3', 'New Kid', 3, 15, 'TOR'), { ...man('6', 'Bench Vet', 25, 3, 'TOR'), mpg: 8 }];
+    ALL_TIME.players = [man('1', 'Healthy Man', 300, 18, 'TOR'), man('2', 'Hurt Star', 798, 20.7, 'SA'), man('4', 'Out All Year', 500, 19, 'CHI'), man('6', 'Bench Vet', 900, 17, 'CHI')].map(p => ({ ...p, active: true })).concat({ ...man('5', 'Gary Dad', 900, 25, 'CHI'), active: false });
+    LEAGUE = {}; leagueByName = new Map([[playerKey('Out All Year'), { team: 'GS', age: 37 }], [playerKey('Gary Dad Jr.'), { team: 'GS', age: 33 }]]);
+    const out = whoPool().map(p => [p.name, p.team, p.ppg, !!p.career]); [SAV.currentData, ALL_TIME.players, LEAGUE, leagueByName] = old; return out; })()`));
+  assert.deepEqual(names, [['Healthy Man', 'TOR', 20, false], ['Hurt Star', 'TOR', 20.7, true], ['Out All Year', 'GS', 19, true]]);
 });
