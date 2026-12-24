@@ -133,3 +133,23 @@ button.half { width: 100%; border: 0; } button.half:disabled { cursor: default; 
   .ranks a:not(.rank-man) { grid-template-columns: 38px 52px 1fr auto; } .ranks a:not(.rank-man) .back { display: block; grid-column: 3 / -1; margin-top: -2px; font-size: 15px; }
 }
 @media (min-width: 760px) { .phone-only { display: none !important; } .tabs-big :is(a, button) { font-size: 60px; min-height: 84px; } .slide.star.who { --photo: min(70vh, 700px); min-height: var(--photo); } .hurt-tag { font-size: 18px; } .slide .hurt-tag { font-size: 22px; } }
+
+.sav-searchbar:focus-within, .sav-searchbar:has(.sav-suggestions:not([hidden])) { z-index: 6; }
+/* Savant is always one tap away on a phone */
+.quick { margin-left: auto; display: flex; align-items: center; line-height: 1; font: 20px var(--tipoff-label); text-transform: uppercase; letter-spacing: .03em; text-decoration: none; min-height: 48px; padding: 0 12px; text-shadow: 0 1px 8px rgba(0, 0, 0, .8); } .menu-open .quick { visibility: hidden; }
+/* Head to head: green has more, red has less */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.face-off { list-style: none; margin: 0; padding: 0; } .face-off li { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; margin-top: 22px; }
+.face-off h3 { grid-column: 1 / -1; text-align: center; font: 19px/1.1 var(--tipoff-label); text-transform: uppercase; margin-bottom: 7px; } .face-off h3 small { display: block; font: 500 13px var(--tipoff-text); text-transform: none; color: #a6a6a6; }
+.face-off div { position: relative; height: 58px; display: flex; align-items: center; } .face-off div:first-of-type { justify-content: flex-end; }
+.face-off i { position: absolute; inset: 0 auto 0 0; background: #4a4a4a; } .face-off div:first-of-type i { inset: 0 0 0 auto; }
+.face-off b { position: relative; padding: 0 12px; font: 900 46px/1 var(--tipoff-display); transform: scaleY(1.1); }
+.face-off .more i { background: #0b8f42; } .face-off .less i { background: #b3192b; }
+.key { display: flex; justify-content: center; gap: 24px; margin: 26px 0 0; font: 17px var(--tipoff-label); text-transform: uppercase; } .key span::before { content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -2px; background: #0b8f42; } .key .less::before { background: #b3192b; }
+.face-names { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; text-align: center; font: 20px/1.1 var(--tipoff-label); text-transform: uppercase; margin-top: 22px; } .face-names small { display: block; color: #a6a6a6; font-size: 15px; margin-top: 4px; }
+.won { margin: 10px 0 0; } .won b { display: block; font: 900 104px/.8 var(--tipoff-display); transform: scaleY(1.14); transform-origin: bottom; } .won small { display: block; margin-top: 10px; font: 17px var(--tipoff-label); text-transform: uppercase; }
+.sav-compare-head { margin-top: 24px; } .sav-compare-head > .more { box-shadow: inset 0 -8px #12b355; } .sav-compare-head > .less { box-shadow: inset 0 -8px #d32036; } .sav-compare-head a { text-decoration: none; display: block; }
+@media (min-width: 760px) { .quick { display: none; } .sav-switch :is(a) { font-size: 44px; min-height: 60px; } .face-off { max-width: 1100px; margin-inline: auto; } .face-off li { margin-top: 30px; } .face-off h3 { font-size: 26px; } .face-off div { height: 84px; } .face-off b { font-size: 72px; padding: 0 20px; } .won b { font-size: 190px; } .key { font-size: 22px; } .face-names { max-width: 1100px; margin-inline: auto; font-size: 28px; } }
+.sav-swaps { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; } .sav-swaps .sav-suggestions { width: calc(100vw - 2 * var(--side)); max-width: 620px; right: auto; } .sav-swaps > :last-child .sav-suggestions { left: auto; right: 0; }
+.pick.sav-switch { gap: 22px; margin: 0 calc(var(--side) * -1) 10px; padding-top: 12px; } .sav-top .hl { margin-bottom: 0; } .sav-swaps .find { font-size: 20px; } .sav-top .find { margin-bottom: 4px; }
+.cutout.crest { object-fit: contain; padding: 14% 10% 8%; } .rank-man .cutout.crest { padding: 8px; }

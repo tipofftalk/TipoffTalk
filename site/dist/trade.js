@@ -4,8 +4,11 @@ const TRADE_WORDS = {
   works: ['It works', 'Why it works'], fails: ["It doesn't work", 'Why it fails'], check: ['It depends', 'What has to happen'],
 };
 const tradePlayer = m => LEAGUE.teams[m.from]?.players.find(p => p.id === m.player);
-const tradePick = m => LEAGUE.teams[m.from]?.picks.find(p => p.id === m.pick);
-const moveKey = m => m.player || m.pick;
+const tradePick = m => LEAGUE.teams[m.from]?.picks.find(p => p.id === (m.pick || m.swap));
+const moveKey = m => m.player || m.pick || 'swap-' + m.swap;
+/* "2028 1st swap", with a note when it isn't that team's own pick. */
+const swapLabel = p => `${p.year} 1st swap${/^own$/i.test(p.desc) ? '' : ` (${p.desc.replace(/\s*\((.*)\)$/, ', $1')})`}`;
+const moveLabel = (m, p) => (m.player ? p.name : m.swap ? swapLabel(p) : pickLabel(m.from, p));
 
 /* The whole trade lives in the address, so a copied link opens the same trade:
    #trade/BKN-LAL/203944.BKN.LAL_LAL~2031~1~abc.LAL.BKN/2026-12-21 */
@@ -16,7 +19,7 @@ function openTrade(arg) {
   const [codes = '', moves = '', date = ''] = arg.split('/');
   TR.teams = [...new Set(codes.split('-').filter(teamData))].slice(0, 4);
   TR.moves = moves.split('_').map(x => x.split('.')).filter(([id, from, to]) => id && from !== to && TR.teams.includes(from) && TR.teams.includes(to))
-    .map(([id, from, to]) => (/^\d+$/.test(id) ? { player: id, from, to } : { pick: id.replaceAll('~', '-'), from, to }));
+    .map(([id, from, to]) => (/^\d+$/.test(id) ? { player: id, from, to } : id.startsWith('swap~') ? { swap: id.slice(5).replaceAll('~', '-'), from, to } : { pick: id.replaceAll('~', '-'), from, to }));
   TR.date = /^\d{4}-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date)) ? date : localDate();
 }
 function tradeChanged() {
@@ -42,7 +45,7 @@ function tradePoster({ band, credit, photos, gets }) {
 
 function assetRow(m) {
   const p = m.player ? tradePlayer(m) : tradePick(m), owner = !p && m.player ? leagueNow(m.player) : null;
-  const label = p ? (m.player ? p.name : pickLabel(m.from, p)) : owner?.name || 'Unknown pick';
+  const label = p ? moveLabel(m, p) : owner?.name || 'Unknown pick';
   return `<li><b>${esc(label)}${m.player && p ? ' ' + hurtTag(p.name) : ''}${m.player && p ? ` <small>${p.twoWay ? 'two-way' : millions(p.salary)}</small>` : ''}</b>${TR.teams.length > 2 ? `<label class="to">to <select data-to="${esc(moveKey(m))}" aria-label="Where ${esc(label)} goes">${TR.teams.filter(c => c !== m.from).map(c => `<option value="${c}" ${c === m.to ? 'selected' : ''}>${esc(teamNick(c))}</option>`).join('')}</select></label>` : ''}<button data-drop="${esc(moveKey(m))}" aria-label="Remove ${esc(label)}">✕</button></li>`;
 }
 const leagueNow = id => Object.values(LEAGUE.teams).flatMap(t => t.players).find(p => p.id === id);
@@ -50,7 +53,7 @@ const leagueNow = id => Object.values(LEAGUE.teams).flatMap(t => t.players).find
 function sendPanel(code) {
   const mine = TR.moves.filter(m => m.from === code);
   return `<section class="send" style="${teamStyle(code)}">${img(logo(code), 'ghost')}<header><h2>${esc(teamNick(code))} send</h2><button data-remove-team="${code}" aria-label="Remove the ${esc(teamNick(code))}">Remove</button></header>
-<ul>${mine.map(assetRow).join('')}</ul><button class="add" data-sheet="${code}">+ Add player or pick</button></section>`;
+<ul>${mine.map(assetRow).join('')}</ul><button class="add" data-sheet="${code}">+ Add player, pick or swap</button></section>`;
 }
 const teamChooser = n => `<button class="send choose" data-choose="1"><b>${['First team', 'Second team', 'Add a third team', 'Add a fourth team'][n]}</b><i>+</i></button>`;
 
@@ -62,6 +65,7 @@ function whatTheyGet(r) {
   if (r.ins.length && r.outs.length && [...r.ins, ...r.outs].every(p => p.age) && Math.abs(age(r.ins) - age(r.outs)) >= 2) out.push(`Gets ${age(r.ins) < age(r.outs) ? 'younger' : 'older'}: average age ${age(r.outs).toFixed(0)} going out, ${age(r.ins).toFixed(0)} coming in.`);
   const firsts = r.picksIn.filter(p => p.round === 1).length - r.picksOut.filter(p => p.round === 1).length;
   if (firsts) out.push(firsts > 0 ? `Adds ${firsts} first-round ${firsts === 1 ? 'pick' : 'picks'}.` : `Spends ${-firsts} first-round ${firsts === -1 ? 'pick' : 'picks'}.`);
+  for (const s of r.swapsIn) out.push(`Can swap ${s.year} firsts with the ${teamNick(s.with)} if theirs is better.`);
   const next = l => l.reduce((n, p) => n + (p.years[1] || 0), 0), nd = next(r.outs) - next(r.ins);
   if (Math.abs(nd) >= 5e6) out.push(`${nd > 0 ? 'Clears' : 'Adds'} ${millions(Math.abs(nd))} for next season.`);
   return out;
@@ -93,7 +97,7 @@ ${ready ? `<section class="verdict ${r.verdict}" id="verdict" aria-live="polite"
     : r ? `<div class="block"><p class="say">${esc(Object.values(r.teams).filter(t => t.verdict === 'empty').map(t => 'The ' + teamNick(t.code)).join(' and '))} still ${Object.values(r.teams).filter(t => t.verdict === 'empty').length > 1 ? 'have' : 'has'} to give and get something.</p></div>${more}`
     : n ? `<div class="block"><p class="say">${n < 2 ? 'Now pick who they trade with.' : 'Add what each team is sending.'}</p></div>${more}` : ''}
 ${savedTrades().length ? `<section class="block"><h2 class="mid">Your trades</h2><ul class="saved-trades">${savedTrades().map((t, i) => `<li><a href="${esc(t.hash)}">${esc(t.name)}</a><button data-forget="${i}" aria-label="Delete ${esc(t.name)}">✕</button></li>`).join('')}</ul><p class="note">Saved on this phone or computer only.</p></section>` : ''}
-<div class="block"><details><summary>How this works</summary><p>We check salary matching, cap space, trade exceptions, aprons, hard caps, how recently a player signed or was traded, trade bonuses, roster size, pick ownership and the Stepien rule. The rules come from the 2023 collective bargaining agreement. It's our reading, not an official NBA ruling.</p><p>We can't see everything. Unusual contract bonuses, unlisted pick protections and deals announced in the last few hours can change the answer.</p></details>
+<div class="block"><details><summary>How this works</summary><p>We check salary matching, cap space, trade exceptions, aprons, hard caps, how recently a player signed or was traded, trade bonuses, roster size, pick ownership, pick swaps and the Stepien rule. The rules come from the 2023 collective bargaining agreement. It's our reading, not an official NBA ruling.</p><p>We can't see everything. Unusual contract bonuses, unlisted pick protections and deals announced in the last few hours can change the answer.</p></details>
 <p class="note">Salaries and picks from <a href="https://jjnba.com/" target="_blank" rel="noopener noreferrer">JJNBA</a> by Jeremiah Thomas (CC BY 4.0), updated ${esc(TRADE_DAY(LEAGUE.asOf))}. <a href="https://nbpa.com/cba" target="_blank" rel="noopener noreferrer">Read the CBA</a></p></div>${moreLinks(['swaps', 'freeagents', 'moves'])}
 ${ready ? `<a class="verdict-bar ${r.verdict}" href="#verdict" data-jump="verdict"><b>${words[0]}</b><span>See why</span></a>` : ''}`;
 }
@@ -112,13 +116,17 @@ function openSheet(code) {
   TR.sheet = code;
   const t = LEAGUE.teams[code], on = id => TR.moves.some(m => moveKey(m) === id);
   const item = (id, attr, label, side, note, blocked) => `<li><button ${attr}="${esc(id)}" aria-pressed="${on(id)}" class="${blocked ? 'blocked' : ''}"><b>${esc(label)}</b><span>${esc(side)}</span>${note ? `<small>${esc(note)}</small>` : ''}</button></li>`;
-  const list = TR.tab === 'players'
+  const others = TR.teams.filter(c => c !== code), hasFirst = (c, y) => LEAGUE.teams[c].picks.some(p => p.round === 1 && p.year === y);
+  const swapNote = p => (swapFrozen(p) ? "Frozen, so it can't be swapped" : swapLocked(p) ? 'Tied up in another deal' : !others.some(c => hasFirst(c, p.year)) ? `The ${others.map(teamNick).join(' and ')} have no ${p.year} first to swap with` : /^no/i.test(p.status) ? 'Might be blocked' : p.status !== 'Yes' ? 'Has conditions' : '');
+  const list = TR.tab === 'swaps' ? t.picks.filter(p => p.round === 1).map(p => { const n = swapNote(p); return item('swap-' + p.id, 'data-pickswap', swapLabel(p), '', n, /^(Frozen|Tied|The )/.test(n)); }).join('') || '<li class="note">No first-round picks to swap.</li>'
+    : TR.tab === 'players'
     ? [...t.players].sort((a, b) => !!a.twoWay - !!b.twoWay || b.salary - a.salary).map(p => item(p.id, 'data-player', p.name, p.twoWay ? 'Two-way' : millions(p.salary), [hurtOf(p.name)?.label, lockNote(p)].filter(Boolean).join('. '), p.until > TR.date)).join('')
     : t.picks.map(p => item(p.id, 'data-pick', pickLabel(code, p), '', /^no/i.test(p.status) ? "Can't be traded right now" : p.status !== 'Yes' ? 'Has conditions' : '', /^no/i.test(p.status))).join('');
-  dialog(`${teamNick(code)} send`, `<div class="pick" role="group" aria-label="Show">${['players', 'picks'].map(x => `<button data-tab="${x}" aria-pressed="${x === TR.tab}">${x}</button>`).join('')}</div><ul class="assets">${list}</ul><button class="done" id="sheet-done">Done</button>`, teamStyle(code));
+  dialog(`${teamNick(code)} send`, `<div class="pick" role="group" aria-label="Show">${['players', 'picks', 'swaps'].map(x => `<button data-tab="${x}" aria-pressed="${x === TR.tab}">${x}</button>`).join('')}</div>${TR.tab === 'swaps' ? '<p class="note">The other team gets the right to trade firsts with them that year. They would only do it if this pick is better.</p>' : ''}<ul class="assets">${list}</ul><button class="done" id="sheet-done">Done</button>`, teamStyle(code));
 }
 function toggleAsset(kind, id) {
-  const i = TR.moves.findIndex(m => moveKey(m) === id), from = TR.sheet;
+  const key = kind === 'swap' ? 'swap-' + id : id, i = TR.moves.findIndex(m => moveKey(m) === key), from = TR.sheet;
+  if (i < 0) TR.moves = TR.moves.filter(m => (kind === 'swap' ? m.pick : m.swap) !== id); // one pick can't be sent and swapped
   if (i >= 0) TR.moves.splice(i, 1);
   else TR.moves.push({ [kind]: id, from, to: TR.teams.find(c => c !== from) });
   const top = $('#dialog').scrollTop;
@@ -137,13 +145,14 @@ document.addEventListener('click', e => {
   else if (d.tab) { TR.tab = d.tab; openSheet(TR.sheet); }
   else if (d.player) toggleAsset('player', d.player);
   else if (d.pick) toggleAsset('pick', d.pick);
+  else if (d.pickswap) toggleAsset('swap', d.pickswap.slice(5));
   else if (d.drop) { TR.moves = TR.moves.filter(m => moveKey(m) !== d.drop); tradeChanged(); }
   else if (b.id === 'sheet-done') $('#dialog').close();
   else if (b.id === 'trade-clear') { TR.moves = []; tradeChanged(); }
   else if (b.id === 'trade-link') copyTradeLink();
   else if (d.forget) { const l = savedTrades(); l.splice(Number(d.forget), 1); saveLocal('tt-trades', l); render(); }
   else if (b.id === 'trade-save') {
-    const l = savedTrades(), hash = tradeHash(), names = TR.teams.map(c => { const got = TR.moves.filter(m => m.to === c).map(m => (m.player ? tradePlayer(m)?.name : tradePick(m) && pickLabel(m.from, tradePick(m)).replace(/ \(.*/, '') + ' pick')).filter(Boolean); return `${teamNick(c)} get ${got.slice(0, 2).join(', ')}${got.length > 2 ? ` +${got.length - 2}` : ''}`; }).join(' / ');
+    const l = savedTrades(), hash = tradeHash(), names = TR.teams.map(c => { const got = TR.moves.filter(m => m.to === c).map(m => (m.player ? tradePlayer(m)?.name : tradePick(m) && moveLabel(m, tradePick(m)).replace(/ \(.*/, '') + (m.swap ? '' : ' pick'))).filter(Boolean); return `${teamNick(c)} get ${got.slice(0, 2).join(', ')}${got.length > 2 ? ` +${got.length - 2}` : ''}`; }).join(' / ');
     if (!l.some(t => t.hash === hash)) saveLocal('tt-trades', [{ hash, name: names }, ...l].slice(0, 30));
     render(); tradeSay('Saved below.');
   }
@@ -180,7 +189,7 @@ async function drawTradeGraphic(result) {
     });
     box(left, panelY, w, panelH, () => {
       x.fillStyle = base; x.fillRect(left, panelY, w, panelH); mark2(w * 1.15, panelY + panelH / 2, .13);
-      const rows = [...r.ins.map(p => [p.name, p.twoWay ? '(two-way)' : `(${millions(p.salary)})`]), ...r.picksIn.map(p => { const [, name, note = ''] = pickLabel('', p).match(/^(.*?)(?: (\(.*\)))?$/); return [name, note]; })];
+      const rows = [...r.ins.map(p => [p.name, p.twoWay ? '(two-way)' : `(${millions(p.salary)})`]), ...r.picksIn.map(p => { const [, name, note = ''] = pickLabel('', p).match(/^(.*?)(?: (\(.*\)))?$/); return [name, note]; }), ...r.swapsIn.map(p => [`${p.year} 1st swap`, `(with ${teamShort(p.with)})`])];
       const pad = n > 2 ? 20 : 34, room = panelH - 110;
       let size = Math.min(58, room / Math.max(rows.length, 1) / 1.14);
       const font = (s, k = 1) => { x.font = `${s * k}px "Tipoff Label"`; };

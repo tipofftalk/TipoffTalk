@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const read = f => readFileSync(new URL('../site/dist/' + f, import.meta.url), 'utf8');
 const noop = () => {};
 const ctx = vm.createContext({ document: { addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], fonts: { ready: { then: noop } } }, addEventListener: noop, requestAnimationFrame: noop, localStorage: { getItem: () => null, setItem: noop }, Intl, URL, console, state: { page: '' }, location: {} });
-for (const f of ['core.js', 'instagram-tags.js', 'savant.js', 'trade-engine.js', 'game.js', 'player.js', 'claims.js', 'tools.js', 'team.js']) vm.runInContext(read(f), ctx);
+for (const f of ['core.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'game.js', 'player.js', 'claims.js', 'tools.js', 'team.js']) vm.runInContext(read(f), ctx);
 const run = code => vm.runInContext(code, ctx);
 const plain = x => JSON.parse(JSON.stringify(x));
 
@@ -86,4 +86,23 @@ test('each trade is listed once, and small moves are left out', () => {
 test('headlines colour the last name, and roundups stay off the home page', () => {
   assert.equal(run("lastName('Gary Trent Jr.')"), 'Trent'); assert.equal(run("lastName('Trey Murphy III')"), 'Murphy'); assert.equal(run("lastName('Luka Doncic')"), 'Doncic');
   assert.equal(run("dullStory({headline:'NBA Buzz: Latest on trades, news, roster moves and intel'})"), true); assert.equal(run("dullStory({headline:'Tatum scores 36 as Celtics beat Wizards'})"), false);
+});
+
+/* Head to head and the all-time file */
+const all = JSON.parse(readFileSync(new URL('../site/dist/data/alltime.json', import.meta.url), 'utf8')).players, who = n => all.find(p => p.name === n);
+test('head to head: only a real lead turns green', () => {
+  const row = (a, b, fair = true) => plain(run(`winRow('x', ${a}, ${b}, v => savFmt(v), ${fair}).slice(3, 5)`));
+  assert.deepEqual(row(31.9, 23.6), [true, false]); assert.deepEqual(row(1.2, 1.5), [false, true]);
+  assert.deepEqual(row(25.04, 25.01), [false, false]); assert.deepEqual(row(null, 5), [false, false]); assert.deepEqual(row(40, 30, false), [false, false]);
+});
+test('all-time totals add up for every player, and match the record books', () => {
+  for (const p of all.filter(p => p.t)) { const [gp, , fgm, fga, tm, ta, ftm, fta, , , , , , pts] = p.t; assert.equal(2 * fgm + tm + ftm, pts, p.name); assert.ok(gp > 0 && fgm <= fga && tm <= ta && ftm <= fta, p.name); }
+  assert.deepEqual([who('Michael Jordan').t[0], who('Michael Jordan').t[13]], [1072, 32292]); assert.equal(who('John Stockton').t[9], 15806);
+  assert.deepEqual([who('Wilt Chamberlain').c[0], who('Wilt Chamberlain').c[9], who('Wilt Chamberlain').c[5]], [1045, 30.1, 22.9]); assert.equal(who('Bill Russell').c[5], 22.5);
+  assert.equal(new Set(all.map(p => p.id)).size, all.length); assert.equal(who('Gary Payton').tn, 'Sonics');
+});
+test('stats nobody counted stay blank, and this season is added to active careers', () => {
+  const wilt = plain(run(`allTimePlayer(${JSON.stringify(who('Wilt Chamberlain'))})`)); assert.equal(wilt.spg, null); assert.equal(wilt.ts, null); assert.equal(wilt.span, '1959 to 1973');
+  const r = who('Stephen Curry'), now = { team: 'GS', gp: 10, mins: 300, fgm: 90, fga: 180, threeM: 50, threeA: 120, ftm: 40, fta: 44, reb: 40, ast: 60, stl: 10, blk: 3, to: 30, pts: 270 };
+  const p = plain(run(`allTimePlayer(${JSON.stringify(r)}, ${JSON.stringify(now)})`)); assert.equal(p.gp, r.t[0] + 10); assert.equal(p.pts, r.t[13] + 270); assert.equal(p.ppg, p.pts / p.gp);
 });

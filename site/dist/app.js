@@ -109,9 +109,9 @@ function tonight() {
 
 /* One player, one huge number */
 function statSlide(p, { kicker, href = `#savant/${p.id}`, tag = 'h2' } = {}) {
-  return `<section class="slide star" style="${teamStyle(p.team)}">${img(logo(p.team), 'ghost')}${cutout(p)}<i class="rise"></i>
+  return `<section class="slide star" style="${teamStyle(p.team)}">${p.oldTeam ? '' : img(logo(p.team), 'ghost')}${cutout(p)}<i class="rise"></i>
 <div class="copy"><p class="kicker">${esc(kicker)}</p><a href="${href}">${headline(esc(p.name), { lines: 2, max: 170, tag })}</a>${SAV.year === 2027 ? hurtTag(p.name, true) : ''}
-<div class="mega"><b>${savFmt(p.ppg)}</b><small>Points<br>a game</small></div><div class="stats">${bigStat(savFmt(p.rpg), 'Rebounds')}${bigStat(savFmt(p.apg), 'Assists')}${bigStat(savFmt(p.ts, true), 'True shooting')}</div></div></section>`;
+<div class="mega"><b>${savFmt(p.ppg)}</b><small>Points<br>a game</small></div><div class="stats">${bigStat(savFmt(p.rpg), 'Rebounds')}${bigStat(savFmt(p.apg), 'Assists')}${Number.isFinite(p.ts) || !p.all ? bigStat(savFmt(p.ts, true), 'True shooting') : bigStat(savFmt(p.fgPct, true), 'Field goals')}</div></div></section>`;
 }
 const regulars = () => SAV.currentData.filter(p => p.gp >= 10 && p.mpg >= 15 && Number.isFinite(p.ppg));
 
@@ -223,19 +223,20 @@ function render() {
 }
 function swap(id, html) { const el = document.getElementById(id); if (el) { el.outerHTML = html; fitHeadlines(); } }
 function route() {
-  const [page, ...rest] = decodeURIComponent(location.hash.slice(1)).split('/');
+  const [asked, ...rest] = decodeURIComponent(location.hash.slice(1)).split('/'), page = asked === 'alltime' ? 'savant' : asked;
   const next = Object.hasOwn(pages, page) ? page : page === 'picks' ? 'teams' : 'home', tabbed = ['team', 'savant'].includes(next), tab = tabbed ? rest[1] || '' : '', arg = tabbed ? rest[0] || '' : rest.join('/');
-  const changed = next !== state.page || arg !== state.arg;
+  const changed = next !== state.page || arg !== state.arg || (next === 'savant' && (asked === 'alltime') !== (SAV.year === 'all'));
   Object.assign(state, { page: next, arg, tab });
   if (next === 'team' && !teamData(arg)) { location.replace('#teams'); return; }
   document.body.classList.remove('menu-open'); $('#menu').setAttribute('aria-expanded', 'false');
   if ($('#dialog').open) $('#dialog').close();
-  if (next === 'savant') openSavant(arg, tab);
+  if (next === 'savant') { savScope(asked === 'alltime'); openSavant(arg, tab); if (SAV.year === 'all' && SAV.data.length) allTimeDefaults(); }
   if (next === 'trade') openTrade(arg);
   render();
   if (changed) scrollTo({ top: 0, behavior: 'instant' });
   $$('#main-nav a').forEach(a => { const on = a.hash === '#' + next || (next === 'team' && a.hash === '#teams') || (next === 'game' && a.hash === '#scores') || a.hash === NAV_HOME[next]; on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   const names = { home: 'TipoffTalk', team: teamData(arg)?.[1], trade: 'Trade machine', news: 'NBA news', game: 'Game', rookies: 'Rookie race', awards: '65-game watch', playoffs: 'Playoff picture', freeagents: 'Free agents', check: 'Stat check', swaps: 'Whose money matches', moves: 'Latest trades', savant: 'Players', tools: 'More' };
+  if (asked === 'alltime') names.savant = 'All-timers';
   document.title = next === 'home' ? names.home : `${names[next] || next[0].toUpperCase() + next.slice(1)} | TipoffTalk`;
   if (next === 'scores') refreshScores();
   if (next === 'game') loadGame(arg);

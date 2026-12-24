@@ -1,7 +1,7 @@
 /* Games: guess the player, higher or lower, pick the winners. Everything is saved on this device only. */
 const PLAY = { guess: null, duel: null, picks: load('tt-picks', {}), grading: false };
 const saveLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const PLAY_LINKS = [['play/who', 'Who is that?', 'One mystery player a day. Six guesses.'], ['play/picks', 'Call it', 'Pick tonight\'s winners and keep your record.'], ['play/duel', 'Who has more?', 'Two players, one stat. How long can you last?']];
+const PLAY_LINKS = [['play/who', 'Who is that?', 'A mystery player and six guesses. Then get another.'], ['play/picks', 'Call it', 'Pick tonight\'s winners and keep your record.'], ['play/duel', 'Who has more?', 'Two players, one stat. How long can you last?']];
 function playPage() {
   if (state.arg === 'who') return whoPage();
   if (state.arg === 'duel') return duelPage();
@@ -15,29 +15,39 @@ const dayHash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ 
 const whoPool = () => regulars().filter(p => p.ppg >= 12 && teamData(p.team) && p.age);
 function whoGame() {
   const day = localDate(), pool = whoPool();
-  if (PLAY.guess?.day === day || !pool.length) return PLAY.guess;
-  const saved = load('tt-who', {});
-  const answer = saved.day === day ? saved.answer : pool.reduce((a, b) => (dayHash(day + b.id) < dayHash(day + a.id) ? b : a)).id;
-  PLAY.guess = { day, answer, tries: saved.day === day ? saved.tries : [], streak: saved.streak || 0, lastWin: saved.lastWin || '' };
+  if (!pool.length || (PLAY.guess?.day === day && SAV.currentData.some(p => p.id === PLAY.guess.answer))) return PLAY.guess;
+  const saved = load('tt-who', {}), same = saved.day === day && pool.some(p => p.id === saved.answer);
+  const answer = same ? saved.answer : pool.reduce((a, b) => (dayHash(day + b.id) < dayHash(day + a.id) ? b : a)).id;
+  PLAY.guess = { day, answer, round: same ? saved.round || 1 : 1, tries: same ? saved.tries : [], shown: same && !!saved.shown, seen: same ? saved.seen || [] : [], streak: saved.streak || 0, best: Math.max(saved.best || 0, saved.streak || 0) };
   return PLAY.guess;
+}
+const whoOver = g => g.shown || g.tries.includes(g.answer) || g.tries.length >= 6;
+/* The first player each day is the same for everyone. After that it's random, with no repeats until the pool runs out. */
+function nextWho() {
+  const g = whoGame(); if (!g || !whoOver(g)) return;
+  g.seen = [...g.seen, g.answer];
+  let left = whoPool().filter(p => !g.seen.includes(p.id));
+  if (!left.length) { g.seen = [g.answer]; left = whoPool().filter(p => p.id !== g.answer); }
+  Object.assign(g, { answer: left[Math.floor(Math.random() * left.length)].id, round: g.round + 1, tries: [], shown: false });
+  saveLocal('tt-who', g); render(); scrollTo({ top: 0 });
 }
 const posGroup = p => (/G/.test(p.position) ? 'Guard' : /C/.test(p.position) ? 'Center' : 'Forward');
 function whoPage() {
   const g = whoGame(), all = SAV.currentData, a = g && all.find(p => p.id === g.answer);
   if (!a) return pageTop('Who is that?', '<p class="wait">Loading players</p>', 2);
-  const won = g.tries.includes(a.id), over = won || g.tries.length >= 6;
+  const won = g.tries.includes(a.id), over = whoOver(g);
   const clue = (ok, text) => `<span class="${ok ? 'yes' : ''}">${text}</span>`, arrow = (v, t, f = x => x) => clue(f(v) === f(t), `${f(v)}${f(v) === f(t) ? '' : Number(f(t)) > Number(f(v)) ? ' ↑' : ' ↓'}`);
   const rows = g.tries.map(id => all.find(p => p.id === id)).filter(Boolean).map(p => `<li><b>${esc(p.name)}</b><div class="clues">${clue(p.team === a.team, esc(teamShort(p.team)))}${clue(teamData(p.team)?.[2] === teamData(a.team)[2], teamData(p.team)?.[2] || '')}${clue(posGroup(p) === posGroup(a), posGroup(p))}${arrow(p.age, a.age)}${arrow(p.ppg, a.ppg, v => v.toFixed(0))}</div></li>`).join('');
-  return `<section class="slide star who ${over ? '' : 'hidden-man'}" style="${over ? teamStyle(a.team) : '--team:#d0112b;--trim:#fff'}">${over ? img(logo(a.team), 'ghost') : ''}${over ? cutout(a) : img(bigPhoto(leaguePlayer(a.name)?.nba || 0), 'cutout', 'Mystery player', a.head)}<i class="rise"></i><div class="copy">${headline(over ? esc(a.name) : 'Who is that?', { lines: over ? 2 : 1, max: 190, tag: 'h1' })}${over ? `<p class="say">${won ? `Got it in ${g.tries.length}. Streak: ${g.streak}.` : 'Out of guesses. New one tomorrow.'}</p><p class="line"><button id="who-share">Share your score</button><a href="#savant/${esc(a.id)}">Player page</a></p><p id="who-say" role="status"></p>` : `<p class="say">Guess ${g.tries.length + 1} of 6</p>`}</div></section>
-<section class="block">${over ? '' : `<div class="sav-searchbar"><input class="find" type="search" id="who-search" autocomplete="off" placeholder="Your guess" aria-label="Your guess"><div id="who-results" class="sav-suggestions" hidden></div></div>`}${rows ? `<ul class="guesses">${rows}</ul><p class="note">Clues: team, conference, position, age, points a game. Green is a match. Arrows point to the answer.</p>` : '<p class="note">Any player averaging 12 points or more. Clues are team, conference, position, age and points a game.</p>'}</section>`;
+  return `<section class="slide star who ${over ? '' : 'hidden-man'}" style="${over ? teamStyle(a.team) : '--team:#d0112b;--trim:#fff'}">${over ? img(logo(a.team), 'ghost') : ''}${over ? cutout(a) : img(bigPhoto(leaguePlayer(a.name)?.nba || 0), 'cutout', 'Mystery player', a.head)}<i class="rise"></i><div class="copy">${headline(over ? esc(a.name) : 'Who is that?', { lines: over ? 2 : 1, max: 190, tag: 'h1' })}${over ? `<p class="say">${won ? `Got it in ${g.tries.length}. ${g.streak} in a row${g.streak > 1 && g.streak >= g.best ? ', your best' : ''}.` : g.shown ? 'Streak over. Get the next one.' : 'Out of guesses. Get the next one.'}</p><p class="line"><button class="btn" id="who-next">Next player</button><button id="who-share">Share your score</button><a href="#savant/${esc(a.id)}">Player page</a></p><p id="who-say" role="status"></p>` : `<p class="say">Guess ${g.tries.length + 1} of 6${g.streak ? `. ${g.streak} in a row` : ''}</p>`}</div></section>
+<section class="block">${over ? '' : `<div class="sav-searchbar"><input class="find" type="search" id="who-search" autocomplete="off" placeholder="Your guess" aria-label="Your guess"><div id="who-results" class="sav-suggestions" hidden></div></div><p class="line"><button id="who-show">Give up</button></p>`}${rows ? `<ul class="guesses">${rows}</ul><p class="note">Clues: team, conference, position, age, points a game. Green is a match. Arrows point to the answer.</p>` : '<p class="note">Any player averaging 12 points or more. Clues are team, conference, position, age and points a game.</p>'}</section>`;
 }
 function guessWho(id) {
   const g = whoGame();
-  if (g.tries.includes(id) || g.tries.length >= 6 || g.tries.includes(g.answer)) return;
+  if (g.tries.includes(id) || whoOver(g)) return;
   g.tries.push(id);
-  if (id === g.answer) { const y = localDate(new Date(Date.now() - 864e5)); g.streak = g.lastWin === y ? g.streak + 1 : 1; g.lastWin = g.day; } else if (g.tries.length >= 6) g.streak = 0;
+  if (id === g.answer) { g.streak += 1; g.best = Math.max(g.best, g.streak); } else if (g.tries.length >= 6) g.streak = 0;
   saveLocal('tt-who', g); render();
-  if (id === g.answer || g.tries.length >= 6) scrollTo({ top: 0, behavior: 'smooth' });
+  if (whoOver(g)) scrollTo({ top: 0, behavior: 'smooth' });
 }
 async function shareText(text, el) {
   try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; } await navigator.clipboard.writeText(text); el.textContent = 'Copied.'; } catch (e) { if (e?.name !== 'AbortError') el.textContent = text; }
@@ -45,7 +55,7 @@ async function shareText(text, el) {
 function shareWho() {
   const g = PLAY.guess, all = SAV.currentData, a = all.find(p => p.id === g.answer), box = ok => (ok ? '🟩' : '⬛');
   const lines = g.tries.map(id => all.find(p => p.id === id)).filter(Boolean).map(p => [p.team === a.team, teamData(p.team)?.[2] === teamData(a.team)[2], posGroup(p) === posGroup(a), p.age === a.age, p.ppg.toFixed(0) === a.ppg.toFixed(0)].map(box).join(''));
-  shareText(`TipoffTalk Who is that? ${shortDate(Date.now())} ${g.tries.includes(a.id) ? g.tries.length : 'X'}/6\n${lines.join('\n')}`, $('#who-say'));
+  shareText(`TipoffTalk Who is that? ${g.round > 1 ? `Player ${g.round}` : shortDate(Date.now())} ${g.tries.includes(a.id) ? g.tries.length : 'X'}/6\n${lines.join('\n')}`, $('#who-say'));
 }
 
 /* Higher or lower */
@@ -118,6 +128,8 @@ document.addEventListener('click', e => {
   else if (d.game) { const g = state.today.find(x => x.id === d.game); if (g && canPick(g)) { const [a, h] = sides(g); if (PLAY.picks[g.id]?.pick === d.side) delete PLAY.picks[g.id]; else PLAY.picks[g.id] = { date: localDate(), pick: d.side, away: a.code, home: h.code }; saveLocal('tt-picks', PLAY.picks); } render(); }
   else if (b.id === 'duel-next') { PLAY.duel = newDuel(PLAY.duel.next); render(); scrollTo({ top: 0 }); }
   else if (b.id === 'who-share') shareWho();
+  else if (b.id === 'who-next') nextWho();
+  else if (b.id === 'who-show') { const g = whoGame(); g.shown = true; g.streak = 0; saveLocal('tt-who', g); render(); scrollTo({ top: 0, behavior: 'smooth' }); }
   else if (b.id === 'picks-card') picksCard();
   else if (b.id === 'scores-card') scoresCard();
 });

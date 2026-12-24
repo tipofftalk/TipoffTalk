@@ -2,6 +2,7 @@
 const loadPhoto = src => new Promise(done => { if (!src) return done(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => done(i); i.onerror = () => done(null); i.src = src; });
 /* Large photo first, ESPN's if that one is missing. */
 async function facePhoto(p) {
+  if (p.all) return (p.nba && await loadPhoto(bigPhoto(p.nba))) || loadPhoto(p.head);
   const known = leaguePlayer(p.name), id = p.nba || known?.nba;
   return (id && await loadPhoto(bigPhoto(id))) || loadPhoto(p.head || SAV.currentData.find(x => playerKey(x.name) === playerKey(p.name))?.head);
 }
@@ -62,8 +63,9 @@ const versusCard = (a, b, title, rows, note) => async k => {
     k.tall(p.name, left + 268, 664, 84, { max: 470, align: 'center' }); if (p.sub) k.small(p.sub, left + 268, 700, 22, { align: 'center', color: 'rgba(255,255,255,.8)', max: 470 });
   });
   k.x.fillStyle = '#fff'; k.x.fillRect(536, 0, 8, 720); k.x.fillStyle = '#050505'; k.x.fillRect(0, 722, 1080, 68); k.small(title, 540, 768, 32, { align: 'center', max: 900 });
+  k.x.fillStyle = 'rgba(0,0,0,.62)'; k.x.fillRect(0, 790, 1080, 650); // green and red need a dark background on every team colour
   const step = Math.min(80, 405 / rows.length);
-  rows.forEach(([label, l, r, lw, rw], i) => { const y = 822 + step * (i + .72); k.tall(l, 330, y, step * .8, { align: 'right', color: rw && !lw ? 'rgba(255,255,255,.5)' : '#fff' }); k.tall(r, 750, y, step * .8, { color: lw && !rw ? 'rgba(255,255,255,.5)' : '#fff' }); k.small(label, 540, y - 4, Math.min(28, step * .42), { align: 'center' }); });
+  rows.forEach(([label, l, r, lw, rw], i) => { const y = 822 + step * (i + .72); const tint = (up, down) => (up ? '#35e06f' : down ? '#ff5a69' : '#fff'); k.tall(l, 330, y, step * .8, { align: 'right', color: tint(lw, rw) }); k.tall(r, 750, y, step * .8, { color: tint(rw, lw) }); k.small(label, 540, y - 4, Math.min(28, step * .42), { align: 'center' }); });
   k.small(note, 540, 1262, 20, { align: 'center', color: 'rgba(255,255,255,.7)', max: 860 });
 };
 /* Ranked list: top 10s, standings, rookies. rows: [{ n, code, name, value, p }] */

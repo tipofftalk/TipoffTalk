@@ -21,6 +21,7 @@ There is nothing else to install and no build step.
 | `site/dist/instagram-tags.js` | **Edit by hand:** fix how an Instagram post is tagged |
 | `site/dist/core.js` | Team colours, headlines, photos, live feeds |
 | `site/dist/app.js`, `team.js`, `savant.js`, `trade.js` | The pages |
+| `site/dist/alltime.js`, `data/alltime.json` | All-timers: careers of 1,232 current and retired players |
 | `site/dist/game.js`, `player.js` | Game pages, shot charts, splits, career arcs |
 | `site/dist/tools.js`, `claims.js` | Whose money matches, stat check, playoff picture, 65-game watch, rookies, free agents, injuries, latest trades |
 | `site/dist/play.js` | The games: Who is that?, Call it, Who has more? |
@@ -33,6 +34,7 @@ There is nothing else to install and no build step.
 
 - Scores, stats, standings, injuries and news: ESPN's public feeds.
 - Salaries, contracts, exceptions and picks: [JJNBA](https://jjnba.com/) by Jeremiah Thomas, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The site must keep the visible credit and link. It refreshes every six hours. `npm run update-league` saves a new backup copy.
+- All-timers: career totals through 2025-26 from ESPN, with this season added live. 60 greats ESPN doesn't list come from Wikipedia, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The page must keep that credit. `scripts/alltime/` rebuilds the file once a year, after the season.
 - Trade rules: the 2023 [NBA collective bargaining agreement](https://nbpa.com/cba). The Stepien rule comes from the NBA By-Laws.
 
 If a feed is down, the page says so. Nothing is filled in with made-up numbers.

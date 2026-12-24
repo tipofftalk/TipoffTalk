@@ -1,0 +1,10 @@
+/* Step 1: save ESPN career pages for everyone with a long enough career.
+   Needs <work folder>/at/nbaids.json ([[nbaId, "Name"], ...], from the MIT-licensed nba_api package) for photos,
+   and <work folder>/at/wiki/<Page_Name>.txt (Wikipedia page source, read slowly, one page at a time) for the players ESPN doesn't have. */
+import fs from 'fs';
+if(!process.argv[2]){console.log('Run: node scripts/alltime/espn.mjs <work folder>');process.exit(1)}process.chdir(process.argv[2]);fs.mkdirSync('at/st',{recursive:true});const LAST=2027;
+const B='https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba',by={};
+for(let y=1977;y<=LAST;y++){if(fs.existsSync(`at/s${y}.json`)&&y<LAST)continue;const r=await fetch(`${B}/statistics/byathlete?limit=1000&season=${y}&seasontype=2&isqualified=false`);if(r.ok)fs.writeFileSync(`at/s${y}.json`,await r.text());else console.log('season',y,r.status)}
+for(const f of [...fs.readdirSync('at').filter(f=>/^s\d+\.json$/.test(f))]){const y=+f.slice(1,5);let d;try{d=JSON.parse(fs.readFileSync('at/'+f))}catch{continue}const i=d?.categories?.find(c=>c.name==='general')?.names.indexOf('gamesPlayed');for(const a of d?.athletes||[]){const g=a.categories.find(c=>c.name==='general').values[i]||0,o=by[a.athlete.id]??={id:a.athlete.id,name:a.athlete.displayName,pos:a.athlete.position?.abbreviation,gp:0,first:y,last:y};o.gp+=g;o.last=Math.max(o.last,y);o.first=Math.min(o.first,y)}}
+const want=Object.values(by).filter(p=>p.gp>=330||(p.first<=1987&&p.gp>=60)||(p.last>=2026&&p.gp>=60));fs.writeFileSync('at/want.json',JSON.stringify(want));console.log(Object.keys(by).length,'players',want.length,'wanted');
+let i=0,bad=0;await Promise.all(Array.from({length:12},async()=>{while(i<want.length){const p=want[i++],f=`at/st/${p.id}.json`;if(fs.existsSync(f))continue;let ok=0;for(let t=0;t<3&&!ok;t++)try{const r=await fetch(`${B}/athletes/${p.id}/stats?region=us&lang=en`,{signal:AbortSignal.timeout(15000)});if(r.ok){fs.writeFileSync(f,await r.text());ok=1}}catch{}if(!ok)bad++}}));console.log('done bad',bad)

@@ -1,5 +1,6 @@
 /* Tools: playoff picture, award watch, rookies, free agents, picks, stat check, swaps, injuries, moves. */
 const TOOLS = [
+  ['alltime', 'All-timers', 'Jordan, Magic, Wilt and 1,200 more. Rank them, or put anyone head to head.'],
   ['swaps', 'Whose money matches', 'Pick a player. See every contract the rules would let him be swapped for.'],
   ['check', 'Stat check', 'Paste a claim. Find out if it is true.'],
   ['awards', '65-game watch', 'How many games each star can still miss.'],
@@ -13,7 +14,7 @@ const pageTop = (title, extra = '', lines = 1) => `<section class="block first">
 const jjCredit = () => `<p class="note block">Contracts and picks from <a href="https://jjnba.com/" target="_blank" rel="noopener noreferrer">JJNBA</a> (CC BY 4.0), updated ${esc(TRADE_DAY(LEAGUE.asOf))}. Compiled from public reports.</p>`;
 const statsOf = name => SAV.currentData.find(x => playerKey(x.name) === playerKey(name));
 /* A ranked row with a player's photo. */
-const manRow = ({ n, code, name, p, value, small, href, tag }) => `<li style="${teamStyle(code)}"><${href ? `a href="${href}"` : 'div'} class="rank-man">${n ? `<i>${n}</i>` : ''}${p ? cutout(p, { tile: true }) : `<img class="cutout" src="${esc(logo(code))}" alt="" loading="lazy" style="object-fit:contain">`}<b class="${/\S{10}/.test(name) ? 'long' : ''}">${esc(name)}<small>${p ? hurtTag(name) : ''}${esc(small)}</small></b><span>${esc(value)}${tag ? `<small>${esc(tag)}</small>` : ''}</span></${href ? 'a' : 'div'}></li>`;
+const manRow = ({ n, code, name, p, value, small, href, tag }) => `<li style="${teamStyle(code)}"><${href ? `a href="${href}"` : 'div'} class="rank-man">${n ? `<i>${n}</i>` : ''}${p ? cutout(p, { tile: true }) : `<img class="cutout" src="${esc(logo(code))}" alt="" loading="lazy" style="object-fit:contain">`}<b class="${/\S{10}/.test(name) ? 'long' : ''}">${esc(name)}<small>${p && !p.all ? hurtTag(name) : ''}${esc(small)}</small></b><span>${esc(value)}${tag ? `<small>${esc(tag)}</small>` : ''}</span></${href ? 'a' : 'div'}></li>`;
 /* Small links to related pages, at the bottom of a page. */
 const moreLinks = ids => `<section class="block"><p class="line more">${TOOLS.filter(t => ids.includes(t[0])).map(([id, t]) => `<a href="#${id}">${esc(t)}</a>`).join('')}</p></section>`;
 const toolLinks = list => `<ul class="tool-list">${list.map(([id, t, d], i) => `<li style="${teamStyle(['TOR', 'LAL', 'BOS', 'DEN', 'OKC', 'MIA', 'PHX', 'CHI', 'NY'][i % 9])}"><a href="#${id}">${headline(esc(t), { lines: 1, max: 190 })}<p>${esc(d)}</p></a></li>`).join('')}</ul>`;

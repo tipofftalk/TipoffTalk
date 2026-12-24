@@ -70,15 +70,9 @@ option { background: #111; color: #fff; }
 .sav-person h2 { font: 900 clamp(30px, 8.4vw, 72px)/.84 var(--tipoff-display); text-transform: uppercase; margin-top: 12px; min-height: 1.7em; display: flex; align-items: flex-end; }
 .sav-person small { font: 14px var(--tipoff-label); }
 .sav-compare-head select { background: none; width: 100%; margin-top: 10px; }
-.sav-compare-head .stats { gap: 18px; }
-.sav-comp-head { display: none; }
-.sav-comp-row { display: grid; grid-template-columns: 1fr 104px 1fr; gap: 10px; align-items: center; padding: 10px 0; text-align: center; }
-.sav-comp-row > span { font: 15px/1.1 var(--tipoff-label); text-transform: uppercase; color: #b5b5b5; }
-.sav-comp-side > b { font: 900 38px/1 var(--tipoff-display); }
 .sav-bar-line { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #b5b5b5; }
 .sav-track { position: relative; flex: 1; height: 8px; background: #1c1c1c; }
 .sav-fill { position: absolute; inset: 0 auto 0 0; background: #fff; }
-.sav-comp-side { display: flex; flex-direction: column; } .sav-comp-side > b { order: -1; }
 .sav-unqualified { justify-content: center; }
 .sav-log-bars { display: flex; align-items: flex-end; gap: 4px; height: 260px; overflow-x: auto; }
 .sav-log-bars div { flex: 1 0 26px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
@@ -96,6 +90,6 @@ option { background: #111; color: #fff; }
   .sv-pct-row { grid-template-columns: 130px 1fr 110px; min-height: 56px; }
   .sv-pct-row > span { font-size: 23px; } .sv-pct-row > strong { font-size: 46px; }
   .sv-trend { max-width: 1360px; } .sv-trend-plotwrap, .sv-trend-top { max-width: 620px; } .sv-trend-dates { max-width: 576px; }
-  .sav-person .cutout { height: 360px; } .sav-comp-row { grid-template-columns: 1fr 200px 1fr; }
+  .sav-person .cutout { height: 360px; }
   .sav-compare-head { margin: 0; } .sav-compare-head > div { padding: 28px; }
 }

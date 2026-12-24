@@ -128,10 +128,36 @@ function stepienProblem(before, after, firstYear) {
   return result;
 }
 
+/* Pick swaps. The team getting the swap may trade its own first for the other team's in that draft, so both need one.
+   The team giving it still picks in the first round either way, so a swap can't break the two-draft rule. */
+const swapFrozen = p => /frozen/i.test(p.desc + ' ' + p.status);
+const swapLocked = p => /^no/i.test(p.status) && (swapFrozen(p) || !/^own$/i.test(p.desc.trim()));
+function swapLines(league, report, r) {
+  const out = [];
+  for (const s of r.swapsOut) {
+    const them = league.teams[s.with].name, year = s.year, label = `${year} first${/^own$/i.test(s.desc) ? '' : ` (${s.desc})`}`;
+    if (r.picksOut.some(p => p.id === s.id)) out.push(['fail', `The ${label} can't be traded and swapped in the same deal.`]);
+    else if (swapFrozen(s)) out.push(['fail', `The ${label} is frozen because they finished a season over the second apron. Frozen picks can't be swapped either.`, 'CBA VII, 2(f)(2)']);
+    else if (swapLocked(s)) out.push(['fail', `The ${label} is already tied up in another deal, so it can't be swapped.`]);
+    else if (/^no/i.test(s.status)) out.push(['check', `The ${label} is listed as untradeable. If that's only because of the two-draft rule, a swap is fine. If the pick is frozen or owed to someone, it isn't.`, 'NBA By-Laws, Stepien rule; CBA VII, 2(f)(2)']);
+    else if (s.status !== 'Yes' || FIRST_IF.test(s.desc)) out.push(['check', `The ${label} comes with conditions, so the swap may never happen.`]);
+    else out.push(['info', `The ${them} can swap firsts with them in ${year}. They still pick in the first round either way.`]);
+    if (r.swapsOut.filter(x => x.id === s.id).length > 1 && r.swapsOut.find(x => x.id === s.id) === s) out.push(['check', `Two teams would have swap rights on the ${label}. The deal has to say who goes first.`]);
+  }
+  for (const s of r.swapsIn) {
+    const after = league.teams[r.code].picks.filter(p => !r.picksOut.some(x => x.id === p.id)).concat(r.picksIn).filter(p => p.year === s.year && p.round === 1);
+    if (!after.length) out.push(['fail', `They won't have a ${s.year} first, so they'd have nothing to swap with.`]);
+    else if (after.every(swapFrozen)) out.push(['fail', `Their own ${s.year} first is frozen because they finished a season over the second apron, so they can't swap it.`, 'CBA VII, 2(f)(2)']);
+    else if (after.every(p => FIRST_IF.test(p.desc + ' ' + p.status))) out.push(['check', `Their own ${s.year} first comes with conditions, so they may have nothing to swap with.`]);
+    else if (after.every(p => /^no/i.test(p.status))) out.push(['check', `Their own ${s.year} first is tied up right now, so the swap may not be possible.`]);
+  }
+  return out;
+}
+
 function checkTrade(league, trade) {
   const { rules } = league, date = trade.date;
   const result = { verdict: 'works', date, asOf: league.asOf, teams: {}, notes: [] };
-  const report = Object.fromEntries(trade.teams.map(code => [code, { code, sends: 0, gets: 0, lines: [], outs: [], ins: [], picksOut: [], picksIn: [] }]));
+  const report = Object.fromEntries(trade.teams.map(code => [code, { code, sends: 0, gets: 0, lines: [], outs: [], ins: [], picksOut: [], picksIn: [], swapsOut: [], swapsIn: [] }]));
   const say = (code, level, text, rule, big) => report[code].lines.push({ level, text, ...(rule && { rule }), ...(big && { big }) });
 
   if (trade.teams.length < 2) return { ...result, verdict: 'empty' };
@@ -151,13 +177,13 @@ function checkTrade(league, trade) {
       }
       from.outs.push(p); to.ins.push({ ...p, value: p.twoWay ? 0 : p.salary });
     } else {
-      const pick = sender.picks.find(x => x.id === move.pick);
+      const id = move.pick || move.swap, pick = sender.picks.find(x => x.id === id);
       if (!pick) {
-        const owner = Object.entries(league.teams).find(([, t]) => t.picks.some(x => x.id === move.pick))?.[0];
+        const owner = Object.entries(league.teams).find(([, t]) => t.picks.some(x => x.id === id))?.[0];
         say(move.from, 'fail', owner ? `That pick belongs to the ${league.teams[owner].name} now, so it can't be traded by this team.` : `${move.name || 'That pick'} isn't on this team's list of picks.`);
         continue;
       }
-      from.picksOut.push(pick); to.picksIn.push(pick);
+      if (move.swap) { from.swapsOut.push({ ...pick, with: move.to }); to.swapsIn.push({ ...pick, with: move.from }); } else { from.picksOut.push(pick); to.picksIn.push(pick); }
     }
   }
 
@@ -247,6 +273,7 @@ function checkTrade(league, trade) {
       if (/^no/i.test(p.status)) say(r.code, 'fail', `The ${label} can't be traded right now. It's frozen, already owed or tied up in another deal.`);
       else if (p.status !== 'Yes') say(r.code, 'check', `The ${label} comes with conditions, so it may never turn into a real pick.`);
     }
+    for (const l of swapLines(league, report, r)) say(r.code, ...l);
     if (r.picksOut.some(p => p.round === 1)) {
       const left = team.picks.filter(p => !r.picksOut.includes(p)).concat(r.picksIn);
       const problem = stepienProblem(team.picks, left, Number(rules.deadline.slice(0, 4)));

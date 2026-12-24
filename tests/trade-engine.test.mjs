@@ -179,3 +179,39 @@ test('every team and every player can be checked without an error', () => {
     assert.doesNotMatch(JSON.stringify(r), /NaN|undefined/);
   });
 });
+
+/* Pick swaps */
+const swapOf = (league, code, year) => ({ swap: league.teams[code].picks.find(p => p.year === year && p.round === 1).id });
+const runMoves = (league, teams, moves) => JSON.parse(JSON.stringify(ctx.checkTrade(league, { date: NOW, teams, moves })));
+const plainFirst = (league, code, year, status = 'Yes', desc = 'Own') => { const t = league.teams[code]; t.picks = t.picks.filter(p => !(p.year === year && p.round === 1)); t.picks.push({ id: `${code}-${year}-1-test`, year, round: 1, desc, status }); };
+function swapDeal(setup = () => {}) {
+  const L = fresh(); plainFirst(L, 'TOR', 2028); plainFirst(L, 'CHI', 2028); setup(L);
+  const second = L.teams.CHI.picks.find(p => p.round === 2 && p.status === 'Yes');
+  return runMoves(L, ['TOR', 'CHI'], [{ ...swapOf(L, 'TOR', 2028), from: 'TOR', to: 'CHI' }, { pick: second.id, from: 'CHI', to: 'TOR' }]);
+}
+test('a plain first-round swap is legal and never costs a team its first', () => {
+  const r = swapDeal(); assert.equal(r.teams.TOR.verdict, 'works', text(r, 'TOR'));
+  assert.match(text(r, 'TOR'), /The Chicago Bulls can swap firsts with them in 2028/); assert.equal(r.teams.CHI.swapsIn[0].with, 'TOR');
+});
+test('a swap is fine even when sending the pick itself would break the two-draft rule', () => {
+  const setup = L => { L.teams.TOR.picks = L.teams.TOR.picks.filter(p => !(p.round === 1 && [2027, 2029].includes(p.year))); };
+  assert.equal(swapDeal(setup).teams.TOR.verdict, 'works');
+  const L = fresh(); plainFirst(L, 'TOR', 2028); setup(L); const second = L.teams.CHI.picks.find(p => p.round === 2 && p.status === 'Yes');
+  assert.match(text(runMoves(L, ['TOR', 'CHI'], [{ pick: 'TOR-2028-1-test', from: 'TOR', to: 'CHI' }, { pick: second.id, from: 'CHI', to: 'TOR' }]), 'TOR'), /two straight drafts/);
+});
+test('a team needs its own first that year to use a swap', () => {
+  const r = swapDeal(L => { L.teams.CHI.picks = L.teams.CHI.picks.filter(p => !(p.year === 2028 && p.round === 1)); });
+  assert.equal(r.teams.CHI.verdict, 'fails'); assert.match(text(r, 'CHI'), /nothing to swap with/);
+});
+test('a team cannot use a swap with a frozen first of its own', () => assert.match(text(swapDeal(L => plainFirst(L, 'CHI', 2028, 'No', 'Own (Frozen)')), 'CHI'), /first is frozen/));
+test('frozen picks and picks owed elsewhere cannot be swapped', () => {
+  assert.match(text(swapDeal(L => plainFirst(L, 'TOR', 2028, 'No', 'Own (Frozen)')), 'TOR'), /Frozen picks can't be swapped/);
+  assert.equal(swapDeal(L => plainFirst(L, 'TOR', 2028, 'No', 'Lesser of Own/OKC')).teams.TOR.verdict, 'fails');
+  assert.equal(swapDeal(L => plainFirst(L, 'TOR', 2028, 'No')).teams.TOR.verdict, 'check');
+  assert.equal(swapDeal(L => plainFirst(L, 'TOR', 2028, 'Yes', 'Own (1-4)')).teams.TOR.verdict, 'check');
+});
+test('the same pick cannot be sent and swapped', () => {
+  const L = fresh(); plainFirst(L, 'TOR', 2028); plainFirst(L, 'CHI', 2028); const id = 'TOR-2028-1-test';
+  const r = runMoves(L, ['TOR', 'CHI'], [{ pick: id, from: 'TOR', to: 'CHI' }, { swap: id, from: 'TOR', to: 'CHI' }, { pick: L.teams.CHI.picks.find(p => p.round === 2).id, from: 'CHI', to: 'TOR' }]);
+  assert.match(text(r, 'TOR'), /traded and swapped in the same deal/);
+});
