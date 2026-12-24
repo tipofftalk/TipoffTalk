@@ -21,10 +21,10 @@ function splitSection(p) {
   const list = splitList(rows), on = list.find(x => x[0] === PLAYER.split) || list[0], s = sumGames(on[2]), all = sumGames(rows);
   const gap = (v, base, unit = '') => { if (!Number.isFinite(v) || !Number.isFinite(base)) return ''; const d = Math.round(v * 10) / 10 - Math.round(base * 10) / 10; return Math.abs(d) < .05 ? 'Same as season' : `${d > 0 ? 'Up' : 'Down'} ${Math.abs(d).toFixed(1)}${unit} on the season`; };
   const last = /^last/.test(on[0]) ? `${shortDate(on[2].at(-1).date + 'T12:00:00')} to ${shortDate(on[2][0].date + 'T12:00:00')}. ` : '';
-  return `<section class="block"><h2 class="mid">The splits</h2><div class="pick scroll" data-keep="splits" role="group" aria-label="Split">${list.map(([k, l]) => `<button data-split="${k}" aria-pressed="${k === on[0]}">${esc(l)}</button>`).join('')}</div>
+  return `<section class="block"><h2 class="mid">Recent form</h2><div class="pick scroll" data-keep="splits" role="group" aria-label="Split">${list.map(([k, l]) => `<button data-split="${k}" aria-pressed="${k === on[0]}">${esc(l)}</button>`).join('')}</div>
 <div class="mega"><b>${savFmt(s.pts)}</b><small>Points<br>a game</small></div><p class="gap">${gap(s.pts, all.pts)}</p>
 <div class="stats">${bigStat(savFmt(s.reb), 'Rebounds')}${bigStat(savFmt(s.ast), 'Assists')}${bigStat(savFmt(s.ts, true), 'True shooting')}${bigStat(savFmt(s.three, true), 'From three')}${bigStat(savFmt(s.mins), 'Minutes')}</div>
-<p class="note">${s.n} ${s.n === 1 ? 'game' : 'games'} played. ${last}Games missed aren't counted.${s.n < 5 ? ' That is a small sample.' : ''}</p></section>`;
+<p class="note">${s.n} ${s.n === 1 ? 'game' : 'games'} played. ${last}Games missed aren't counted.${s.n < 5 ? ' That is a small sample.' : ''}</p><p class="line"><button id="form-card">Download the graphic</button></p><p class="note" id="form-say" role="status"></p></section>`;
 }
 
 /* CBA Article XXIX, Section 6: a game counts at 20 minutes, plus up to two games of 15 to 20 minutes. */

@@ -215,7 +215,7 @@ function render() {
   main.innerHTML = pages[state.page]();
   $$('[data-keep]').forEach(el => { el.scrollLeft = rows[el.dataset.keep] || 0; });
   $$('.tabs-big').forEach(el => { const on = el.querySelector('[aria-current], [aria-pressed="true"]'); if (on && (on.offsetLeft < el.scrollLeft || on.offsetLeft + on.offsetWidth > el.scrollLeft + el.clientWidth)) el.scrollLeft = on.offsetLeft - 16; });
-  fitHeadlines();
+  fitHeadlines(); watchSpots();
   // Live data can redraw the page while someone is typing. Give them their words back.
   const box = typing?.value && document.getElementById(typing.id);
   if (box) { box.value = typing.value; box.focus({ preventScroll: true }); box.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -274,6 +274,7 @@ $$('[data-logo]').forEach(i => { i.src = brandLogo(); });
 let lastY = 0;
 addEventListener('scroll', () => { const y = scrollY; if (Math.abs(y - lastY) < 6) return; document.body.classList.toggle('bar-away', y > lastY && y > 160); document.body.classList.toggle('bar-solid', y > 60); lastY = y; }, { passive: true });
 route();
+loadSpots();
 refreshLeague().then(() => { if (!['news', 'scores', 'saved'].includes(state.page)) { if (state.page === 'trade') openTrade(state.arg); render(); } });
 refreshToday().then(refreshBest); refreshNews(); refreshStandings(); refreshInstagram(); refreshSavant(); loadInjuries();
 setInterval(() => {

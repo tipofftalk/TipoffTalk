@@ -19,7 +19,7 @@ option { background: #111; color: #fff; }
 .sv-rank, .sv-recent { max-width: 1360px; margin: 0 auto; padding: 64px var(--side) 0; }
 .sv-section-head { margin-bottom: 18px; }
 .sv-section-head h2, .sv-shot-mix h3 { font: 900 clamp(46px, 13vw, 84px)/.84 var(--tipoff-display); text-transform: uppercase; letter-spacing: -.015em; transform: scaleY(1.14); transform-origin: bottom; margin: .12em 0 .25em; }
-.sv-section-head small, .sv-shot-mix small, .sv-trend-note { color: #a6a6a6; }
+.sv-section-head small, .sv-shot-mix small { color: #a6a6a6; }
 .sv-pct-labels, .sv-legend { display: none; }
 .sv-metric-group { font: 18px var(--tipoff-label); text-transform: uppercase; color: var(--ink); margin: 26px 0 8px; }
 .sv-pct-row { display: grid; grid-template-columns: 78px 1fr 62px; gap: 12px; align-items: center; min-height: 44px; }
@@ -31,17 +31,6 @@ option { background: #111; color: #fff; }
 .sv-nq { position: absolute; inset: 0; display: grid; align-items: center; padding-left: 10px; font-size: 0; }
 .sv-nq::after { content: "Not enough attempts"; font: 500 13px var(--tipoff-text); color: #a6a6a6; }
 
-.sv-trend-top { display: flex; justify-content: space-between; align-items: flex-end; }
-.sv-trend-top b { display: block; font: 900 96px/.8 var(--tipoff-display); transform: scaleY(1.14); transform-origin: bottom; }
-.sv-trend-top small { display: block; font: 16px var(--tipoff-label); text-transform: uppercase; margin-top: 12px; }
-.sv-trend-plotwrap { display: grid; grid-template-columns: 34px 1fr; gap: 10px; margin-top: 30px; }
-.sv-trend-ticks { display: flex; flex-direction: column; justify-content: space-between; font-size: 13px; color: #a6a6a6; }
-.sv-trend-plot { position: relative; aspect-ratio: 1; }
-.sv-trend-segment { position: absolute; height: 5px; background: var(--ink); transform-origin: 0 50%; margin-top: -2.5px; }
-.sv-trend-dot { position: absolute; width: 11px; height: 11px; background: #fff; border-radius: 50%; transform: translate(-50%, 50%); }
-.sv-trend-baseline { position: absolute; left: 0; right: 0; border-top: 2px dashed #8c8c8c; }
-.sv-trend-dates { display: flex; justify-content: space-between; margin: 10px 0 4px 44px; font-size: 13px; color: #a6a6a6; }
-.sv-trend-loading { color: #a6a6a6; padding: 20px 0; }
 .sv-mix-bar { display: flex; gap: 5px; height: 54px; margin: 18px 0 10px; }
 .sv-mix-bar span:first-child { background: #fff; } .sv-mix-bar span:last-child { background: var(--team); }
 .sv-mix-caption { display: flex; justify-content: space-between; font: 20px var(--tipoff-label); }
@@ -89,7 +78,6 @@ option { background: #111; color: #fff; }
 @media (min-width: 760px) {
   .sv-pct-row { grid-template-columns: 130px 1fr 110px; min-height: 56px; }
   .sv-pct-row > span { font-size: 23px; } .sv-pct-row > strong { font-size: 46px; }
-  .sv-trend { max-width: 1360px; } .sv-trend-plotwrap, .sv-trend-top { max-width: 620px; } .sv-trend-dates { max-width: 576px; }
   .sav-person .cutout { height: 360px; }
   .sav-compare-head { margin: 0; } .sav-compare-head > div { padding: 28px; }
 }

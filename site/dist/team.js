@@ -65,7 +65,7 @@ function teamPage() {
   const code = state.arg, t = teamData(code), page = TEAM_PAGES[code] || {}, s = state.standings?.[code], nick = teamNick(code);
   const roster = (LEAGUE?.teams[code].players || []).map(p => ({ ...p, stats: SAV.currentData.find(x => playerKey(x.name) === playerKey(p.name)) }));
   const out = p => hurtOf(p.name)?.kind === 'out', byPoints = roster.filter(p => p.stats?.gp >= 5).sort((a, b) => b.stats.ppg - a.stats.ppg), faces = byPoints.filter(p => !out(p)), star = byPoints.find(p => p.stats.gp >= 10 && p.stats.mpg >= 15);
-  const own = TEAM_PHOTOS[code], sponsor = TEAM_SPONSORS[code];
+  const own = TEAM_PHOTOS[code], sponsor = TEAM_SPONSORS[code] || SPOTS[code];
   const games = page.games || [], done = games.filter(g => phase(g) === 'post'), next = games.find(g => phase(g) !== 'post');
   const me = g => sides(g).find(x => x.code === code), them = g => sides(g).find(x => x.code !== code);
   const signed = v => (Number(v) > 0 ? '+' : '') + String(v).replace('+', '');
@@ -83,7 +83,7 @@ const TEAM_VIEWS = {
 ${star ? statSlide({ ...star.stats, team: code, nba: star.nba }, { kicker: `${nick.endsWith('s') ? nick + "'" : nick + "'s"} leading scorer` }) : ''}
 ${done.length ? `<section class="block"><h2 class="mid">Last five</h2><ul class="results">${done.slice(-5).reverse().map(g => { const a = me(g), b = them(g); return `<li class="${a.won ? 'won' : ''}"><a href="#game/${esc(g.id)}"><i>${a.won ? 'W' : 'L'}</i><b>${a.score}-${b.score}</b><span>${a.home ? 'vs' : 'at'} ${esc(teamNick(b.code))}</span><small>${esc(shortDate(g.date))}</small></a></li>`; }).join('')}</ul></section>` : ''}
 <section class="block"><h2 class="mid">Injuries</h2>${hurt.length ? hurtList(hurt) + `<p class="note">From ESPN's injury report. Dates are when each note was written.</p>` : TOOL.injuries ? '<p class="say">Nobody on ESPN\'s injury report.</p>' : `<p class="note">${TOOL.hurtError ? "ESPN's injury report isn't answering right now." : 'Loading the injury report.'}</p>`}</section>
-${sponsor ? `<section class="block sponsor"><small>Paid partnership</small><h2 class="mid">${esc(sponsor.name)}</h2><p class="say">${esc(sponsor.text)}</p><p class="line"><a href="${esc(safeUrl(sponsor.url))}" target="_blank" rel="sponsored noopener noreferrer">Visit ${esc(sponsor.name)}</a></p></section>` : ''}
+${sponsor ? `<section class="block sponsor" ${sponsor.id ? `data-spot="${esc(sponsor.id)}"` : ''}><small>Paid partnership</small><h2 class="mid">${esc(sponsor.name)}</h2><p class="say">${esc(sponsor.text)}</p><p class="line"><a href="${esc(sponsor.id ? sponsor.url : safeUrl(sponsor.url))}" target="_blank" rel="sponsored noopener">Visit ${esc(sponsor.name)}</a></p></section>` : ''}
 ${igSection({ team: code, limit: 6, title: 'Our posts' })}
 ${page.news?.length ? `<section class="block"><h2 class="mid">${esc(nick)} news</h2>${page.news.slice(0, 3).map(storyLine).join('')}</section>` : ''}`;
   },
@@ -99,3 +99,12 @@ ${deal.length ? `<section class="block"><h2 class="mid">Latest moves</h2><ul cla
   money: ({ code }) => moneySection(code) || '<p class="wait">Loading salaries</p>',
   picks: ({ code }) => pickSection(code) || '<p class="wait">Loading picks</p>',
 };
+
+/* Partners' spots, switched on and off in the portal at /partners. A spot counts as seen once per visit, when it's actually on screen. */
+let SPOTS = {};
+const spotsSeen = new Set(), spotWatch = 'IntersectionObserver' in globalThis && new IntersectionObserver(l => l.forEach(x => {
+  const id = x.target.dataset.spot; if (!x.isIntersecting || spotsSeen.has(id)) return;
+  spotsSeen.add(id); fetch(`/api/spots?p=${id}`, { method: 'POST', keepalive: true }).catch(() => {});
+}), { threshold: .5 });
+const watchSpots = () => { if (spotWatch) { spotWatch.disconnect(); $$('[data-spot]').forEach(el => { if (!spotsSeen.has(el.dataset.spot)) spotWatch.observe(el); }); } };
+async function loadSpots() { try { SPOTS = (await fetchJSON('/api/spots')).spots || {}; if (state.page === 'team' && SPOTS[state.arg]) render(); } catch {} }

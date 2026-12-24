@@ -1,0 +1,29 @@
+/* The partner portal */
+.first-wait { padding-top: 130px; }
+#out { font: 20px var(--tipoff-label); text-transform: uppercase; min-height: 48px; text-shadow: 0 1px 8px rgba(0, 0, 0, .8); }
+#toast { position: fixed; z-index: 30; inset: auto 0 0; background: #fff; color: #000; font: 19px/1.25 var(--tipoff-label); text-transform: uppercase; padding: 16px var(--side); transform: translateY(110%); visibility: hidden; transition: transform .2s; }
+.top { position: absolute; }
+#toast.on { transform: none; visibility: visible; } #toast.bad { background: var(--no); color: #fff; }
+.login { max-width: 640px; }
+.big-btn { background: #fff; color: #000; font: 24px var(--tipoff-label); text-transform: uppercase; min-height: 60px; padding: 0 28px; margin-top: 22px; }
+.big-btn:disabled { opacity: .5; }
+.asks { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: center; } .asks > button:not(.big-btn) { font: 20px var(--tipoff-label); text-transform: uppercase; min-height: 48px; margin-top: 22px; border-bottom: 3px solid var(--ink); }
+.who-hero { min-height: 0; } .who-hero .copy { padding-top: 150px; } .who-hero .ghost { opacity: .3; top: 46%; width: 120%; max-width: 900px; } .who-hero .rise { background: linear-gradient(to bottom, transparent, var(--team) 80%); }
+.draft { margin-top: 44px; } .draft > img, .draft .pic { width: 100%; max-width: 640px; height: auto; }
+.draft h3 { font: 900 46px/.9 var(--tipoff-display); text-transform: uppercase; transform: scaleY(1.12); transform-origin: bottom; margin-top: 30px; }
+.draft .words { white-space: pre-wrap; margin-top: 14px; max-width: 38em; overflow-wrap: anywhere; }
+.draft .when-post { font: 17px var(--tipoff-label); text-transform: uppercase; color: var(--ink); margin-top: 12px; }
+.said { margin-top: 14px; max-width: 38em; } .said li { padding: 6px 0; color: #cfcfcf; overflow-wrap: anywhere; } .said b { color: #fff; }
+.pf { display: grid; gap: 22px; max-width: 640px; margin-top: 26px; }
+.pf label, .pf legend { display: block; font: 17px var(--tipoff-label); text-transform: uppercase; letter-spacing: .03em; }
+.pf :is(input:not([type=checkbox]):not([type=file]), select, textarea) { display: block; width: 100%; font: 500 18px/1.4 var(--tipoff-text); text-transform: none; letter-spacing: 0; border-bottom: 3px solid #fff; padding: 9px 0; min-height: 48px; margin-top: 4px; background: #000; color: #fff; }
+.pf textarea { resize: vertical; min-height: 110px; border-radius: 0; border-width: 0 0 3px; } .pf input[type=file] { display: block; margin-top: 10px; font: 16px var(--tipoff-text); }
+.pf .tick { display: flex; gap: 12px; align-items: center; min-height: 44px; } .pf .tick input { width: 26px; height: 26px; accent-color: #fff; }
+.pf .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; } .pf .six { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.list { margin-top: 28px; display: grid; gap: 6px; }
+.list button { position: relative; isolation: isolate; overflow: hidden; background: var(--team); width: 100%; min-height: 130px; padding: 16px var(--side); display: flex; flex-direction: column; justify-content: flex-end; }
+.list .mark { position: absolute; z-index: -1; right: -30px; top: -40px; width: 230px; max-width: none; opacity: .4; }
+.list b { font: 900 52px/.86 var(--tipoff-display); text-transform: uppercase; transform: scaleY(1.12); transform-origin: bottom; } .list small { font: 17px var(--tipoff-label); text-transform: uppercase; color: var(--trim); margin-top: 8px; }
+.code { font: 28px/1.2 var(--tipoff-label); letter-spacing: .04em; margin-top: 14px; overflow-wrap: anywhere; }
+.danger { color: var(--no); }
+@media (min-width: 760px) { .list { grid-template-columns: 1fr 1fr; } }

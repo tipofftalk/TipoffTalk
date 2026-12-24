@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const read = f => readFileSync(new URL('../site/dist/' + f, import.meta.url), 'utf8');
 const noop = () => {};
 const ctx = vm.createContext({ document: { addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], fonts: { ready: { then: noop } } }, addEventListener: noop, requestAnimationFrame: noop, localStorage: { getItem: () => null, setItem: noop }, Intl, URL, console, state: { page: '' }, location: {} });
-for (const f of ['core.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'game.js', 'player.js', 'claims.js', 'tools.js', 'team.js', 'play.js']) vm.runInContext(read(f), ctx);
+for (const f of ['core.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'game.js', 'player.js', 'form.js', 'claims.js', 'tools.js', 'team.js', 'play.js']) vm.runInContext(read(f), ctx);
 const run = code => vm.runInContext(code, ctx);
 const plain = x => JSON.parse(JSON.stringify(x));
 
@@ -115,4 +115,14 @@ test('the games keep hurt stars, using their career numbers', () => {
     LEAGUE = {}; leagueByName = new Map([[playerKey('Out All Year'), { team: 'GS', age: 37 }], [playerKey('Gary Dad Jr.'), { team: 'GS', age: 33 }]]);
     const out = whoPool().map(p => [p.name, p.team, p.ppg, !!p.career]); [SAV.currentData, ALL_TIME.players, LEAGUE, leagueByName] = old; return out; })()`));
   assert.deepEqual(names, [['Healthy Man', 'TOR', 20, false], ['Hurt Star', 'TOR', 20.7, true], ['Out All Year', 'GS', 19, true]]);
+});
+
+test('the trend compares the latest games with the ones before them, using totals', () => {
+  const g = (i, pts, fga, fta = 0) => ({ id: String(i), date: `2026-11-${String(30 - i).padStart(2, '0')}`, played: true, pts, fga, fgm: pts / 2, tha: 0, thm: 0, ftm: 0, fta, mins: 30, reb: 5, ast: 2, stl: 1, blk: 0, opponent: 'BOS' });
+  ctx.trendRows = [...Array.from({ length: 5 }, (_, i) => g(i, 20, 12)), { played: false, date: '2026-11-25' }, ...Array.from({ length: 10 }, (_, i) => g(i + 6, 12, 12))];
+  const up = plain(run("trendRead(trendRows, 'ts', 5)")); assert.equal(up.word, 'Trending up'); assert.equal(up.games, 10); assert.equal(up.before, 50); assert.ok(Math.abs(up.now - 83.333) < .01);
+  assert.equal(run("trendRead(trendRows, 'reb', 5).word"), 'Holding steady');
+  assert.equal(run("trendRead(trendRows.slice(0, 9), 'ts', 5).word"), ''); // only 3 games before: too few to call
+  const line = plain(run("trendLine(trendRows, 'ts', 5)")); assert.equal(line.length, 11); assert.equal(line[0].value, 50); assert.equal(line.at(-1).value, up.now); assert.equal(line.at(-1).to, '2026-11-30');
+  assert.deepEqual(plain(run('trendScale([42.6, 77, 58.2])')), { min: 40, max: 80, ticks: [40, 50, 60, 70, 80] });
 });

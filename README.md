@@ -23,6 +23,8 @@ There is nothing else to install and no build step.
 | `site/dist/app.js`, `team.js`, `savant.js`, `trade.js` | The pages |
 | `site/dist/alltime.js`, `data/alltime.json` | All-timers: careers of 1,242 current and retired players |
 | `site/dist/game.js`, `player.js` | Game pages, shot charts, splits, career arcs |
+| `site/dist/form.js` | Last 5, 10 and 15 games: the numbers, the trend chart, and a graphic of each |
+| `site/dist/partners/`, `server/portal.mjs` | The partner portal at `/partners`. Setup: `docs/PARTNER_PORTAL.md` |
 | `site/dist/tools.js`, `claims.js` | Whose money matches, stat check, playoff picture, 65-game watch, rookies, free agents, injuries, latest trades |
 | `site/dist/play.js` | The games: Who is that?, Call it, Who has more? |
 | `site/dist/cards.js` | The downloadable 3:4 graphics |
