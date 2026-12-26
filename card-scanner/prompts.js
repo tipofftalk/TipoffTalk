@@ -14,11 +14,11 @@ lang: "EN", "JP" or the language.
 finish: games only: "normal", "holo", "reverse" (foil everywhere except the picture) or "1st" (a 1st Edition stamp).
 slab: grader and grade if it is in a graded case, like "PSA 10", else "".
 note: anything else that changes which version it is, such as "shadowless", "Prize Pack stamp" or "photo variation", else "".
-sure: false if you are unsure of the year, set or insert.
-guess: sports, entertainment and other games only: your rough guess of what this exact version sells for ungraded, as [low, high] in US dollars. Most base cards and unnumbered inserts sell for $1 to $5 even for superstars.`;
+text: sports and entertainment only, any other words you can read on the card, such as an insert title, logo or small print, up to 15 words, else "".
+sure: false if you are unsure of the year, set or insert.`;
 
-  const EXAMPLES = `{"q":[52,60,310,44,335,372,80,395],"game":"pokemon","name":"Mewtwo","number":"51/108","set":"XY Evolutions","insert":"","parallel":"","serial":"","tags":"","code":"","hp":"130","lang":"EN","finish":"normal","slab":"","note":"","sure":true,"guess":null}
-{"q":[360,40,610,28,640,350,385,370],"game":"sports","name":"Shohei Ohtani","number":"","set":"2025 Topps Chrome","insert":"Power Players","parallel":"","serial":"","tags":"","code":"","hp":"","lang":"EN","finish":"","slab":"","note":"","sure":true,"guess":[2,5]}`;
+  const EXAMPLES = `{"q":[52,60,310,44,335,372,80,395],"game":"pokemon","name":"Mewtwo","number":"51/108","set":"XY Evolutions","insert":"","parallel":"","serial":"","tags":"","code":"","hp":"130","lang":"EN","finish":"normal","slab":"","note":"","text":"","sure":true}
+{"q":[360,40,610,28,640,350,385,370],"game":"sports","name":"Shohei Ohtani","number":"","set":"2025 Topps Chrome","insert":"Power Players","parallel":"","serial":"","tags":"","code":"","hp":"","lang":"EN","finish":"","slab":"","note":"","text":"Topps Chrome, Power Players, Dodgers","sure":true}`;
 
   const read = tiles => `You are reading trading cards in a photo so each one can be priced. They may be Pokémon or other game cards, sports cards, or Disney and other entertainment cards.
 Image 1 is the whole photo.${tiles ? " Images 2 to 5 are closer views of its top-left, top-right, bottom-left and bottom-right parts (they overlap); use them to read the small print." : ""}
@@ -49,22 +49,36 @@ ${EXAMPLES.split("\n")[1].replace(/"q":\[[^\]]*\],/, "")}
 
 ${FIELDS}`;
 
-  const price = (cards, today) => `You are pricing trading cards for a collector. Search the web for what each card below actually sells for, then report it.
+  const backs = (fronts, tiles) => `Image 1 is a photo of the fronts of some trading cards. Image 2 is a photo of the backs of the same cards, so they may be in a different order (turning a binder page over swaps left and right).${tiles ? " Images 3 to 6 are closer views of image 2: top-left, top-right, bottom-left and bottom-right." : ""}
+From the fronts alone, the cards were read as:
+${fronts.map(([n, f]) => `${n}. ${JSON.stringify(f)}`).join("\n")}
 
-Today is ${today}. Cards:
-${cards.map((c, i) => `${i + 1}. ${JSON.stringify(c)}`).join("\n")}
+Match each back to its front by the name, team and text printed on it. Then use the back to correct the details: the card number, the copyright year, the product and insert name, and any wording that names the parallel.
 
-How to search: start with the name, set, insert and number plus "sportscardspro" (or "pricecharting" for Disney, entertainment and game cards), then the same words plus "sold" or "sportscardinvestor" if you still need sales. About two searches a card.
+Reply with one JSON object per line and nothing else, one for each back you can match, with n as the number in the list above:
+${EXAMPLES.split("\n")[1].replace(/"q":\[[^\]]*\]/, '"n":1')}
+
+${FIELDS}`;
+
+  const price = (card, today, { front, back, again } = {}) => `You are pricing one trading card for a collector. Work out exactly which card it is, then search the web for what it actually sells for.
+
+Today is ${today}. The card, as first read from a photo:
+${JSON.stringify(card)}
+${front ? `Image 1 is a photo of its front${back ? " and image 2 is its back" : ""}. Trust what you can see there over the text above, which may have the year, set or insert wrong.\n` : ""}${again ? "A first search found no price, so try other wordings: the card's set checklist, the name with just the year and product, the insert name alone, and the price guide's page for the whole set.\n" : ""}
+1. Identify it. If the card number is missing or anything is unsure, search for the name, year and insert with "checklist" or "sportscardspro" until you know the product, insert and card number.
+2. Price it. Search the name, set, insert and number plus "sportscardspro" (or "pricecharting" for Disney, entertainment and game cards), then the same words plus "sold" or "sportscardinvestor". Keep searching until you have at least three sales or a price guide value, or have tried five searches.
 
 Rules:
 - Only count the same card: same year, set, insert, parallel and card number, and ungraded unless slab gives a grade. An empty parallel means the plain version. Numbered or coloured parallels go under versions and graded copies under graded, never under sales.
 - sales are completed sales only. Listings still for sale go under asks. A price guide's current ungraded value goes under guides; if two guide pages disagree, list both.
 - Copy prices, dates and addresses exactly from the search results. Leave out anything you did not see there. Never fill in a price from memory, and ignore news about record sales of other versions.
-- If details are missing or look wrong, use the search results to work out the right card and put it in card. A card given only as typed was typed in by the collector.
+- If this version has no price but other versions of the same card do, still list those under versions.
+- A card given only as typed was typed in by the collector.
 
-Reply with only JSON: one object per card, each on its own line, with no other text before or after:
-{"n":1,"match":"exact","card":{"game":"sports","name":"","set":"","insert":"","parallel":"","number":""},"guides":[{"price":3.05,"site":"SportsCardsPro","url":"https://..."}],"sales":[{"price":1.64,"cur":"USD","date":"2025-08-02","url":"https://..."}],"asks":[{"price":2.5,"cur":"USD","url":"https://..."}],"versions":[{"name":"Gold Refractor /50","price":247.69}],"graded":[{"name":"PSA 10","price":45.5}],"why":""}
-match: "exact" if the prices are for this very card, "close" if they are for a near neighbour, "none" if you found no price.
+Reply with only one JSON object, with no other text before or after:
+{"match":"exact","sure":true,"doubt":"","card":{"game":"sports","name":"","set":"","insert":"","parallel":"","number":""},"guides":[{"price":3.05,"site":"SportsCardsPro","url":"https://..."}],"sales":[{"price":1.64,"cur":"USD","date":"2025-08-02","url":"https://..."}],"asks":[{"price":2.5,"cur":"USD","url":"https://..."}],"versions":[{"name":"Gold Refractor /50","price":247.69}],"graded":[{"name":"PSA 10","price":45.5}],"why":""}
+match: "exact" if the prices are for this very card, "close" if they are for a near neighbour, "none" if you found no price for it.
+sure: true if you are confident which card and version this is after searching. If not, doubt says in one short plain sentence what to look at on the card to settle it, such as "Tilt it: a rainbow shine means it is the Refractor."
 sales: up to 8, newest first. versions: up to 8 other ungraded parallels of this same card with a price you saw, cheapest first, and including the plain version when this card is a parallel. All prices in guides, versions and graded are US dollars.
 why: one short plain sentence telling the collector why this card is worth little or a lot, such as how common the insert is.`;
 
@@ -93,6 +107,6 @@ why: one short plain sentence telling the collector why this card is worth littl
       }
     };
   };
-  return { read, second, back, price, reader };
+  return { read, second, back, backs, price, reader };
 })();
 if (typeof module !== "undefined") module.exports = Prompts;

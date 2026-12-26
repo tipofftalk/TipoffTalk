@@ -38,7 +38,8 @@ claude-header h1{flex:1}
 #bar{display:flex;align-items:center;gap:12px;min-height:56px;padding-block:8px}
 #bar p{flex:1}
 #bar button{border:1.5px solid #fff8;border-radius:9px;min-height:44px;padding:0 14px;font-weight:600}
-#bar :focus-visible,#pages :focus-visible{outline-color:#fff}
+#next{display:flex;flex-wrap:wrap;gap:10px;padding-bottom:14px}#next button{flex:1 1 150px;min-height:46px;border-radius:9px;padding:0 14px;font-weight:700;background:var(--ground);color:var(--ink)}#next #tryAgain{background:#fff}
+#next :focus-visible,#bar :focus-visible,#pages :focus-visible{outline-color:#fff}
 #meter{height:4px;background:#fff2;overflow:hidden}
 #meter i{display:block;height:100%;width:35%;background:var(--ground);animation:run 1.3s infinite alternate ease-in-out}
 @keyframes run{from{transform:translateX(-20%)}to{transform:translateX(210%)}}
@@ -126,6 +127,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
   <div id="meter" hidden><i></i></div>
   <div class="wrap">
     <div id="bar"><p id="status" role="status">Loading prices…</p><button id="stop" type="button" hidden>Stop</button></div>
+    <div id="next" hidden><button id="addBacks" type="button">Photograph the backs</button><button id="tryAgain" type="button"></button></div>
     <div id="pages" hidden></div>
   </div>
 </section>
@@ -161,6 +163,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo">
 <input id="photoInput" type="file" accept="image/*" multiple hidden aria-label="Choose photos">
 
+<input id="backsInput" type="file" accept="image/*" capture="environment" hidden aria-label="Photo of the backs">
 <input id="backInput" type="file" accept="image/*" capture="environment" hidden aria-label="Photo of the back">
 
 <dialog id="sheet" aria-label="Card details"></dialog>

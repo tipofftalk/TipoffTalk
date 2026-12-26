@@ -73,10 +73,11 @@ const WHY = {
   session_expired: "Sign in to Claude again, then rescan.",
   image_rejected: "That photo couldn't be read. Try another one.",
   refused: "Claude declined that photo. Try another one.",
+  web_search_unavailable: "This view can't search the web, so sports and Disney prices can't be looked up here. Open the page on claude.ai in your browser instead.",
   none: "Scanning needs this page open in the Claude app or on claude.ai, signed in. Card lookup still works.",
 };
 // Named to match the reference; anything unavailable falls back to the default tier.
-const BRAIN = { model: "claude-opus-5-6", effort: "low", modelTier: "default" };
+const BRAIN = { model: "claude-opus-5-6", effort: "medium", modelTier: "default" };
 
 const sampleReady = window.claude?.use ? window.claude.use("sample").catch(() => null) : Promise.resolve(null);
 
@@ -101,49 +102,53 @@ function toQuote(a) { // the arithmetic happens here, from the individual prices
   if (a.match === "none") value = 0;
   const all = P(used.length || guides.length ? [...used, ...guides] : asks);
   return { value, basis, lo: value ? Math.min(...all) : 0, hi: value ? Math.max(...all) : 0, sales, guides, asks, versions: named(a.versions), graded: named(a.graded),
-    why: word(a.why, 300), close: a.match === "close", sure: a.match === "exact" && used.length + guides.length >= 2, at: Date.now() };
+    why: word(a.why, 300), doubt: a.sure === false ? word(a.doubt, 200) || "Check the year, set and version against your card." : "", close: a.match === "close", sure: a.match === "exact" && a.sure !== false && used.length + guides.length >= 1, at: Date.now() };
 }
 function settle(c, a) {
   const k = a.card || {};
   for (const f of ["game", "name", "set", "insert", "parallel", "number"]) { const v = word(k[f]); if (v && (a.match !== "none" || !c.web[f])) c.web[f] = v; }
   if (c.web.name) delete c.web.typed;
   c.quote = toQuote(a); c.pick = -1; c.state = c.quote.value ? "done" : "none";
-  if (c.unsure) c.quote.sure = false;
 }
-const ask = c => { const w = c.web, o = {}; for (const f of ["typed", "game", "name", "set", "insert", "parallel", "number", "serial", "tags", "slab", "note", "lang"]) if (w[f] || (!w.typed && /^(insert|parallel|number)$/.test(f))) o[f] = w[f] || ""; return o; };
-const jobs = []; let running = 0;
+const ask = c => { const w = c.web, o = {}; for (const f of ["typed", "game", "name", "set", "insert", "parallel", "number", "serial", "tags", "slab", "note", "text", "lang"]) if (w[f] || (!w.typed && /^(insert|parallel|number)$/.test(f))) o[f] = w[f] || ""; return o; };
+// One card per lookup, so each gets the whole search allowance. Two run at a time.
+const jobs = []; let running = 0, noPics = false;
 const pump = () => { while (running < 2 && jobs.length) { running++; runJob(jobs.shift()).finally(() => { running--; pump(); }); } };
+const queue = (c, signal, again) => { c.state = "wait"; c.error = ""; c.doing = again ? "Nothing yet, searching deeper" : ""; c.job = { c, signal, again }; jobs.push(c.job); };
+const fail = (c, msg) => { c.state = "off"; c.error = msg; c.doing = ""; };
 async function runJob(job) {
-  const live = job.cards.filter(c => c.job === job && c.state === "wait"); if (!live.length) return;
-  const open = c => c?.job === job && c.state === "checking"; // a newer check of the same card takes over
-  live.forEach(c => c.state = "checking"); refresh(live);
+  const { c, signal, again } = job, open = () => c.job === job && c.state === "checking"; // a newer check of the same card takes over
+  if (c.job !== job || c.state !== "wait") return;
+  c.state = "checking"; refresh([c]);
   try {
-    if (job.signal?.aborted) throw { code: "cancelled" };
+    if (signal?.aborted) throw { code: "cancelled" };
     const sample = await sampleReady; if (!sample) throw { code: "none" };
     const today = new Date().toLocaleDateString("en-CA");
-    const feed = Prompts.reader(a => { const c = live[a.n - 1]; if (open(c)) { settle(c, a); refresh([c]); } });
-    const res = await sample(Prompts.price(live.map(ask), today), { ...BRAIN, webSearch: true, signal: job.signal, onText: u => feed(u.text) });
+    const feed = Prompts.reader(a => { if (a.match && open()) { settle(c, a); refresh([c]); } });
+    const go = pics => sample(Prompts.price(ask(c), today, { front: !!pics.length, back: pics.length > 1, again }), { ...BRAIN, webSearch: true, signal, ...(pics.length ? { images: pics } : {}) });
+    const pics = noPics || !c.front ? [] : [c.front, c.backPic].filter(Boolean);
+    let res;
+    try { res = await go(pics); }
+    catch (e) { if (!pics.length || !/invalid_request|images_unavailable|image_rejected|transform_error/.test(e?.code || "")) throw e; noPics = true; res = await go([]); }
     feed(res.text);
-    // Only link to sites the search really used.
-    const hosts = new Set((res.sources || []).map(x => site(x.url)));
-    if (hosts.size) for (const c of live) if (c.quote) for (const x of [...c.quote.sales, ...c.quote.guides, ...c.quote.asks]) if (!hosts.has(site(x.url))) { x.site ||= site(x.url); x.url = ""; }
-    live.filter(open).forEach(c => { c.state = "off"; c.error = "No answer came back for this card."; });
+    const hosts = new Set((res.sources || []).map(x => site(x.url))); // only link to sites the search really used
+    if (hosts.size && c.job === job && c.quote) for (const x of [...c.quote.sales, ...c.quote.guides, ...c.quote.asks]) if (!hosts.has(site(x.url))) { x.site ||= site(x.url); x.url = ""; }
+    if (c.job === job && !c.quote?.value && !again) { queue(c, signal, true); return refresh([c]); } // one deeper try, never more
+    if (open()) fail(c, "No answer came back for this card.");
   } catch (e) {
     const msg = e?.code === "cancelled" ? "Price check stopped." : WHY[e?.code] || "The price check didn't go through.";
-    live.filter(open).forEach(c => { c.state = "off"; c.error = msg; });
+    if (open()) fail(c, msg);
     if (/rate_limited|not_granted|disabled|unavailable|none|session/.test(e?.code || "")) // no point sending the rest
-      for (const j of jobs.splice(0)) { j.cards.forEach(c => { if (c.job === j && c.state === "wait") { c.state = "off"; c.error = msg; } }); refresh(j.cards); }
+      for (const j of jobs.splice(0)) { if (j.c.job === j && j.c.state === "wait") fail(j.c, msg); refresh([j.c]); }
   }
-  live.forEach(c => { if (c.job === job) c.onPrice?.(); }); refresh(live);
+  c.doing = ""; if (c.job === job) c.onPrice?.(); refresh([c]);
 }
 async function priceCards(cards, signal) {
   if (!cards.length) return;
-  cards.forEach(c => { c.state = "wait"; c.error = ""; }); refresh(cards);
+  cards.forEach(c => { c.state = "wait"; c.error = ""; c.job = null; }); refresh(cards);
   const sample = await sampleReady, web = sample && (await sample.limits().catch(() => null))?.webSearch;
-  if (!web) { cards.forEach(c => { c.state = "off"; c.error = sample ? "This view can't search the web. Open the page in the Claude app or on claude.ai." : WHY.none; }); return refresh(cards); }
-  const size = cards.length < 3 ? 1 : Math.max(1, Math.min(3, Math.floor((web.maxSearches || 4) / 2)));
-  for (let i = 0; i < cards.length; i += size) { const job = { cards: cards.slice(i, i + size), signal }; job.cards.forEach(c => c.job = job); jobs.push(job); }
-  pump();
+  if (!web) { cards.forEach(c => fail(c, sample ? WHY.web_search_unavailable : WHY.none)); return refresh(cards); }
+  cards.forEach(c => { if (c.state === "wait") queue(c, signal); }); pump();
 }
 function refresh(cards) {
   if (cur && cards.some(c => cur.cards.includes(c))) render();
@@ -153,11 +158,10 @@ function refresh(cards) {
 
 /* ---------- a scan ---------- */
 function toWeb(raw) {
-  const w = {}; for (const f of ["game", "name", "set", "insert", "parallel", "number", "serial", "tags", "slab", "note"]) w[f] = word(raw[f]);
+  const w = {}; for (const f of ["game", "name", "set", "insert", "parallel", "number", "serial", "tags", "slab", "note", "text"]) w[f] = word(raw[f], f === "text" ? 160 : 90);
   if (raw.lang && !/^en/i.test(raw.lang)) w.lang = word(raw.lang, 20);
   return w;
 }
-const guessOf = g => Array.isArray(g) && num(g[0]) && num(g[1]) ? [num(g[0]), num(g[1])].sort((a, b) => a - b) : null;
 function addCard(scan, raw, full) {
   const q = Array.isArray(raw.q) ? raw.q.map(Number) : [];
   if (q.length !== 8 || !q.every(Number.isFinite)) return;
@@ -170,8 +174,8 @@ function addCard(scan, raw, full) {
     if (m.top) Object.assign(card, { r: m.top, sure: m.sure, options: m.options, f: Matcher.finish(ix, m.top, raw.finish) });
   }
   if (!card.r) {
-    card.web = toWeb(raw); card.guess = guessOf(raw.guess); card.unsure = raw.sure === false; card.state = "wait";
-    jpeg(region(full, ...box(card.q, full.width, full.height, 6), 1200), .88).then(b => card.front = b, () => {});
+    card.web = toWeb(raw); card.state = "wait";
+    scan.saving.push(jpeg(region(full, ...box(card.q, full.width, full.height, 6), 1200), .88).then(b => card.front = b, () => {}));
   }
   scan.cards.push(card);
 }
@@ -193,7 +197,7 @@ async function secondLook(scan, full, sample, signal) {
 }
 async function scanFile(file) {
   if (!ix) return toast("Prices are still loading");
-  const scan = { cards: [], busy: true, status: "Opening the photo", start: Date.now(), ctl: new AbortController() };
+  const scan = { cards: [], saving: [], busy: true, status: "Opening the photo", start: Date.now(), ctl: new AbortController() };
   scans = scans.filter(s => !s.example); scans.push(scan); cur = scan; render();
   $("stage").scrollIntoView({ block: "start" });
   let full;
@@ -213,16 +217,38 @@ async function scanFile(file) {
     feed(text);
     if (!scan.cards.length) throw { code: "nocards" };
     scan.error = truncated ? "The page was too full to finish. Scan half at a time." : "";
+    scan.whole = whole; await Promise.all(scan.saving); // the close-ups go along with each lookup
     priceCards(scan.cards.filter(c => c.web), scan.ctl.signal);
     try { await secondLook(scan, full, sample, scan.ctl.signal); } catch {}
   } catch (e) {
-    scan.cards.forEach(c => { if (c.state === "wait") { c.state = "off"; c.error = "The scan stopped before this card was priced."; } });
+    scan.cards.forEach(c => { if (c.state === "wait") fail(c, "The scan stopped before this card was priced."); });
     scan.error = e?.code === "cancelled" ? "Stopped." : e?.code === "nocards" ? "No cards found. Get closer, fill the frame and avoid glare."
       : WHY[e?.code] || "The scan didn't go through. Check your signal and try again.";
   } finally {
     if (full) full.width = full.height = 0; // give the memory back
     scan.busy = false; render();
   }
+}
+async function readBacks(scan, file) { // one photo of every back, matched to the fronts
+  const sample = await sampleReady; if (!sample) return toast(WHY.none);
+  const web = scan.cards.filter(c => c.web); let full;
+  Object.assign(scan, { busy: true, start: Date.now(), status: "Reading the backs", error: "" }); if (scan.ctl.signal.aborted) scan.ctl = new AbortController(); render();
+  try {
+    try { full = await decode(file); } catch { throw { code: "image_rejected" }; }
+    const max = (await sample.limits().catch(() => null))?.images?.maxCount || 1, tiles = max >= 6 && Math.max(full.width, full.height) > 1700;
+    const images = [scan.whole, await jpeg(region(full, 0, 0, full.width, full.height, 1500))];
+    if (tiles) for (const y of [0, .44]) for (const x of [0, .44]) images.push(await jpeg(region(full, x * full.width, y * full.height, .56 * full.width, .56 * full.height, 1500)));
+    const changed = new Set(), feed = Prompts.reader(a => {
+      const c = web[a.n - 1]; if (!c) return;
+      const now = toWeb(a), before = JSON.stringify(ask(c)); for (const k of ["game", "name", "set", "insert", "parallel", "number", "tags"]) if (now[k]) c.web[k] = now[k];
+      if (JSON.stringify(ask(c)) !== before || !worthOf(c)) changed.add(c);
+      else if (now.number && c.quote && /number|year|back/i.test(c.quote.doubt || "")) { c.quote.doubt = ""; c.quote.sure = !c.quote.close; c.onPrice?.(); }
+    });
+    feed((await sample(Prompts.backs(web.map((c, i) => [i + 1, ask(c)]), tiles), { ...BRAIN, images, signal: scan.ctl.signal })).text);
+    scan.backs = true; if (!changed.size) toast("The backs match what was already read");
+    priceCards([...changed], scan.ctl.signal);
+  } catch (e) { scan.error = e?.code === "cancelled" ? "Stopped." : WHY[e?.code] || "The backs couldn't be read. Try a sharper photo."; }
+  finally { if (full) full.width = full.height = 0; scan.busy = false; render(); }
 }
 async function scanAll(files) { for (const f of files) await scanFile(f); }
 async function readBack(c, file) { // the back carries the number, year and set
@@ -234,23 +260,19 @@ async function readBack(c, file) { // the back carries the number, year and set
     let got = null; Prompts.reader(a => got = a)((await sample(Prompts.back(ask(c)), { ...BRAIN, images })).text);
     if (!got) throw {};
     const w = toWeb(got); for (const [k, v] of Object.entries(w)) if (v) c.web[k] = v;
-    c.unsure = got.sure === false; c.guess = guessOf(got.guess) || c.guess; c.doing = "";
+    c.backPic = images[images.length - 1]; c.doing = "";
     await priceCards([c]);
   } catch (e) { c.state = "off"; c.doing = ""; c.error = WHY[e?.code] || "The back couldn't be read. Try a sharper photo."; refresh([c]); }
 }
 
 /* ---------- drawing the page ---------- */
 const NS = "http://www.w3.org/2000/svg";
-const tagText = c => {
-  const v = worthOf(c); if (v) return show(v) + (isSure(c) ? "" : " ?");
-  if (c.r) return "No price";
-  if (c.guess) return "~" + show((c.guess[0] + c.guess[1]) / 2) + (busyWeb(c) ? " …" : " ?");
-  return busyWeb(c) ? "Checking…" : "No price";
-};
+const tagText = c => { const v = worthOf(c); return v ? show(v) + (isSure(c) ? "" : " ?") : busyWeb(c) ? "···" : c.r ? "No price" : "No sale"; };
 let clock;
 function render() {
   const s = cur; if (!s) return;
   const shot = $("shot"), best = s.cards.filter(worthOf).sort((a, b) => worthOf(b) - worthOf(a)), waiting = s.cards.filter(busyWeb).length;
+  const missing = s.cards.filter(c => !worthOf(c)), why = missing.find(c => c.error)?.error, numberless = s.cards.some(c => c.web && !isSure(c));
   if (s.url && shot.dataset.url !== s.url) { shot.dataset.url = s.url; shot.replaceChildren(h("img", { src: s.url, width: s.w, height: s.h, alt: s.example ? "Example binder page with nine drawn cards" : "Your photo" })); }
   if (!s.url) { delete shot.dataset.url; shot.replaceChildren(); }
   shot.querySelectorAll("svg,.tag").forEach(e => e.remove());
@@ -270,10 +292,14 @@ function render() {
   }
   const total = s.cards.reduce((a, c) => a + worthOf(c), 0), n = s.cards.length, many = n === 1 ? "1 card" : n + " cards";
   $("meter").hidden = $("stop").hidden = !s.busy && !waiting;
+  const idle = !s.busy && !waiting && !s.example, again = missing.filter(c => c.web);
+  $("addBacks").hidden = !(s.whole && !s.busy && numberless); $("tryAgain").hidden = !(idle && again.length); $("tryAgain").textContent = again.length === 1 ? "Search the last one again" : `Search the other ${again.length} again`;
+  $("tryAgain").onclick = () => { if (s.ctl.signal.aborted) s.ctl = new AbortController(); priceCards(again, s.ctl.signal); };
+  $("next").hidden = $("addBacks").hidden && $("tryAgain").hidden;
   clearInterval(clock);
   const say = () => { $("status").textContent = s.busy ? `${s.status}… ${Math.round((Date.now() - s.start) / 1000)} s` + (n ? `, ${many} so far` : "")
-    : waiting ? `Looking up recent sales, ${n - waiting} of ${n} priced. You can scan the next page.`
-    : s.example ? "Example page: drawn cards, real prices. Tap one, or scan your own." : s.error || (n ? "Tap a card for details." + (s.cards.some(c => !isSure(c)) ? " A ? means check it yourself." : "") : ""); };
+    : waiting ? `Searching real sales, ${n - waiting} of ${n} done. You can scan the next page.`
+    : s.example ? "Example page: drawn cards, real prices. Tap one, or scan your own." : s.error || (!n ? "" : missing.length ? `${n - missing.length} of ${n} priced. ${why || (s.backs || !numberless ? "Tap a card to fix its details." : "Photograph the backs to find the rest.")}` : "Tap a card for details." + (s.cards.some(c => !isSure(c)) ? " A ? means check the version." : "")); };
   say(); if (s.busy) clock = setInterval(say, 1000);
   $("pages").hidden = scans.length < 2;
   $("pages").replaceChildren(...scans.map((p, i) => h("button", { type: "button", "aria-current": String(p === s), onclick: () => { cur = p; render(); } },
@@ -283,8 +309,8 @@ function render() {
   $("savePage").hidden = !n || s.busy || s.example;
   $("foundRows").replaceChildren(...[...s.cards].sort((a, b) => worthOf(b) - worthOf(a)).map(c => h("li", {}, h("button", { type: "button", className: "row", onclick: () => openCard(c) },
     c.thumb, h("span", {}, h("b", {}, label(c)), h("small", {}, about(c)), c.r && c.read.slab ? h("small", {}, `${c.read.slab}: price is for an ungraded copy`) : null),
-    h("span", { className: "p" }, worthOf(c) ? show(worthOf(c)) : c.guess ? "~" + show((c.guess[0] + c.guess[1]) / 2) : "–",
-      busyWeb(c) ? h("small", {}, "checking") : c.web && !worthOf(c) ? h("small", {}, c.guess ? "a guess" : "no price") : !isSure(c) ? h("small", {}, "check it") : null)))));
+    h("span", { className: "p" }, worthOf(c) ? show(worthOf(c)) : "–",
+      busyWeb(c) ? h("small", {}, c.state === "wait" ? "in line" : "searching") : c.web && !worthOf(c) ? h("small", {}, "no sale found") : !isSure(c) ? h("small", {}, "check it") : null)))));
 }
 
 /* ---------- card sheet ---------- */
@@ -349,14 +375,13 @@ function listParts(c) { // Pokémon and Lorcana, from prices.json
 
 function webParts(c) { // everything else, from recent sales
   const q = c.quote, w = c.web, value = worthOf(c), parts = [], words = [w.name || w.typed, w.set, w.insert, w.number, version(c), w.slab].filter(Boolean).join(" ");
-  const guess = c.guess ? `Claude's guess is ${show(c.guess[0])} to ${show(c.guess[1])}.` : "";
-  if (busyWeb(c)) parts.push(h("p", { className: "warn" }, `${c.doing || (c.state === "wait" ? "Waiting to look up sales" : "Looking up recent sales")}… this can take a minute. ${guess}`));
-  else if (c.error) parts.push(h("p", { className: "warn" }, `${c.error} ${guess}`));
-  else if (!value) parts.push(h("p", { className: "warn" }, `No sales found for this card. ${guess} Try a photo of the back, or check eBay below.`));
+  if (busyWeb(c)) parts.push(h("p", { className: "warn" }, `${c.doing || (c.state === "wait" ? "Waiting to look up sales" : "Searching for real sales")}… this can take a minute.`));
+  else if (c.error) parts.push(h("p", { className: "warn" }, c.error));
+  else if (!value) parts.push(h("p", { className: "warn" }, `No sale found for ${w.parallel ? `the ${w.parallel} version` : "this card"}.` + (q?.versions.length ? " Other versions of it have sold, listed below." : " Add a photo of the back, or check eBay below.")));
   if (value) {
     const spread = c.pick < 0 && q.hi > q.lo ? `Seen from ${show(q.lo)} to ${show(q.hi)}. ` : "";
     parts.push(h("div", { className: "worth" }, h("strong", {}, show(value)), h("p", {}, c.pick >= 0 ? "One price seen for this version. Check its sales to be sure." : `${q.basis}. ${spread}Checked ${day(q.at)}.`)));
-    if (c.pick < 0 && (q.close || c.unsure)) parts.push(h("p", { className: "warn" }, q.close ? "These prices are for a very similar card, not this exact one. A photo of the back will help." : "The year or set is a best guess from the front. A photo of the back will settle it."));
+    if (c.pick < 0 && (q.close || q.doubt)) parts.push(h("p", { className: "warn" }, q.close ? "These prices are for a very similar card, not this exact one. " : "", q.doubt || "A photo of the back will help."));
   }
   if (q?.why) parts.push(h("p", {}, q.why));
   if (q?.versions.length) {
@@ -376,7 +401,7 @@ function webParts(c) { // everything else, from recent sales
     const inputs = [["name", "Name"], ["set", "Year and set"], ["insert", "Insert"], ["parallel", "Parallel or colour"], ["number", "Card number"]].map(([k, t]) => [k, h("input", { id: "ed-" + k, value: w[k] || (k === "name" && w.typed) || "", autocomplete: "off" }), t]);
     parts.push(h("div", {}, h("h3", {}, "Wrong card, or not sure?"), h("div", { className: "act" }, btn("Photo of the back", () => { backFor = c; $("backInput").click(); }), btn("Check prices again", () => priceCards([c])))),
       h("details", { id: "ed" }, h("summary", {}, "Fix the details"), h("div", { className: "edit" }, inputs.map(([, i, t]) => h("label", {}, t, i)),
-        btn("Check with these details", () => { for (const [k, i] of inputs) w[k] = i.value.trim(); delete w.typed; c.unsure = false; c.pick = -1; document.activeElement?.blur(); priceCards([c]); sheet.scrollTop = 0; }))));
+        btn("Check with these details", () => { for (const [k, i] of inputs) w[k] = i.value.trim(); delete w.typed; c.front = c.backPic = null; c.pick = -1; document.activeElement?.blur(); priceCards([c]); sheet.scrollTop = 0; }))));
   }
   return parts;
 }
@@ -400,7 +425,7 @@ function keep(c, rip, quiet) {
   if (c.r) put(key, { ...base_, id: c.r.c[0], finish: ix.data.finishes[c.r.c[6][c.f]?.[0]] || "" });
   else {
     const hist = old.hist || [], last = hist[hist.length - 1];
-    put(key, { ...base_, kind: "web", card: c.web, quote: c.quote || null, pick: c.pick ?? -1, guess: c.guess || null, unsure: !!c.unsure,
+    put(key, { ...base_, kind: "web", card: c.web, quote: c.quote || null, pick: c.pick ?? -1,
       hist: now && (!last || last.v !== now) ? [...hist, { t: Date.now(), v: now }].slice(-40) : hist });
   }
   c.key = key; c.onPrice = () => { if (items[key] && !items[key].gone) keep(c); }; made.set(key, c); c.from = items[key];
@@ -432,7 +457,7 @@ async function push(key) {
 function cardOf(key, v) {
   const had = made.get(key); if (had && (busyWeb(had) || had.from === v || shown === had)) return had;
   let c;
-  if (v.kind === "web") c = { web: { ...v.card }, quote: v.quote, pick: v.pick ?? -1, guess: v.guess, unsure: v.unsure, state: v.quote?.value ? "done" : "off", error: v.quote ? "" : "Not priced yet." };
+  if (v.kind === "web") c = { web: { ...v.card }, quote: v.quote, pick: v.pick ?? -1, state: v.quote?.value ? "done" : "off", error: v.quote ? "" : "Not priced yet." };
   else {
     const r = ix.byId.get(Number(v.id)); if (!r) return null;
     const f = r.c[6].findIndex(p => ix.data.finishes[p[0]] === v.finish); c = { r, f: f < 0 && r.c[6].length ? 0 : f, sure: true };
@@ -568,7 +593,9 @@ $("webLook").onclick = () => { const c = { web: { typed: $("search").value.trim(
 $("cad").onclick = () => setMoney("CAD"); $("usd").onclick = () => setMoney("USD");
 $("snap").onclick = () => $("cameraInput").click(); $("pick").onclick = () => $("photoInput").click();
 for (const id of ["cameraInput", "photoInput"]) $(id).onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (scans.some(s => s.busy)) return toast("Still reading the last photo"); scanAll(f); };
-$("stop").onclick = () => { cur?.ctl?.abort(); cur?.cards.forEach(c => { if (c.state === "wait") { c.state = "off"; c.error = "Price check stopped."; } }); render(); };
+$("stop").onclick = () => { cur?.ctl?.abort(); cur?.cards.forEach(c => { if (c.state === "wait") fail(c, "Price check stopped."); }); render(); };
+$("addBacks").onclick = () => $("backsInput").click();
+$("backsInput").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f && cur?.whole && !cur.busy) readBacks(cur, f); };
 $("savePage").onclick = () => ripSheet(null, cur.cards.filter(c => !c.key || !items[c.key] || items[c.key].gone));
 $("sortNew").onclick = () => { order = "new"; store.set("order", order); drawMine(); }; $("sortTop").onclick = () => { order = "top"; store.set("order", order); drawMine(); };
 $("goMine").onclick = () => $("mine").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
