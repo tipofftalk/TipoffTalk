@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, ".cache")
 BASE = "https://tcgcsv.com"
-CATEGORIES = {3: "EN", 85: "JP"}
+CATEGORIES = {3: "EN", 85: "JP", 71: "LO"}  # Pokemon English and Japanese, Disney Lorcana
 # Printing names, stored as an index to keep the file small.
 FINISHES = []
 

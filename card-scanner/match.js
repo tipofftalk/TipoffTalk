@@ -69,7 +69,7 @@ const Matcher = (() => {
   function find(ix, read) {
     const [n, total] = number(read.number);
     const q = { n, total, name: base(read.name), code: plain(read.code).replace(/[^a-z0-9]/g, ""), set: words(read.set),
-      hp: String(read.hp ?? "").replace(/\D/g, ""), lang: /^j/i.test(read.lang || "") ? "JP" : "EN",
+      hp: String(read.hp ?? "").replace(/\D/g, ""), lang: /lorcana/i.test(read.game || "") ? "LO" : /^j/i.test(read.lang || "") ? "JP" : "EN",
       extra: plain([read.set, read.note, read.name].join(" ")) };
     const pool = new Set([...(ix.byName.get(q.name) || []), ...(n && ix.byNumber.get(n) || [])]);
     if (q.name && !ix.byName.has(q.name))
@@ -89,7 +89,7 @@ const Matcher = (() => {
     if (!have.length) return -1;
     const want = /reverse/.test(f) ? ["Reverse Holofoil"]
       : /1st|first/.test(f) ? ["1st Edition Holofoil", "1st Edition"]
-      : /holo|foil/.test(f) ? ["Holofoil", "Unlimited Holofoil", "1st Edition Holofoil"] : [];
+      : /holo|foil/.test(f) ? ["Holofoil", "Cold Foil", "Unlimited Holofoil", "1st Edition Holofoil"] : [];
     for (const w of [...want, "Normal", "Unlimited", "Holofoil", "Unlimited Holofoil"]) {
       const i = have.findIndex(p => F[p[0]] === w); if (i >= 0) return i;
     }

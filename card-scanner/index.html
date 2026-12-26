@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Binder price scanner</title>
-<meta name="claude:search" content="A phone tool that prices Pokémon cards from a photo. Take a picture of a binder page or a loose card and Claude reads each one, then a price tag appears on top of it with the TCGplayer market price in Canadian or US dollars. Tap a card to change its printing, compare the shop's sticker price, or save it to a buy list. Also searches cards by name or number. Yellow page with a black photo stage. Also called a card scanner, price checker or card flipper.">
+<meta name="claude:search" content="A phone tool that prices trading cards from a photo: baseball and other sports cards, Topps Disney Neon, Pokémon, Lorcana and other games. Photograph a binder page or a card and a price tag appears on each one, from recent sales or TCGplayer. Tap a card to see what each colour version sells for, compare a shop price, or save it. Tracks a collection and whether a pack or box paid off. Yellow page, black photo stage. Also called a card scanner, price checker or collection tracker.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cabin:wght@400;500;600;700&family=Cabin+Condensed:wght@600;700&display=swap">
 <style>
@@ -14,7 +14,7 @@ body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.45 Cabin,"Gi
 h1,h2,h3,p{margin:0}
 h1{font-size:19px;line-height:1.1;font-weight:700}
 h2{font:700 27px/1.1 "Cabin Condensed","Gill Sans",sans-serif}
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
 button:disabled{opacity:.45;cursor:default}
 a{color:inherit;text-underline-offset:3px}
@@ -60,7 +60,7 @@ claude-header h1{flex:1}
 .row .p{font-weight:700;font-size:19px;text-align:right;font-variant-numeric:tabular-nums}
 .row .p small{font-weight:500}
 label{font-weight:600}
-input{width:100%;min-height:48px;border:2px solid var(--ink);border-radius:9px;background:var(--paper);padding:0 12px;font-size:17px}
+input,select{width:100%;min-height:48px;border:2px solid var(--ink);border-radius:9px;background:var(--paper);padding:0 12px;font-size:17px}
 input::placeholder{color:#6d654a}
 #found,#mine,#look{scroll-margin-top:12px}
 #look input{margin-block:8px 10px}
@@ -97,6 +97,14 @@ dialog::backdrop{background:#000a}
 .deal strong{font-size:20px;display:block;line-height:1.2}
 .bad{color:var(--red)}
 .opt{display:grid;gap:8px}
+.worth{display:flex;align-items:center;gap:14px}.worth strong{flex:none;font:700 44px/1 "Cabin Condensed","Gill Sans",sans-serif;font-variant-numeric:tabular-nums}
+.proof{list-style:none;margin:0;padding:0}
+.proof li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:10px;align-items:center;min-height:40px;border-bottom:1px solid var(--line);font-size:15px}
+.proof a{padding-block:8px;overflow-wrap:anywhere}.proof b{font-variant-numeric:tabular-nums}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}
+.edit{display:grid;gap:12px}.edit input,.edit select{margin-top:4px}
+.wide{width:100%;margin-bottom:12px}
+.rip{background:#17140c14}.rip p{padding:12px 10px}.rip .row{padding-inline:10px}
 .warn{background:#fbe6a0;border-radius:9px;padding:10px 12px;font-size:15px}
 #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 16px;border-radius:9px;z-index:9;max-width:calc(100% - 32px)}
 @media(min-width:900px){
@@ -126,19 +134,21 @@ dialog::backdrop{background:#000a}
   <section id="found">
     <div class="head"><h2 id="foundTitle">On this page</h2><span class="sum" id="foundSum"></span></div>
     <ul class="rows" id="foundRows"></ul>
+    <div class="act" style="margin-top:14px"><button class="btn" id="savePage" type="button" hidden>Save this page</button></div>
   </section>
   <section id="look">
     <h2>Look up a card</h2>
-    <input id="search" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Card name or number" placeholder="Name or number, like Mewtwo 51/108">
+    <input id="search" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Card name or number" placeholder="2025 Topps Chrome Ohtani PP-25">
+    <button class="btn go wide" id="webLook" type="button" hidden></button>
     <ul class="rows" id="searchRows" hidden></ul>
-    <p class="note" id="searchNote">English and Japanese cards. Works without using Claude.</p>
+    <p class="note" id="searchNote"></p>
   </section>
   <section id="mine">
-    <h2>My buy list</h2>
-    <div class="totals"><div><strong id="tPaid">$0.00</strong>shop price</div><div><strong id="tMarket">$0.00</strong>market</div><div><strong id="tProfit">$0.00</strong>after fees</div></div>
+    <div class="head"><h2>My cards</h2><div class="seg" id="sorts" role="group" aria-label="Sort" hidden><button id="sortNew" type="button">Newest</button><button id="sortTop" type="button">Top value</button></div></div>
+    <div class="totals"><div><strong id="tPaid">$0.00</strong>paid</div><div><strong id="tMarket">$0.00</strong>worth</div><div><strong id="tProfit">$0.00</strong>left after fees</div></div>
     <ul class="rows" id="mineRows"></ul>
-    <p class="note" id="mineEmpty" style="padding-block:12px">Nothing saved yet. Tap a card, enter the shop's price and add it here.</p>
-    <div class="act"><label class="fee">Selling fees %<input id="fee" type="number" inputmode="decimal" min="0" max="60" step="0.5"></label><button class="btn" id="copyList" type="button">Copy list</button></div>
+    <p class="note" id="mineEmpty" style="padding-block:12px">Nothing saved yet. Scan what you pulled and save the page, or tap one card and save it.</p>
+    <div class="act" style="margin-top:16px"><label class="fee">Selling fees %<input id="fee" type="number" inputmode="decimal" min="0" max="60" step="0.5"></label><button class="btn" id="updateAll" type="button" hidden></button><button class="btn" id="copyList" type="button">Copy list</button></div>
   </section>
 </main>
 <footer class="wrap"><p class="note" id="source"></p></footer>
@@ -146,15 +156,18 @@ dialog::backdrop{background:#000a}
 <nav aria-label="Scan"><div class="wrap">
   <button id="pick" type="button">Choose photo</button>
   <button id="snap" type="button">Scan cards</button>
-  <button id="goMine" type="button">My list</button>
+  <button id="goMine" type="button">My cards</button>
 </div></nav>
 <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo">
 <input id="photoInput" type="file" accept="image/*" multiple hidden aria-label="Choose photos">
+
+<input id="backInput" type="file" accept="image/*" capture="environment" hidden aria-label="Photo of the back">
 
 <dialog id="sheet" aria-label="Card details"></dialog>
 <div id="toast" role="status" hidden></div>
 
 <script src="match.js"></script>
+<script src="prompts.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
