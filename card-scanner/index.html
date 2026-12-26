@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Binder price scanner</title>
+<meta name="claude:search" content="A phone tool that prices Pokémon cards from a photo. Take a picture of a binder page or a loose card and Claude reads each one, then a price tag appears on top of it with the TCGplayer market price in Canadian or US dollars. Tap a card to change its printing, compare the shop's sticker price, or save it to a buy list. Also searches cards by name or number. Yellow page with a black photo stage. Also called a card scanner, price checker or card flipper.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cabin:wght@400;500;600;700&family=Cabin+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light;--ground:#f8d030;--ink:#17140c;--soft:#574c1f;--stage:#121212;--paper:#fffdf5;--line:#17140c26;--red:#c81e2b;--redink:#fff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.45 Cabin,"Gill Sans",sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}
+h1{font-size:19px;line-height:1.1;font-weight:700}
+h2{font:700 27px/1.1 "Cabin Condensed","Gill Sans",sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:default}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.wrap{max-width:1240px;margin:auto;padding-inline:16px}
+claude-header{display:flex;align-items:center;gap:10px;min-height:52px;padding:4px 16px;--claude-color:var(--ink);--claude-background:transparent}
+claude-header h1{flex:1}
+.seg{display:flex;border:2px solid var(--ink);border-radius:9px;overflow:hidden;flex:none}
+.seg button{min-height:40px;padding:0 13px;font-weight:700}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--ground)}
+
+#stage{background:var(--stage);color:#fff}
+#shot{position:relative;margin:auto;width:fit-content;max-width:100%;line-height:0}
+#shot img{display:block;max-width:100%;max-height:62vh;max-height:62svh;width:auto;height:auto}
+#shot svg{position:absolute;inset:0;width:100%;height:100%}
+#shot polygon{fill:#fff0;stroke:#fff;stroke-width:2.5;stroke-linejoin:round;vector-effect:non-scaling-stroke;cursor:pointer}
+#shot polygon.best{stroke:var(--ground);stroke-width:4}
+.tag{position:absolute;transform:translate(-50%,-50%);background:#121212eb;color:#fff;border-radius:7px;padding:.28em .5em;font:600 15px/1.1 Cabin,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag.best{background:var(--ground);color:var(--ink)}
+.tag.dim{background:#121212b8;color:#ddd}
+#bar{display:flex;align-items:center;gap:12px;min-height:56px;padding-block:8px}
+#bar p{flex:1}
+#bar button{border:1.5px solid #fff8;border-radius:9px;min-height:44px;padding:0 14px;font-weight:600}
+#bar :focus-visible,#pages :focus-visible{outline-color:#fff}
+#meter{height:4px;background:#fff2;overflow:hidden}
+#meter i{display:block;height:100%;width:35%;background:var(--ground);animation:run 1.3s infinite alternate ease-in-out}
+@keyframes run{from{transform:translateX(-20%)}to{transform:translateX(210%)}}
+#pages{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px}
+#pages button{flex:none;min-height:44px;border-radius:8px;padding:4px 12px;background:#2b2b2b;color:#fff;font-weight:600}
+#pages [aria-current=true]{background:#fff;color:#121212}
+
+.cols{display:grid;gap:36px;padding-block:24px 40px}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}
+.sum{font:700 27px/1.1 "Cabin Condensed","Gill Sans",sans-serif;font-variant-numeric:tabular-nums}
+.note{color:var(--soft);font-size:15px;max-width:62ch}
+.rows{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.rows li{border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:9px 0;min-height:60px}
+.row.plain{grid-template-columns:minmax(0,1fr) auto}
+.row canvas,.row img{width:44px;height:58px;object-fit:cover;border-radius:4px;background:#0002;display:block}
+.row b{display:block;font-size:17px;line-height:1.2}
+.row small{display:block;font-size:14px;color:var(--soft);line-height:1.3}
+.row .p{font-weight:700;font-size:19px;text-align:right;font-variant-numeric:tabular-nums}
+.row .p small{font-weight:500}
+label{font-weight:600}
+input{width:100%;min-height:48px;border:2px solid var(--ink);border-radius:9px;background:var(--paper);padding:0 12px;font-size:17px}
+input::placeholder{color:#6d654a}
+#found,#mine,#look{scroll-margin-top:12px}
+#look input{margin-block:8px 10px}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.totals div{font-size:14px;color:var(--soft)}
+.totals strong{display:block;font:700 25px/1.15 "Cabin Condensed","Gill Sans",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.act{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.fee{width:150px}.fee input{margin-top:4px}
+.btn{min-height:48px;border:2px solid var(--ink);border-radius:9px;padding:0 16px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.btn.go{background:var(--red);border-color:var(--red);color:var(--redink)}
+footer{padding-bottom:24px}
+
+nav{position:sticky;bottom:0;z-index:5;background:var(--ink);color:#fff;padding-bottom:env(safe-area-inset-bottom,0)}
+nav .wrap{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:10px;padding-block:10px;max-width:640px}
+nav button{min-height:52px;border-radius:11px;font-weight:700;line-height:1.1;background:#35322a}
+nav #snap{background:var(--red);font-size:18px}
+nav :focus-visible{outline-color:#fff}
+
+dialog{border:0;padding:0;background:var(--paper);color:var(--ink);width:min(560px,100%);max-width:100%;max-height:92%;margin:auto auto 0;border-radius:16px 16px 0 0;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#000a}
+.sheet{padding:18px 16px 24px;display:grid;gap:18px}
+.top{display:grid;grid-template-columns:92px minmax(0,1fr) 44px;gap:14px;align-items:start}
+.top.bare{grid-template-columns:minmax(0,1fr) 44px}
+.top canvas{width:92px;height:126px;object-fit:cover;border-radius:6px;background:#0001}
+.x{width:44px;height:44px;font-size:28px;line-height:1;border-radius:50%}
+.fin{display:grid;gap:8px}
+.fin button,.opt button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:50px;padding:7px 12px;border:1.5px solid var(--line);border-radius:9px;text-align:left}
+.fin [aria-pressed=true]{border:2px solid var(--ink);background:var(--ground)}
+.fin b{font-size:20px;font-variant-numeric:tabular-nums}
+.sheet small{color:#5f5838;font-size:14px;display:block}
+.sheet h3{font-size:17px;margin-bottom:8px}
+.deal{display:grid;grid-template-columns:140px minmax(0,1fr);gap:4px 14px;align-items:center}
+.deal label{grid-column:1/-1}
+.deal strong{font-size:20px;display:block;line-height:1.2}
+.bad{color:var(--red)}
+.opt{display:grid;gap:8px}
+.warn{background:#fbe6a0;border-radius:9px;padding:10px 12px;font-size:15px}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 16px;border-radius:9px;z-index:9;max-width:calc(100% - 32px)}
+@media(min-width:900px){
+ .cols{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:56px}
+ #found{grid-row:1/3}
+ dialog{margin:auto;border-radius:16px}
+}
+@media(prefers-reduced-motion:reduce){#meter i{animation:none;width:100%}}
+</style>
+</head>
+<body>
+<claude-header>
+  <h1>Binder price scanner</h1>
+  <div class="seg" role="group" aria-label="Currency"><button id="cad" type="button">CAD</button><button id="usd" type="button">USD</button></div>
+</claude-header>
+
+<section id="stage" aria-label="Scanned photo">
+  <div id="shot"></div>
+  <div id="meter" hidden><i></i></div>
+  <div class="wrap">
+    <div id="bar"><p id="status" role="status">Loading prices…</p><button id="stop" type="button" hidden>Stop</button></div>
+    <div id="pages" hidden></div>
+  </div>
+</section>
+
+<main class="wrap cols">
+  <section id="found">
+    <div class="head"><h2 id="foundTitle">On this page</h2><span class="sum" id="foundSum"></span></div>
+    <ul class="rows" id="foundRows"></ul>
+  </section>
+  <section id="look">
+    <h2>Look up a card</h2>
+    <input id="search" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Card name or number" placeholder="Name or number, like Mewtwo 51/108">
+    <ul class="rows" id="searchRows" hidden></ul>
+    <p class="note" id="searchNote">English and Japanese cards. Works without using Claude.</p>
+  </section>
+  <section id="mine">
+    <h2>My buy list</h2>
+    <div class="totals"><div><strong id="tPaid">$0.00</strong>shop price</div><div><strong id="tMarket">$0.00</strong>market</div><div><strong id="tProfit">$0.00</strong>after fees</div></div>
+    <ul class="rows" id="mineRows"></ul>
+    <p class="note" id="mineEmpty" style="padding-block:12px">Nothing saved yet. Tap a card, enter the shop's price and add it here.</p>
+    <div class="act"><label class="fee">Selling fees %<input id="fee" type="number" inputmode="decimal" min="0" max="60" step="0.5"></label><button class="btn" id="copyList" type="button">Copy list</button></div>
+  </section>
+</main>
+<footer class="wrap"><p class="note" id="source"></p></footer>
+
+<nav aria-label="Scan"><div class="wrap">
+  <button id="pick" type="button">Choose photo</button>
+  <button id="snap" type="button">Scan cards</button>
+  <button id="goMine" type="button">My list</button>
+</div></nav>
+<input id="cameraInput" type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo">
+<input id="photoInput" type="file" accept="image/*" multiple hidden aria-label="Choose photos">
+
+<dialog id="sheet" aria-label="Card details"></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script src="match.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
