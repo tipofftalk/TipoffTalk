@@ -29,8 +29,13 @@ Never paste the password or the database settings into a chat, an email or this 
 - It doesn't send emails or texts. Message a partner when a draft is ready.
 - The free database plan holds 250 MB and 500,000 actions a month. Delete old drafts if it ever fills up.
 - Team page spots always say "Paid partnership" and only show between the deal's start and end dates.
-- "Seen" and "taps" are counted on the site only. They're counts, not people, and someone could tap more than once.
+- "Seen" and "taps" are counted on the site only, once a day per phone. Your own phone never counts once you've logged in on it. Someone determined could still inflate them.
+- **Once a post is up, it's locked.** You can still change the link, the date and the numbers.
+- **The deal so far:** you and your partner can both save the results as a PDF or a spreadsheet.
+- **End this deal** takes them off the team page and keeps every post and number. Deleting a partner wipes everything.
 
 ## Trying it on your own computer
 
 `PORTAL_ADMIN_PASSWORD=pick-a-long-one npm run dev`, then open `http://localhost:8080/partners/`. Without a database, everything disappears when you stop it.
+
+**How views and taps are protected:** each phone counts once a day. On top of that, one internet connection can add at most 20 views and 20 taps a day for each partner, so nobody can pump the numbers up. Login guesses are limited to 10 every 15 minutes, and that limit can't be reset.

@@ -6,7 +6,7 @@ async function loadTeam(code) {
   page.at = Date.now();
   const get = async (key, url, pick) => { try { page[key] = pick(await fetchJSON(url)); } catch { page[key] ??= null; page[key + 'Down'] = true; } };
   await Promise.all([
-    get('games', `${api}/teams/${t[3]}/schedule?season=2027&seasontype=2`, d => d.events || []),
+    get('games', `${api}/teams/${t[3]}/schedule?season=2027&seasontype=2`, d => (d.events || []).filter(g => !calledOff(g))),
     get('ranks', 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byteam?season=2027&seasontype=2&limit=30', d => teamRanks(d)[t[3]] || []),
     get('news', `${api}/news?team=${t[3]}&limit=30`, d => teamStories(d, t[3])),
   ]);
@@ -24,7 +24,7 @@ function teamRanks(d) {
 function scheduleSection(code, games) {
   if (!games.length) return '';
   const months = Object.groupBy ? Object.groupBy(games, g => localDate(new Date(g.date)).slice(0, 7)) : games.reduce((o, g) => { (o[localDate(new Date(g.date)).slice(0, 7)] ||= []).push(g); return o; }, {}), now = localDate().slice(0, 7);
-  return `<section class="block"><h2 class="mid">Full schedule</h2>${Object.keys(months).sort().map(m => `<details ${m === now ? 'open' : ''}><summary>${dayName(m + '-15', { month: 'long' })}</summary><ul class="fixtures">${months[m].map(g => { const a = sides(g).find(x => x.code === code), b = sides(g).find(x => x.code !== code), p = phase(g); if (!a || !b) return ''; return `<li><a href="#game/${esc(g.id)}"><small>${esc(shortDate(g.date))}</small><b>${a.home ? 'vs' : 'at'} ${esc(teamShort(b.code))}</b><span class="${p === 'post' && a.won ? 'won' : ''}">${p === 'pre' ? esc(gameLabel(g)) : `${p === 'post' ? (a.won ? 'W' : 'L') : 'Live'} ${a.score}-${b.score}`}</span></a></li>`; }).join('')}</ul></details>`).join('')}</section>`;
+  return `<section class="block"><h2 class="mid">Full schedule</h2>${Object.keys(months).sort().map(m => `<details ${m === now ? 'open' : ''}><summary>${dayName(m + '-15', { month: 'long' })}</summary><ul class="fixtures">${months[m].map(g => { const a = sides(g).find(x => x.code === code), b = sides(g).find(x => x.code !== code), p = phase(g); if (!a || !b) return ''; return `<li><a href="#game/${esc(g.id)}"><small>${esc(gameDate(g.date))}</small><b>${a.home ? 'vs' : 'at'} ${esc(teamShort(b.code))}</b><span class="${p === 'post' && a.won ? 'won' : ''}">${p === 'pre' ? esc(gameLabel(g)) : `${p === 'post' ? (a.won ? 'W' : 'L') : 'Live'} ${a.score}-${b.score}`}</span></a></li>`; }).join('')}</ul></details>`).join('')}</section>`;
 }
 /* Who plays where, by minutes. Not an official depth chart. */
 function depthSection(roster) {
@@ -64,30 +64,31 @@ ${firsts.length ? `<p class="line">${makeButton('picks', { code })}</p>` : ''}${
 function teamPage() {
   const code = state.arg, t = teamData(code), page = TEAM_PAGES[code] || {}, s = state.standings?.[code], nick = teamNick(code);
   const roster = (LEAGUE?.teams[code].players || []).map(p => ({ ...p, stats: SAV.currentData.find(x => playerKey(x.name) === playerKey(p.name)) }));
-  const out = p => hurtOf(p.name)?.kind === 'out', byPoints = roster.filter(p => p.stats?.gp >= 5).sort((a, b) => b.stats.ppg - a.stats.ppg), faces = byPoints.filter(p => !out(p)), star = byPoints.find(p => p.stats.gp >= 10 && p.stats.mpg >= 15);
+  const out = p => hurtOf(p.name)?.kind === 'out', byPoints = roster.filter(p => p.stats?.gp >= 5).sort((a, b) => b.stats.ppg - a.stats.ppg), faces = byPoints.filter(p => !out(p)), able = byPoints.filter(p => p.stats.gp >= 10 && p.stats.mpg >= 15), star = able.find(p => !out(p)) || able[0];
   const own = TEAM_PHOTOS[code], sponsor = TEAM_SPONSORS[code] || SPOTS[code];
-  const games = page.games || [], done = games.filter(g => phase(g) === 'post'), next = games.find(g => phase(g) !== 'post');
+  const games = (page.games || []).map(liveCopy), done = games.filter(g => phase(g) === 'post'), next = games.find(g => phase(g) !== 'post');
   const me = g => sides(g).find(x => x.code === code), them = g => sides(g).find(x => x.code !== code);
   const signed = v => (Number(v) > 0 ? '+' : '') + String(v).replace('+', '');
   return `<section class="slide team-hero ${own ? '' : 'trio'}" style="${teamStyle(code)}">${own ? img(own.src, 'photo') : img(logo(code), 'ghost') + `<div class="three">${[1, 0, 2].map(i => faces[i]).filter(Boolean).map(p => cutout({ ...p, head: p.stats.head })).join('')}</div>`}<i class="rise"></i>
 <div class="copy">${headline(esc(nick), { lines: nick.includes(' ') ? 2 : 1, max: 290, tag: 'h1', cls: 'shadow' })}<p class="line"><span>${s ? `${esc(s.overall)}, ${ordinal(Number(s.playoffSeed))} in the ${t[2]}` : esc(t[1])}</span><button data-fav="${code}">${state.fav.includes(code) ? 'Following' : 'Follow'}</button></p>${own?.credit ? `<small class="credit">${esc(own.credit)}</small>` : ''}</div></section>
 <div style="${teamStyle(code)}"><nav class="pick views tabs-big" aria-label="${esc(nick)}" data-keep="team-tabs">${TEAM_TABS.map(([v, l]) => `<a href="#team/${code}${v ? '/' + v : ''}" ${v === (state.tab || '') ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
-${(TEAM_VIEWS[state.tab] || TEAM_VIEWS.now)({ code, t, page, s, nick, roster, star, sponsor, done, next, me, them, games, signed })}
+${(Object.hasOwn(TEAM_VIEWS, state.tab) ? TEAM_VIEWS[state.tab] : TEAM_VIEWS.now)({ code, t, page, s, nick, roster, star, top: able[0], sponsor, done, next, me, them, games, signed })}
+${state.tab ? spotBand(code, sponsor) : ''}
 </div>`;
 }
 const TEAM_TABS = [['', 'Now'], ['season', 'Season'], ['roster', 'Roster'], ['money', 'Money'], ['picks', 'Picks']];
 const TEAM_VIEWS = {
-  now: ({ code, page, nick, star, sponsor, done, next, me, them }) => {
+  now: ({ code, page, s, nick, star, top, sponsor, done, next, me, them, signed }) => {
     const hurt = hurtOn(code);
-    return `${next ? `<section class="block">${headline(phase(next) === 'in' ? 'On right now' : `Next: <em>${esc(teamShort(them(next).code))}</em>`, { lines: 2, max: 190 })}${versus(next, true)}<p class="line"><span>${esc(new Date(next.date).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}, ${me(next).home ? 'at home' : 'away'}</span></p></section>` : ''}
-${star ? statSlide({ ...star.stats, team: code, nba: star.nba }, { kicker: `${nick.endsWith('s') ? nick + "'" : nick + "'s"} leading scorer` }) : ''}
-${done.length ? `<section class="block"><h2 class="mid">Last five</h2><ul class="results">${done.slice(-5).reverse().map(g => { const a = me(g), b = them(g); return `<li class="${a.won ? 'won' : ''}"><a href="#game/${esc(g.id)}"><i>${a.won ? 'W' : 'L'}</i><b>${a.score}-${b.score}</b><span>${a.home ? 'vs' : 'at'} ${esc(teamNick(b.code))}</span><small>${esc(shortDate(g.date))}</small></a></li>`; }).join('')}</ul><p class="line">${makeButton('lastfive', { code })}</p></section>` : ''}
+    return `${howGood(s, signed)}${next ? `<section class="block">${headline(phase(next) === 'in' ? 'On right now' : `Next: <em style="color:${TEAM_COLORS[them(next).code]?.[2] || '#fff'}">${esc(teamShort(them(next).code))}</em>`, { lines: 2, max: 190 })}${versus(next, true)}<p class="line"><span>${esc(gameDate(next.date, { weekday: 'long', month: 'long', day: 'numeric' }))}, ${me(next).home ? 'at home' : 'away'}</span></p></section>` : ''}
+${spotBand(code, sponsor)}
+${star ? statSlide({ ...star.stats, team: code, nba: star.nba }, { kicker: `${nick.endsWith('s') ? nick + "'" : nick + "'s"} ${star === top ? 'leading scorer' : 'top healthy scorer'}` }) : ''}
+${done.length ? `<section class="block"><h2 class="mid">Last five</h2><ul class="results">${done.slice(-5).reverse().map(g => { const a = me(g), b = them(g); return `<li class="${a.won ? 'won' : ''}"><a href="#game/${esc(g.id)}"><i>${a.won ? 'W' : 'L'}</i><b>${a.score}-${b.score}</b><span>${a.home ? 'vs' : 'at'} ${esc(teamNick(b.code))}</span><small>${esc(gameDate(g.date))}</small></a></li>`; }).join('')}</ul><p class="line">${makeButton('lastfive', { code })}</p></section>` : ''}
 <section class="block"><h2 class="mid">Injuries</h2>${hurt.length ? hurtList(hurt) + `<p class="note">From ESPN's injury report. Dates are when each note was written.</p><p class="line">${makeButton('hurt', { code })}</p>` : TOOL.injuries ? '<p class="say">Nobody on ESPN\'s injury report.</p>' : `<p class="note">${TOOL.hurtError ? "ESPN's injury report isn't answering right now." : 'Loading the injury report.'}</p>`}</section>
-${sponsor ? `<section class="block sponsor" ${sponsor.id ? `data-spot="${esc(sponsor.id)}"` : ''}><small>Paid partnership</small><h2 class="mid">${esc(sponsor.name)}</h2><p class="say">${esc(sponsor.text)}</p><p class="line"><a href="${esc(sponsor.id ? sponsor.url : safeUrl(sponsor.url))}" target="_blank" rel="sponsored noopener">Visit ${esc(sponsor.name)}</a></p></section>` : ''}
 ${igSection({ team: code, limit: 6, title: 'Our posts' })}
-${page.news?.length ? `<section class="block"><h2 class="mid">${esc(nick)} news</h2>${page.news.slice(0, 3).map(storyLine).join('')}</section>` : ''}`;
+${page.news?.some(a => a.type !== 'Recap') ? `<section class="block"><h2 class="mid">${esc(nick)} news</h2>${page.news.filter(a => a.type !== 'Recap').slice(0, 3).map(storyLine).join('')}</section>` : ''}`;
   },
-  season: ({ code, page, s, games, signed }) => `${s ? `<section class="block"><div class="stats">${bigStat(s['Last Ten Games'], 'Last 10')}${bigStat(s.streak, 'Streak')}${bigStat(s.Home, 'At home')}${bigStat(s.Road, 'On the road')}${bigStat(signed(s.differential), 'Point margin')}</div></section>` : ''}
+  season: ({ code, page, s, games, signed }) => `${s || page.ranks || games.length ? '' : page.gamesDown ? empty('Stats are down', "ESPN's feed isn't answering. Try again in a minute.") : '<p class="wait">Loading the season</p>'}${s ? `<section class="block"><div class="stats">${bigStat(s['Last Ten Games'], 'Last 10')}${bigStat(s.streak, 'Streak')}${bigStat(s.Home, 'At home')}${bigStat(s.Road, 'On the road')}${bigStat(signed(s.differential), 'Point margin')}</div></section>` : ''}
 ${page.ranks?.length ? `<section class="block"><h2 class="mid">Where they rank</h2><ul class="rank-list">${[...page.ranks].sort((a, b) => a.rank - b.rank).map(r => `<li class="${r.rank <= 5 ? 'peak' : ''}"><b>${ordinal(r.rank)}</b><span>${r.label}</span><small>${r.value}</small></li>`).join('')}</ul><p class="note">Out of 30, best to worst. From ESPN's team averages.</p><p class="line">${makeButton('ranks', { code })}</p></section>` : ''}
 ${scheduleSection(code, games)}`,
   roster: ({ code, roster }) => {
@@ -100,11 +101,26 @@ ${deal.length ? `<section class="block"><h2 class="mid">Latest moves</h2><ul cla
   picks: ({ code }) => pickSection(code) || '<p class="wait">Loading picks</p>',
 };
 
-/* Partners' spots, switched on and off in the portal at /partners. A spot counts as seen once per visit, when it's actually on screen. */
+/* The answer to "are we any good?" in one line. Only what the standings say. */
+function howGood(s, signed) {
+  const d = Number(s?.differential), ten = s?.['Last Ten Games']; if (!s || !Number.isFinite(d) || !ten) return '';
+  const run = /^([WL])(\d+)$/.exec(s.streak || ''), streak = run && Number(run[2]) > 1 ? ` ${run[1] === 'W' ? 'Won' : 'Lost'} ${run[2]} straight.` : '';
+  return `<section class="block tight"><p class="say big">${Math.abs(d) < .05 ? 'Dead even with the teams they play.' : `${d > 0 ? 'Outscoring' : 'Getting outscored by'} teams by ${Math.abs(d).toFixed(1)} a game.`.replace('outscored by teams', 'outscored')} ${esc(ten)} in their last 10.${streak}</p></section>`;
+}
+
+/* Partners' spots, switched on and off in the portal at /partners. Each phone counts once a day: one "seen" and one tap.
+   The phone TipoffTalk logs in to the portal with never counts. */
 let SPOTS = {};
-const spotsSeen = new Set(), spotWatch = 'IntersectionObserver' in globalThis && new IntersectionObserver(l => l.forEach(x => {
-  const id = x.target.dataset.spot; if (!x.isIntersecting || spotsSeen.has(id)) return;
-  spotsSeen.add(id); fetch(`/api/spots?p=${id}`, { method: 'POST', keepalive: true }).catch(() => {});
+const spotBand = (code, p) => (p ? `<section class="sponsor" ${p.id ? `data-spot="${esc(p.id)}"` : ''}><small>Paid partnership</small>${headline(esc(p.name), { lines: 2, max: 150 })}<p class="say">${esc(p.text)}</p><a class="spot-btn" href="${esc(p.id ? p.url : safeUrl(p.url))}" target="_blank" rel="sponsored noopener">${esc(p.button || `Visit ${p.name}`)}</a></section>` : '');
+const spotsSeen = new Set();
+const countedToday = (kind, id) => {
+  const key = `tt-${kind}-${id}`;
+  try { if (localStorage.getItem('tt-owner') || localStorage.getItem(key) === localDate()) return true; localStorage.setItem(key, localDate()); return false; } catch { if (spotsSeen.has(key)) return true; spotsSeen.add(key); return false; }
+};
+const spotWatch = 'IntersectionObserver' in globalThis && new IntersectionObserver(l => l.forEach(x => {
+  const id = x.target.dataset.spot;
+  if (x.isIntersecting && !countedToday('seen', id)) fetch(`/api/spots?p=${id}`, { method: 'POST', keepalive: true }).catch(() => {});
 }), { threshold: .5 });
-const watchSpots = () => { if (spotWatch) { spotWatch.disconnect(); $$('[data-spot]').forEach(el => { if (!spotsSeen.has(el.dataset.spot)) spotWatch.observe(el); }); } };
+const watchSpots = () => { if (spotWatch) { spotWatch.disconnect(); $$('[data-spot]').forEach(el => spotWatch.observe(el)); } };
+document.addEventListener('click', e => { const a = e.target.closest('[data-spot] a'), id = a?.closest('[data-spot]').dataset.spot; if (id) a.href = `/api/go?p=${id}${countedToday('tap', id) ? '&again' : ''}`; });
 async function loadSpots() { try { SPOTS = (await fetchJSON('/api/spots')).spots || {}; if (state.page === 'team' && SPOTS[state.arg]) render(); } catch {} }

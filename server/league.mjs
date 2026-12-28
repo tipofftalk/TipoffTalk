@@ -10,13 +10,17 @@ const CODES = {
   'Oklahoma City Thunder': 'OKC', 'Orlando Magic': 'ORL', 'Philadelphia 76ers': 'PHI', 'Phoenix Suns': 'PHX', 'Portland Trail Blazers': 'POR',
   'Sacramento Kings': 'SAC', 'San Antonio Spurs': 'SA', 'Toronto Raptors': 'TOR', 'Utah Jazz': 'UTAH', 'Washington Wizards': 'WSH',
 };
-// Poison pill players are listed on JJNBA's restriction page but not flagged in its data files.
-const POISON_PILL = new Set(['Cason Wallace', 'Victor Wembanyama', 'Keyonte George']);
+// First-round picks in the last year of their rookie deal who have already signed an extension ("poison pill", CBA VII, 8(g)).
+// Three years in, still on a rookie-scale salary, with a much bigger one starting next season.
+const newExtension = p => p.yos === 3 && p.s26 >= 4e6 && typeof p.s27 === 'number' && p.s27 > p.s26 * 1.3;
 
 // 2026-27 amounts: https://overtheapron.com/blog/nba-salary-cap-2026-27. Trade deadline: NBA.com key dates.
 export const RULES = {
   season: '2026-27', cap: 164961000, tax: 200428000, apron1: 209015000, apron2: 221686000,
-  addOn: 9095709, cushion: 250000, deadline: '2027-02-11', minimums: [1357763, 2185116, 2449421],
+  addOn: 9095709, cushion: 250000, deadline: '2027-02-11',
+  // Minimum salaries by years of service, 0 to 10+. A two-year minimum deal in its second season pays last year's amount plus 5%.
+  minimums: [1357763, 2185116, 2449421, 2537526, 2625628, 2845883, 3066144, 3286400, 3506660, 3524116, 3876529],
+  minimumsYear2: [2150918, 2411088, 2497814, 2584537, 2801345, 3018158, 3234967, 3451780, 3468963, 3815861],
 };
 
 // A pick's id is built from what the pick is, so shared trade links keep pointing at the same one.
@@ -43,11 +47,12 @@ function player(p) {
   if (tr.veto) out.veto = true;
   if (tr.ntc) out.ntc = true;
   if (p.ng?.[0]) out.nonGuaranteed = true;
-  if (POISON_PILL.has(p.name)) out.poison = true;
+  if (newExtension(p)) out.poison = true;
   return out;
 }
 
 export function buildLeague({ teams, summary, draft, exceptions }) {
+  const kinds = { 'Non-taxpayer Mid-Level': 'mle', 'Room Mid-Level': 'room', 'Taxpayer Mid-Level': 'tax' }, held = Object.fromEntries((exceptions.teams || []).map(x => [x.team, x]));
   const league = { asOf: exceptions.as_of, source: { name: 'JJNBA', url: 'https://jjnba.com/', licence: 'CC BY 4.0' }, rules: RULES, teams: {} };
   for (const [name, code] of Object.entries(CODES)) {
     const t = teams[name], s = summary[name];
@@ -57,6 +62,8 @@ export function buildLeague({ teams, summary, draft, exceptions }) {
       name, apron, tax, capRoom: t.cap_space, hardCap: { '1st Apron': 1, '2nd Apron': 2 }[t.hard_cap] || 0,
       active: s.active, dead: s.dead,
       players: t.players.map(player),
+      ...(held[name]?.mle?.amount > 0 && { mle: { kind: kinds[held[name].mle.kind], amount: held[name].mle.amount } }),
+      ...(held[name]?.bae?.amount > 0 && { bae: held[name].bae.amount }),
       tpes: exceptions.tpes.filter(x => x.team === name && !x.expired).map(({ from, amount, expires }) => ({ from, amount, expires })),
       picks: (draft[name] || []).map(p => ({ id: `${code}-${p.year}-${p.round}-${hash(p.desc)}`, year: p.year, round: p.round, desc: p.desc, status: p.tradeable || '' })),
     };

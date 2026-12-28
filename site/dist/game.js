@@ -24,7 +24,7 @@ function court(shots) {
 }
 function shotSplit(shots) {
   const near = s => Math.hypot(s.x - 25, s.y) <= 4, line = (label, list) => { const m = list.filter(s => s.made).length; return bigStat(`${m}-${list.length}`, label); };
-  return `<div class="stats">${line('Within 4 feet', shots.filter(s => !s.three && near(s)))}${line('Other twos', shots.filter(s => !s.three && !near(s)))}${line('Threes', shots.filter(s => s.three))}</div>`;
+  return `<div class="stats">${line('At the rim', shots.filter(s => !s.three && near(s)))}${line('Other twos', shots.filter(s => !s.three && !near(s)))}${line('Threes', shots.filter(s => s.three))}</div>`;
 }
 function shotSection(data, codes) {
   const all = shotsIn(data);
@@ -48,9 +48,9 @@ function flowPoints(data) {
 }
 function gameFlow(data, away, home) {
   const f = flowPoints(data); if (!f) return '';
-  const { points, last, end, high, low, changes } = f, span = Math.max(high, -low, 6) * 1.12, X = t => (t / end * 100).toFixed(2), Y = m => (30 - m / span * 30).toFixed(2);
+  const { points, last, end, high, low, changes } = f, [awayInk, homeInk] = chartInks(away, home), span = Math.max(high, -low, 6) * 1.12, X = t => (t / end * 100).toFixed(2), Y = m => (30 - m / span * 30).toFixed(2);
   const area = keep => `M0 30${points.map(([t, m]) => `L${X(t)} ${Y(keep(m))}`).join('')}L${X(last)} 30Z`;
-  return `<section class="block">${headline('How it went', { lines: 1, max: 200 })}<div class="flow"><b style="color:${TEAM_COLORS[home][2]}">${esc(teamNick(home))} up</b><svg viewBox="0 0 100 60" preserveAspectRatio="none" role="img" aria-label="Lead through the game"><path d="${area(m => Math.max(m, 0))}" fill="${TEAM_COLORS[home][2]}"/><path d="${area(m => Math.min(m, 0))}" fill="${TEAM_COLORS[away][2]}"/>${[1, 2, 3, 4].map(q => `<path d="M${X(q * 720)} 0V60" class="tick"/>`).join('')}<path d="M0 30H100" class="zero"/></svg><b style="color:${TEAM_COLORS[away][2]}">${esc(teamNick(away))} up</b></div>
+  return `<section class="block">${headline('How it went', { lines: 1, max: 200 })}<div class="flow"><b style="color:${homeInk}">${esc(teamNick(home))} up</b><svg viewBox="0 0 100 60" preserveAspectRatio="none" role="img" aria-label="Lead through the game"><path d="${area(m => Math.max(m, 0))}" fill="${homeInk}"/><path d="${area(m => Math.min(m, 0))}" fill="${awayInk}"/>${[1, 2, 3, 4].map(q => `<path d="M${X(q * 720)} 0V60" class="tick"/>`).join('')}<path d="M0 30H100" class="zero"/></svg><b style="color:${awayInk}">${esc(teamNick(away))} up</b></div>
 <div class="stats">${bigStat(high > 0 ? high : 0, `${teamShort(home)} biggest lead`)}${bigStat(low < 0 ? -low : 0, `${teamShort(away)} biggest lead`)}${bigStat(changes, 'Lead changes')}</div><p class="line">${makeButton('flow', { id: state.game.id })}</p></section>`;
 }
 /* [[label, away, home, away leads, home leads]] */
@@ -64,6 +64,15 @@ function teamCompare(data, codes) {
   return rows ? `<section class="block"><h2 class="mid">Side by side</h2><table class="duel"><thead><tr><th>${esc(teamShort(codes[0]))}</th><th></th><th>${esc(teamShort(codes[1]))}</th></tr></thead><tbody>${rows.map(([l, a, b, up, down]) => `<tr><td class="${down ? 'dim' : ''}">${esc(a)}</td><th>${l}</th><td class="${up ? 'dim' : ''}">${esc(b)}</td></tr>`).join('')}</tbody></table><p class="line">${makeButton('sides', { id: state.game.id })}</p></section>` : '';
 }
 
+/* Before tipoff: how each team is coming in, and who to watch. Nothing about odds. */
+function comingIn(codes, comp) {
+  const s = codes.map(c => state.standings?.[c]); if (!s.every(Boolean)) return '';
+  const tv = [...new Set((comp?.broadcasts || []).map(b => b.media?.shortName || b.shortName).filter(Boolean))].slice(0, 3), move = v => (Number(v) > 0 ? '+' : '') + Number(v).toFixed(1);
+  const rows = [['Record', x => x.overall], ['Last 10', x => x['Last Ten Games']], ['Streak', x => x.streak], ['Point margin', x => (Number.isFinite(Number(x.differential)) ? move(x.differential) : '')]].map(([l, f]) => [l, ...s.map(f)]).filter(r => r[1] && r[2]);
+  const best = codes.map(c => SAV.currentData.filter(p => p.team === c && p.gp >= 10 && p.mpg >= 15 && hurtOf(p.name)?.kind !== 'out').sort((a, b) => b.ppg - a.ppg)[0]);
+  return `<section class="block"><h2 class="mid">Coming in</h2><table class="duel"><thead><tr><th>${esc(teamShort(codes[0]))}</th><th></th><th>${esc(teamShort(codes[1]))}</th></tr></thead><tbody>${rows.map(([l, a, b]) => `<tr><td>${esc(a)}</td><th>${l}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>${tv.length ? `<p class="line"><span>On ${esc(tv.join(', '))}</span></p>` : ''}</section>
+${best.every(Boolean) ? `<section class="block"><h2 class="mid">Who to watch</h2></section><ol class="ranks">${best.map(p => manRow({ code: p.team, name: p.name, p, value: savFmt(p.ppg), tag: 'points', small: `${savFmt(p.rpg)} rebounds, ${savFmt(p.apg)} assists`, href: '#savant/' + p.id })).join('')}</ol>` : ''}`;
+}
 function gamePage() {
   const { id, data, error } = state.game;
   if (id !== state.arg || (!data && !error)) return '<section class="block first"><p class="wait">Loading the game</p></section>';
@@ -77,12 +86,13 @@ function gamePage() {
   const recent = now === 'in' ? (data.plays || []).filter(p => p.text).slice(-6).reverse() : [], hurt = now === 'pre' ? (data.injuries || []).filter(t => t.injuries?.length) : [], series = (data.seasonseries || []).find(x => x.type === 'season')?.summary;
   return `<section class="block first" style="${teamStyle(ahead.code)}">${headline(title, { lines: 2, max: 240, tag: 'h1' })}${versus(g, true)}
 ${n ? `<table class="quarters"><thead><tr><th></th>${Array.from({ length: n }, (_, i) => `<th>${i < 4 ? i + 1 : 'OT' + (i > 4 ? i - 3 : '')}</th>`).join('')}<th>T</th></tr></thead><tbody>${s.map((x, i) => `<tr><th>${esc(teamShort(x.code))}</th>${Array.from({ length: n }, (_, q) => `<td>${esc(quarters[i][q] ?? '')}</td>`).join('')}<td class="hot">${x.score}</td></tr>`).join('')}</tbody></table>` : ''}
-<p class="line"><span>${esc(dayName(localDate(new Date(g.date)), { weekday: 'long', month: 'long', day: 'numeric' }))}</span>${codes.map(c => `<a href="#team/${c}">${esc(teamNick(c))}</a>`).join('')}</p>${series ? `<p class="note">${esc(series)}</p>` : ''}<p class="line">${makeButton('game', { id }, now === 'pre' ? 'Make a matchup graphic' : 'Make a score graphic')}</p></section>
+<p class="line"><span>${esc(dayName(localDate(new Date(g.date)), { weekday: 'long', month: 'long', day: 'numeric' }))}</span>${codes.map(c => `<a href="#team/${c}">${esc(teamNick(c))}</a>`).join('')}</p>${series ? `<p class="note">${esc(series.replace(/^series tied/i, 'Season series: tied'))}</p>` : ''}<p class="line">${makeButton('game', { id }, now === 'pre' ? 'Make a matchup graphic' : 'Make a score graphic')}${shareButton()}</p></section>
+${now === 'pre' ? comingIn(codes, comp) : ''}
 ${recent.length ? `<section class="block"><h2 class="mid">Just happened</h2><ul class="plays">${recent.map(p => `<li style="${teamStyle(espnTeam(p.team?.id))}"><i>${esc(p.clock?.displayValue)}</i>${esc(p.text)}<b>${p.scoringPlay ? `${p.awayScore}-${p.homeScore}` : ''}</b></li>`).join('')}</ul></section>` : ''}
 ${best ? `<section class="slide star short" style="${teamStyle(best.team)}">${img(logo(best.team), 'ghost')}${cutout(best)}<i class="rise"></i><div class="copy"><p class="kicker">${now === 'post' ? 'Top scorer' : 'Leading all scorers'}</p><a href="#savant/${esc(best.id)}">${headline(esc(best.name), { lines: 2, max: 150 })}</a><div class="stats">${bigStat(best.pts, 'Points')}${bigStat(best.reb, 'Rebounds')}${bigStat(best.ast, 'Assists')}${bigStat(best.fg, 'Shooting')}</div><p class="line">${makeButton('receipt', { id, who: best.id })}</p></div></section>` : ''}
 ${gameFlow(data, codes[0], codes[1])}${shotSection(data, codes)}${now === 'pre' ? '' : teamCompare(data, codes)}
 ${hurt.map(t => `<section class="block" style="${teamStyle(espnTeam(t.team.id))}"><h2 class="mid">${esc(teamNick(espnTeam(t.team.id)))} injuries</h2><ul class="hurt">${t.injuries.map(i => `<li><b>${esc(i.athlete?.displayName)}</b><i>${esc(i.status)}</i></li>`).join('')}</ul></section>`).join('')}
-${box.filter(t => t.rows.some(r => !r.dnp)).map(t => `<section class="block box" style="${teamStyle(t.code)}"><h2 class="mid">${esc(teamNick(t.code))}</h2><p class="line">${makeButton('receipt', { id, team: t.code }, 'Make a player graphic')}</p><div class="table" tabindex="0"><table><thead><tr><th>Player</th>${t.labels.map(l => `<th>${esc(l)}</th>`).join('')}<th></th></tr></thead><tbody>${t.rows.filter(r => !r.dnp).map(r => `<tr><th><a href="#savant/${esc(r.id)}">${esc(r.short)}</a></th>${r.stats.map((v, i) => `<td class="${t.labels[i] === 'PTS' ? 'hot' : ''}">${esc(v)}</td>`).join('')}<td><button class="make small" data-make="receipt" data-args="${esc(JSON.stringify({ id, who: r.id }))}" aria-label="Make a graphic of ${esc(r.name)}'s game">Graphic</button></td></tr>`).join('')}</tbody></table></div>${t.rows.some(r => r.dnp) ? `<p class="note">Didn't play: ${t.rows.filter(r => r.dnp).map(r => esc(r.short)).join(', ')}</p>` : ''}</section>`).join('')}
+${box.filter(t => t.rows.some(r => !r.dnp)).map(t => `<section class="block box" style="${teamStyle(t.code)}"><h2 class="mid">${esc(teamNick(t.code))}</h2><p class="line">${makeButton('receipt', { id, team: t.code }, 'Make a player graphic')}</p><div class="table" tabindex="0"><table><thead><tr><th>Player</th>${t.labels.map(l => `<th>${esc(l)}</th>`).join('')}</tr></thead><tbody>${t.rows.filter(r => !r.dnp).map(r => `<tr><th><a href="#savant/${esc(r.id)}">${esc(r.short)}</a></th>${r.stats.map((v, i) => `<td class="${t.labels[i] === 'PTS' ? 'hot' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${t.rows.some(r => r.dnp) ? `<p class="note">Didn't play: ${t.rows.filter(r => r.dnp).map(r => esc(r.short)).join(', ')}</p>` : ''}</section>`).join('')}
 ${now === 'pre' ? '<p class="note block">The box score, shot chart and game flow show up here after tipoff.</p>' : ''}`;
 }
 document.addEventListener('click', e => {

@@ -27,3 +27,7 @@
 .code { font: 28px/1.2 var(--tipoff-label); letter-spacing: .04em; margin-top: 14px; overflow-wrap: anywhere; }
 .danger { color: var(--no); }
 @media (min-width: 760px) { .list { grid-template-columns: 1fr 1fr; } }
+a.big-btn { display: inline-flex; align-items: center; text-decoration: none; }
+.weeks { width: 100%; max-width: 640px; margin-top: 26px; font: 20px var(--tipoff-label); } .weeks th { font-size: 16px; text-transform: uppercase; color: #cfcfcf; text-align: right; padding: 8px 0; } .weeks td { text-align: right; padding: 8px 0; } .weeks :is(th, td):first-child { text-align: left; }
+/* "Save report as PDF" prints only the results, in ink that prints */
+@media print { .top, #toast, .no-print, #main section:not(#report) { display: none !important; } body, #report, #report * { background: #fff !important; color: #000 !important; text-shadow: none !important; } #report { padding: 0; } }

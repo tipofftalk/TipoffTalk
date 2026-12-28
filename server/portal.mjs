@@ -35,9 +35,10 @@ export function memoryStore() {
 
 class Stop extends Error { constructor(status, text) { super(text); this.status = status; } }
 const text = (v, max, name, need) => { const s = String(v ?? '').trim(); if (need && !s) throw new Stop(400, `Add ${name}.`); if (s.length > max) throw new Stop(400, `${name[0].toUpperCase() + name.slice(1)} is too long. Keep it under ${max} characters.`); return s; };
-const link = (v, name) => { const s = text(v, 500, name); if (!s) return ''; let u; try { u = new URL(s); } catch {} if (u?.protocol !== 'https:') throw new Stop(400, `${name[0].toUpperCase() + name.slice(1)} has to start with https://`); return u.href; };
+const link = (v, name) => { let s = text(v, 500, name); if (!s) return ''; if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#]|$)/i.test(s)) s = 'https://' + s; // people leave off the https://
+  let u; try { u = new URL(s); } catch {} if (u?.protocol !== 'https:') throw new Stop(400, `${name[0].toUpperCase() + name.slice(1)} has to start with https://`); return u.href; };
 const date = (v, name) => { const s = String(v ?? '').trim(); if (s && (!/^\d{4}-\d\d-\d\d$/.test(s) || Number.isNaN(Date.parse(s)))) throw new Stop(400, `Check ${name}.`); return s; };
-const count = v => { if (v === '' || v === null || v === undefined) return null; const n = Number(v); if (!Number.isInteger(n) || n < 0 || n > 1e10) throw new Stop(400, 'Post numbers have to be whole numbers.'); return n; };
+const count = v => { if (v === '' || v === null || v === undefined) return null; const n = Number(String(v).replace(/[,\s]/g, '')); if (!Number.isInteger(n) || n < 0 || n > 1e10) throw new Stop(400, 'Type whole numbers, like 48200.'); return n; };
 const newCode = () => { const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; while (s.length < 16) for (const b of randomBytes(24)) if (b < 248 && s.length < 16) s += abc[b % 31]; return 'TT-' + s.match(/.{4}/g).join('-'); };
 const cleanCode = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const TEAMS = new Set('ATL BOS BKN CHA CHI CLE DAL DEN DET GS HOU IND LAC LAL MEM MIA MIL MIN NO NY OKC ORL PHI PHX POR SAC SA TOR UTAH WSH'.split(' '));
@@ -75,9 +76,9 @@ export function createPortal({ env = process.env, db = redisStore(env) } = {}) {
     if (n > 10) throw new Stop(429, 'Too many tries. Wait 15 minutes.');
     let who = null;
     if (same(code ?? '', admin)) who = { admin: true, mark: sha('mark' + admin) };
-    else { const mark = sha(cleanCode(code)), p = (await partners(db)).find(x => x.code && x.code === mark); if (p) who = { id: p.id, mark }; }
+    else { const mark = sha(cleanCode(code)), p = (await partners(db)).find(x => x.code && x.code === mark); if (p) { who = { id: p.id, mark }; await putPartner({ ...p, lastLogin: today() }); } }
     if (!who) throw new Stop(401, "That code didn't work.");
-    await db('DEL', key);
+    // The count is never cleared by a good login, or a partner could use their own code to keep guessing at someone else's.
     const token = randomBytes(32).toString('hex');
     await db('SET', 'login:' + sha(token), JSON.stringify(who), 'EX', SESSION_DAYS * DAY);
     return [who, cookie(token, SESSION_DAYS * DAY)];
@@ -86,8 +87,8 @@ export function createPortal({ env = process.env, db = redisStore(env) } = {}) {
   /* What one partner's page needs. Never includes the scrambled code, or anything about another partner. */
   async function partnerView(p, forAdmin) {
     const [posts, taps, views] = await Promise.all([all(db, 'posts:' + p.id), db('HGETALL', 'taps:' + p.id), db('HGETALL', 'seen:' + p.id)]);
-    const { code, ...open } = p;
-    return { ...open, ...(forAdmin && { hasCode: !!code }), live: spotLive(p), posts: posts.sort((a, b) => (b.when || b.at).localeCompare(a.when || a.at)), taps: pairs(taps), seen: pairs(views) };
+    const { code, lastLogin, ...open } = p;
+    return { ...open, ...(forAdmin && { hasCode: !!code, lastLogin: lastLogin || '' }), live: spotLive(p), posts: posts.sort((a, b) => (b.when || b.at).localeCompare(a.when || a.at)), taps: pairs(taps), seen: pairs(views) };
   }
   async function view(who) {
     if (!who) return { ready, role: 'out' };
@@ -99,30 +100,33 @@ export function createPortal({ env = process.env, db = redisStore(env) } = {}) {
     async savePartner(b) {
       const old = b.id ? await getPartner(b.id) : null; if (b.id && !old) throw new Stop(404, 'That partner is gone.');
       const team = b.team ? String(b.team) : ''; if (team && !TEAMS.has(team)) throw new Stop(400, 'Pick a team.');
-      const p = { id: old?.id || randomBytes(8).toString('hex'), code: old?.code || '', name: text(b.name, 60, 'a name', true), team, deal: text(b.deal, 80, 'the deal'), start: date(b.start, 'the start date'), end: date(b.end, 'the end date'), terms: text(b.terms, 600, 'the terms'), pay: link(b.pay, 'the payment link'), paid: !!b.paid, spot: { on: !!b.spotOn, text: text(b.spotText, 120, 'the line on the team page'), url: link(b.spotUrl, 'the partner link') } };
+      const p = { id: old?.id || randomBytes(8).toString('hex'), code: old?.code || '', lastLogin: old?.lastLogin || '', name: text(b.name, 60, 'a name', true), team, deal: text(b.deal, 80, 'the deal'), start: date(b.start, 'the start date'), end: date(b.end, 'the end date'), terms: text(b.terms, 600, 'the terms'), pay: link(b.pay, 'the payment link'), paid: !!b.paid, promised: count(b.promised), spot: { on: !!b.spotOn, button: text(b.spotButton, 28, 'the button'), text: text(b.spotText, 120, 'the line on the team page'), url: link(b.spotUrl, 'the partner link') } };
       if (p.start && p.end && p.end < p.start) throw new Stop(400, 'The deal ends before it starts.');
       if (p.spot.on && !(team && p.spot.text && p.spot.url)) throw new Stop(400, 'To show them on a team page, pick a team and add a line and a link.');
       if (p.spot.on && (await partners(db)).some(x => x.id !== p.id && x.team === team && x.spot?.on)) throw new Stop(400, 'Another partner already has that team page. Switch theirs off first.');
       await putPartner(p); return { id: p.id };
     },
     async newCode(b) { const p = await getPartner(b.id); if (!p) throw new Stop(404, 'That partner is gone.'); const code = newCode(); p.code = sha(cleanCode(code)); await putPartner(p); return { code }; },
-    async deletePartner(b) { const p = await getPartner(b.id); if (!p) throw new Stop(404, 'That partner is gone.'); for (const x of await all(db, 'posts:' + p.id)) await db('DEL', 'image:' + x.id); await db('HDEL', 'partners', p.id); await db('DEL', 'posts:' + p.id, 'taps:' + p.id, 'seen:' + p.id); return {}; },
+    /* Ending a deal keeps every post and number. Deleting wipes them, so the name has to be typed out. */
+    async endDeal(b) { const p = await getPartner(b.id); if (!p) throw new Stop(404, 'That partner is gone.'); if (!p.end || p.end > today()) p.end = p.start && p.start > today() ? p.start : today(); p.spot = { ...p.spot, on: false }; await putPartner(p); return {}; },
+    async deletePartner(b) { const p = await getPartner(b.id); if (!p) throw new Stop(404, 'That partner is gone.'); if (String(b.name ?? '').trim().toLowerCase() !== p.name.toLowerCase()) throw new Stop(400, "That name doesn't match, so nothing was deleted."); for (const x of await all(db, 'posts:' + p.id)) await db('DEL', 'image:' + x.id); await db('HDEL', 'partners', p.id); await db('DEL', 'posts:' + p.id, 'taps:' + p.id, 'seen:' + p.id); return {}; },
     /* A changed draft always goes back to "waiting", so nobody's OK covers something they haven't seen. */
     async savePost(b) {
       const p = await getPartner(b.partner); if (!p) throw new Stop(404, 'That partner is gone.');
       const old = b.id ? await getPost(p.id, b.id) : null, id = old?.id || randomBytes(8).toString('hex');
-      const x = { id, version: (old?.version || 0) + 1, status: 'waiting', notes: old?.notes || [], title: text(b.title, 100, 'a title', true), caption: text(b.caption, 2200, 'the caption'), when: date(b.when, 'the post date'), link: link(b.link, 'the video link'), image: old?.image || '', url: old?.url || '', numbers: old?.numbers || {} };
+      if (old?.status === 'posted') throw new Stop(400, "This one is already up, so what they approved can't be changed.");
+      const x = { id, version: (old?.version || 0) + 1, status: 'waiting', notes: old?.notes || [], title: text(b.title, 100, 'a title', true), caption: text(b.caption, 2200, 'the caption'), when: date(b.when, 'the post date'), link: link(b.link, 'the video link'), image: old?.image || '', url: old?.url || '', numbers: {} };
       if (b.image) {
         const m = String(b.image).match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/);
         if (!m) throw new Stop(400, 'Use a JPG, PNG or WebP picture.'); if (m[2].length > MAX_IMAGE) throw new Stop(400, 'That picture is too big.');
         await db('SET', 'image:' + id, `${m[1]};${m[2]}`); x.image = m[1];
       }
-      if (old?.status === 'posted' || (old && !b.image && ['title', 'caption', 'when', 'link'].every(k => x[k] === old[k]))) { x.version = old.version; x.status = old.status; }
+      if (old && !b.image && ['title', 'caption', 'when', 'link'].every(k => x[k] === old[k])) { x.version = old.version; x.status = old.status; }
       await putPost(p.id, x); return { id };
     },
     async postLive(b) {
       const x = await getPost(b.partner, b.id); if (!['approved', 'posted'].includes(x.status)) throw new Stop(400, "They haven't approved this one yet.");
-      x.url = link(b.url, 'the Instagram link'); x.numbers = Object.fromEntries(POST_NUMBERS.map(k => [k, count(b[k])]).filter(([, v]) => v !== null)); x.numbersOn = Object.keys(x.numbers).length ? today() : ''; x.status = 'posted'; await putPost(b.partner, x); return {};
+      x.url = link(b.url, 'the Instagram link'); x.numbers = Object.fromEntries(POST_NUMBERS.map(k => [k, count(b[k])]).filter(([, v]) => v !== null)); x.numbersOn = Object.keys(x.numbers).length ? today() : ''; x.postedOn = date(b.postedOn, 'the day it went up') || x.postedOn || today(); x.status = 'posted'; await putPost(b.partner, x); return {};
     },
     async deletePost(b) { await getPost(b.partner, b.id); await db('HDEL', 'posts:' + b.partner, b.id); await db('DEL', 'image:' + b.id); return {}; },
   };
@@ -171,23 +175,31 @@ export function createPortal({ env = process.env, db = redisStore(env) } = {}) {
 
 /* Public side: which partner shows on which team page, plus simple counts. No cookies, no tracking of people. */
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|headless|curl|wget|python|monitor/i;
+/* Partners trust these numbers, so one connection can only add 20 a day to each. Phones already count themselves once a day,
+   and lots of people can share one mobile connection, which is why it isn't 1. The address is scrambled and forgotten after a day. */
+const DAILY_CAP = 20;
+const underCap = async (db, req, kind, id) => {
+  const ip = req.headers.get('x-real-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown', key = `cap:${kind}:${id}:${today()}:${sha(id + ip)}`, n = await db('INCR', key);
+  if (n === 1) await db('EXPIRE', key, 86400);
+  return n <= DAILY_CAP;
+};
 export function createSpots({ env = process.env, db = redisStore(env) } = {}) {
   const live = async () => (await partners(db)).filter(p => spotLive(p));
   return {
     async GET() {
       let spots = {};
-      try { if (db) spots = Object.fromEntries((await live()).map(p => [p.team, { id: p.id, name: p.name, text: p.spot.text, url: `/api/go?p=${p.id}` }])); } catch { return Response.json({ spots }, { status: 502, headers: { 'Cache-Control': 'no-store' } }); }
+      try { if (db) spots = Object.fromEntries((await live()).map(p => [p.team, { id: p.id, name: p.name, text: p.spot.text, button: p.spot.button || '', url: `/api/go?p=${p.id}` }])); } catch { return Response.json({ spots }, { status: 502, headers: { 'Cache-Control': 'no-store' } }); }
       return Response.json({ spots }, { headers: { 'Cache-Control': 'public, max-age=0, s-maxage=60' } });
     },
     async POST(req) {
-      try { const id = new URL(req.url).searchParams.get('p') || ''; if (db && /^[a-f0-9]{16}$/.test(id) && !BOT.test(req.headers.get('user-agent') || 'bot') && (await live()).some(p => p.id === id)) await db('HINCRBY', 'seen:' + id, today(), 1); } catch {}
+      try { const id = new URL(req.url).searchParams.get('p') || ''; if (db && /^[a-f0-9]{16}$/.test(id) && !BOT.test(req.headers.get('user-agent') || 'bot') && (await live()).some(p => p.id === id) && await underCap(db, req, 'seen', id)) await db('HINCRBY', 'seen:' + id, today(), 1); } catch {}
       return new Response(null, { status: 204 });
     },
     async go(req) {
       const home = new Response(null, { status: 302, headers: { Location: '/', 'Cache-Control': 'no-store' } });
       try {
-        const id = new URL(req.url).searchParams.get('p') || '', p = db && (await live()).find(x => x.id === id); if (!p) return home;
-        if (!BOT.test(req.headers.get('user-agent') || 'bot')) await db('HINCRBY', 'taps:' + id, today(), 1).catch(() => {});
+        const q = new URL(req.url).searchParams, id = q.get('p') || '', p = db && (await live()).find(x => x.id === id); if (!p) return home;
+        if (!q.has('again') && !BOT.test(req.headers.get('user-agent') || 'bot')) try { if (await underCap(db, req, 'taps', id)) await db('HINCRBY', 'taps:' + id, today(), 1); } catch {}
         const to = new URL(p.spot.url); for (const [k, v] of [['utm_source', 'tipofftalk'], ['utm_medium', 'partner']]) if (!to.searchParams.has(k)) to.searchParams.set(k, v);
         return new Response(null, { status: 302, headers: { Location: to.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'origin' } });
       } catch { return home; }

@@ -5,7 +5,7 @@
      const HOME_LEAD = { team: 'TOR', headline: 'Your headline', take: 'Your one-line take.', link: '#team/TOR', linkText: 'See the team', photo: 'photos/raptors.jpg', credit: 'Photo: Your Name' }; */
 const HOME_LEAD = null;
 
-/* The trade shown on the home page. Set to null to hide it. */
+/* The trade shown on the home page. The band reads BREAKING for its first 3 days, then BIG TRADE, and it goes away after 30 days. Set to null to hide it. */
 const FEATURED_TRADE = {
   band: 'BREAKING',
   date: 'December 17, 2026',

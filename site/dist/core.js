@@ -5,13 +5,13 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const teams=[['ATL','Atlanta Hawks','East',1],['BOS','Boston Celtics','East',2],['BKN','Brooklyn Nets','East',17],['CHA','Charlotte Hornets','East',30],['CHI','Chicago Bulls','East',4],['CLE','Cleveland Cavaliers','East',5],['DAL','Dallas Mavericks','West',6],['DEN','Denver Nuggets','West',7],['DET','Detroit Pistons','East',8],['GS','Golden State Warriors','West',9],['HOU','Houston Rockets','West',10],['IND','Indiana Pacers','East',11],['LAC','LA Clippers','West',12],['LAL','Los Angeles Lakers','West',13],['MEM','Memphis Grizzlies','West',29],['MIA','Miami Heat','East',14],['MIL','Milwaukee Bucks','East',15],['MIN','Minnesota Timberwolves','West',16],['NO','New Orleans Pelicans','West',3],['NY','New York Knicks','East',18],['OKC','Oklahoma City Thunder','West',25],['ORL','Orlando Magic','East',19],['PHI','Philadelphia 76ers','East',20],['PHX','Phoenix Suns','West',21],['POR','Portland Trail Blazers','West',22],['SAC','Sacramento Kings','West',23],['SA','San Antonio Spurs','West',24],['TOR','Toronto Raptors','East',28],['UTAH','Utah Jazz','West',26],['WSH','Washington Wizards','East',27]];
 /* base: panel colour. trim: text on that panel. ink: the team's colour when it sits on black. */
 const TEAM_COLORS = {
-  ATL: ['#c8102e', '#fdb927', '#f0414f'], BOS: ['#007a3e', '#ffffff', '#12b563'], BKN: ['#1c1c1c', '#ffffff', '#ffffff'],
+  ATL: ['#b80d28', '#ffd56e', '#f0414f'], BOS: ['#007a3e', '#ffffff', '#12b563'], BKN: ['#1c1c1c', '#ffffff', '#ffffff'],
   CHA: ['#1d1060', '#19bfdb', '#19bfdb'], CHI: ['#ce1141', '#ffffff', '#f23a62'], CLE: ['#860038', '#e3bd7f', '#e3bd7f'],
   DAL: ['#0053a0', '#ffffff', '#3f9fee'], DEN: ['#0e2240', '#fec524', '#fec524'], DET: ['#1d428a', '#ffffff', '#f23f55'],
   GS: ['#1d428a', '#fdb927', '#fdb927'], HOU: ['#c10d2a', '#ffffff', '#f23f55'], IND: ['#0c2340', '#ffd520', '#ffd520'],
   LAC: ['#1d428a', '#ffffff', '#5f97ee'], LAL: ['#552583', '#fdb927', '#fdb927'], MEM: ['#1a2350', '#93b4ea', '#93b4ea'],
-  MIA: ['#98002e', '#f9a01b', '#f9a01b'], MIL: ['#00471b', '#eee1c6', '#eee1c6'], MIN: ['#1c4a75', '#9fe065', '#83cc48'],
-  NO: ['#0a2240', '#cfae6c', '#cfae6c'], NY: ['#1d428a', '#f58426', '#f58426'], OKC: ['#0068a8', '#ffffff', '#2fa9f0'],
+  MIA: ['#8c002a', '#ffc060', '#f9a01b'], MIL: ['#00471b', '#eee1c6', '#eee1c6'], MIN: ['#1c4a75', '#9fe065', '#83cc48'],
+  NO: ['#0a2240', '#cfae6c', '#cfae6c'], NY: ['#1d428a', '#ffb375', '#f58426'], OKC: ['#0068a8', '#ffffff', '#2fa9f0'],
   ORL: ['#0150b5', '#ffffff', '#4a93f3'], PHI: ['#1d428a', '#ffffff', '#f23f55'], PHX: ['#29127a', '#ff8b45', '#ff7a33'],
   POR: ['#c4222c', '#ffffff', '#f4494e'], SAC: ['#5a2d81', '#ffffff', '#ab7ddb'], SA: ['#17191b', '#c4ced4', '#c4ced4'],
   TOR: ['#ce1141', '#ffffff', '#f5305a'], UTAH: ['#4e008e', '#a9c9f5', '#a9c9f5'], WSH: ['#002b5c', '#ffffff', '#f23f55'],
@@ -34,11 +34,16 @@ async function fetchJSON(url) {
   } finally { clearTimeout(timer); }
 }
 function safeUrl(u) { try { return /^https?:$/.test(new URL(u).protocol) ? u : '#'; } catch { return '#'; } }
-function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
+/* Saved things that got damaged count as empty, so a bad save can never blank the site. */
+function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined || typeof v !== typeof d || Array.isArray(v) !== Array.isArray(d) ? d : v; } catch { return d; } }
 function persist() { try { localStorage.setItem('tt-favorite-teams', JSON.stringify(state.fav)); localStorage.setItem('tt-saved-stories', JSON.stringify(state.savedStories)); } catch {} }
 
 /* The NBA's day runs on Eastern time. Game times are shown in the visitor's own time zone. */
 const localDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+/* A basketball night ends at 4 in the morning Eastern, so late games stay on "Today" until they're over. */
+const gameDay = (d = new Date()) => localDate(new Date(d.getTime() - 4 * 36e5));
+/* The Eastern date of a game, like "Dec 28". Everyone sees the same date for the same game. */
+const gameDate = (d, o = { month: 'short', day: 'numeric' }) => dayName(localDate(new Date(d)), o);
 const dayName = (d, o = { weekday: 'long' }) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', o);
 const shortDate = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const tipTime = d => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
@@ -47,6 +52,28 @@ const plainName = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f.
 /* ESPN and the cap sheets spell a few names differently. This makes them match. */
 const NAME_FIXES = { 'emanuel sharpe': 'emanuel sharp', 'ronald holland': 'ron holland', 'herbert jones': 'herb jones', 'svi mykhailiuk': 'sviatoslav mykhailiuk', 'pelle larson': 'pelle larsson', 'nahshon hyland': 'bones hyland' };
 const playerKey = s => { const n = plainName(s).replace(/-/g, ' '); return NAME_FIXES[n] || n; };
+/* Finding people: exact words first, then names that start that way, then names one letter off. */
+const SEARCH_NICKS = { sga: 'Shai Gilgeous-Alexander', wemby: 'Victor Wembanyama', kd: 'Kevin Durant', ad: 'Anthony Davis', bron: 'LeBron James', king: 'LeBron James', steph: 'Stephen Curry', 'steph curry': 'Stephen Curry', dame: 'Damian Lillard', cp3: 'Chris Paul', pg: 'Paul George', kat: 'Karl-Anthony Towns', joker: 'Nikola Jokic', ant: 'Anthony Edwards', ja: 'Ja Morant', shaq: "Shaquille O'Neal", mj: 'Michael Jordan', ai: 'Allen Iverson', 'dr j': 'Julius Erving', dwade: 'Dwyane Wade', 'd wade': 'Dwyane Wade', tmac: 'Tracy McGrady', spida: 'Donovan Mitchell', 'the greek freak': 'Giannis Antetokounmpo' };
+function oneOff(a, b) {
+  if (a.length > b.length) [a, b] = [b, a];
+  if (b.length - a.length > 1) return false;
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  return a.length === b.length ? a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2)) : a.slice(i) === b.slice(i + 1);
+}
+function findPeople(q, list) {
+  const typed = plainName(q), nick = SEARCH_NICKS[typed] && plainName(SEARCH_NICKS[typed]), words = typed.split(/[\s-]+/).filter(Boolean);
+  if (!words.length) return [];
+  const rank = p => {
+    const n = plainName(p.name), parts = n.split(/[\s-]+/);
+    if (n === nick) return 0; if (n === typed) return 0;
+    if (words.every(w => parts.includes(w))) return 1;
+    if (words.every(w => parts.some(x => x.startsWith(w)))) return 2;
+    if (n.includes(typed)) return 3;
+    return words.every(w => parts.some(x => x.startsWith(w) || (w.length > 3 && oneOff(w, x)))) ? 4 : -1;
+  };
+  const known = p => (p.ppg || 0) * (p.gp >= 10 || leaguePlayer(p.name)?.salary >= 1e7 ? 1 : .3); // two hot games don't outrank a star
+  return list.map(p => [rank(p), p]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0] || known(b[1]) - known(a[1])).map(x => x[1]);
+}
 const millions = n => '$' + (n / 1e6).toFixed(1) + 'M';
 
 function img(url, cls = '', alt = '', fallback = '') {
@@ -74,13 +101,20 @@ async function refreshLeague() {
 }
 const leaguePlayer = name => leagueByName.get(playerKey(name));
 const bigPhoto = id => `/api/headshot?id=${id}`;
-const tilePhoto = head => (head && !head.includes('a.espncdn.com') ? head : head ? head.replace('https://a.espncdn.com/i/', 'https://a.espncdn.com/combiner/i?img=/i/') + '&w=525&h=382' : '');
+const tilePhoto = (head, w = 525) => (head && !head.includes('a.espncdn.com') ? head : head ? head.replace('https://a.espncdn.com/i/', 'https://a.espncdn.com/combiner/i?img=/i/') + `&w=${w}&h=${Math.round(w * .7276)}` : '');
 /* Cutout photo of a player. Heroes get the large NBA photo with ESPN's as backup; tiles get a small, quick one. */
-function cutout(p, { tile } = {}) {
+function cutout(p, { tile, w } = {}) {
   if (p.all) return tile ? (p.head || !p.oldTeam ? img(p.head || logo(p.team), p.head ? 'cutout' : 'cutout crest', p.name) : '<i class="cutout"></i>') : p.nba ? img(bigPhoto(p.nba), 'cutout', p.name, p.head) : p.head || !p.oldTeam ? img(p.head || logo(p.team), p.head ? 'cutout' : 'cutout crest', p.name) : '';
   const id = p.nba || leaguePlayer(p.name)?.nba, espn = p.head || SAV.currentData.find(x => playerKey(x.name) === playerKey(p.name))?.head;
-  const [first, second] = tile ? [tilePhoto(espn), id && bigPhoto(id)] : [id && bigPhoto(id), espn];
+  const [first, second] = tile ? [tilePhoto(espn, w), id && bigPhoto(id)] : [id && bigPhoto(id), espn];
   return first || second ? img(first || second, 'cutout', p.name, first ? second || '' : '') : '';
+}
+
+/* Two teams on one chart need two colours. When theirs are close, the away team is drawn in white (or gray against a white home team). */
+function chartInks(away, home) {
+  const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), [a, h] = [away, home].map(c => (TEAM_COLORS[c] || ['', '', '#ffffff'])[2]);
+  const gap = (x, y) => Math.hypot(...rgb(x).map((v, i) => v - rgb(y)[i]));
+  return [gap(a, h) > 130 ? a : gap('#ffffff', h) > 130 ? '#ffffff' : '#8d8d8d', h];
 }
 
 /* Headline that grows until it fills its space. `lines` is the most lines it may use. */
@@ -104,7 +138,7 @@ addEventListener('resize', () => requestAnimationFrame(fitHeadlines));
 document.fonts.ready.then(fitHeadlines);
 
 /* The Christmas logo runs through December, then the regular one takes over by itself. */
-const brandLogo = () => `brand/tipoff-fonts/${localDate().slice(5, 7) === '12' ? 'TT_logo_christmas' : 'TT_logo'}.png`;
+const brandLogo = small => `brand/tipoff-fonts/${localDate().slice(5, 7) === '12' ? (small ? 'TT_logo_christmas_small' : 'TT_logo_christmas') : 'TT_logo'}.png`;
 
 const empty = (title, desc) => `<div class="nothing"><strong>${esc(title)}</strong><p>${esc(desc)}</p></div>`;
 const bigStat = (value, label) => `<div class="stat"><b>${esc(value)}</b><small>${esc(label)}</small></div>`;

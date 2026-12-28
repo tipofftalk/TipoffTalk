@@ -69,7 +69,7 @@ function igCard(post) {
   const when = post.date ? new Date(post.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
   const type = { video: 'Video', carousel: 'Swipe' }[post.kind];
   return `<a class="ig-card" href="${esc(safeUrl(post.permalink))}" target="_blank" rel="noopener noreferrer" style="${teamStyle(code)}">
-<span class="ig-shot"><span class="ig-fallback" aria-hidden="true">${esc(title || 'See it on Instagram')}</span>${post.image ? `<img src="${esc(post.image)}" alt="${esc(post.alt || title || 'TipoffTalk Instagram post')}" loading="lazy" onerror="this.remove()">` : ''}${type ? `<b class="ig-type">${type}</b>` : ''}</span>
+<span class="ig-shot"><span class="ig-fallback" aria-hidden="true">${esc(title || 'See it on Instagram')}</span>${post.image ? `<img src="${esc(post.image)}" alt="${esc(post.alt || title || 'TipoffTalk Instagram post')}" loading="lazy" data-fallback="">` : ''}${type ? `<b class="ig-type">${type}</b>` : ''}</span>
 <strong>${esc(title)}</strong><small>${esc([when, ...tags.teams.slice(0, 3)].filter(Boolean).join(' · '))}</small></a>`;
 }
 

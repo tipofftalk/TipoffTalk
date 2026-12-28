@@ -72,9 +72,34 @@ test('bad links, bad pictures and other websites are turned away', async () => {
 test('team page spots: right team, right dates, taps counted, bots ignored', async () => {
   const { db, jay, a } = await setup(), s = createSpots({ env, db }), ua = { 'user-agent': 'Mozilla/5.0 (iPhone)' }, go = (h = ua, id = a.id) => s.go(new Request(`${site}/api/go?p=${id}`, { headers: h }));
   const { spots } = await (await s.GET()).json(); assert.deepEqual(Object.keys(spots).sort(), ['PHX', 'TOR']); assert.equal(spots.TOR.url, '/api/go?p=' + a.id); assert.ok(!JSON.stringify(spots).includes('code'));
-  assert.equal((await go()).headers.get('location'), 'https://example.com/x?y=1&utm_source=tipofftalk&utm_medium=partner'); await go({ 'user-agent': 'Googlebot' }); assert.equal((await go(ua, 'nope')).headers.get('location'), '/');
+  assert.equal((await go()).headers.get('location'), 'https://example.com/x?y=1&utm_source=tipofftalk&utm_medium=partner'); await go({ 'user-agent': 'Googlebot' });
+  await s.go(new Request(`${site}/api/go?p=${a.id}&again`, { headers: ua })); // a second tap the same day still opens the link, but isn't counted
+  assert.equal((await go(ua, 'nope')).headers.get('location'), '/');
   await s.POST(new Request(`${site}/api/spots?p=${a.id}`, { method: 'POST', headers: ua }));
   const me = (await jay.look()).body.partners.find(p => p.id === a.id); assert.deepEqual([me.taps[today()], me.seen[today()]], ['1', '1']);
   const p = { team: 'TOR', spot: { on: true, text: 'x', url: 'https://x.com' } }; assert.equal(spotLive({ ...p, start: '2026-10-01', end: '2027-04-12' }, '2026-12-24'), true); assert.equal(spotLive({ ...p, end: '2026-12-23' }, '2026-12-24'), false); assert.equal(spotLive({ ...p, start: '2027-01-01' }, '2026-12-24'), false);
   assert.deepEqual(await (await createSpots({ env, db: null }).GET()).json(), { spots: {} });
+});
+
+test('a posted post is locked, numbers can have commas, and ending a deal keeps the history', async () => {
+  const { jay, a, portal, draft } = await setup(), id = await draft(), pa = person(portal); await pa.send({ do: 'login', code: a.code }); await pa.send({ do: 'answer', id, version: 1, ok: true });
+  await jay.send({ do: 'postLive', partner: a.id, id, views: '48,200', postedOn: '2026-12-20' });
+  assert.equal((await jay.send({ do: 'savePost', partner: a.id, id, title: 'Recap', caption: 'Something else' })).status, 400);
+  const mine = async () => (await pa.look()).body.partner; let p = await mine();
+  assert.deepEqual([p.posts[0].numbers.views, p.posts[0].postedOn, p.posts[0].caption, p.posts[0].numbersOn], [48200, '2026-12-20', 'Words', today()]); assert.ok(!('lastLogin' in p));
+  assert.equal((await jay.look()).body.partners.find(q => q.id === a.id).lastLogin, today());
+  assert.equal((await jay.send({ do: 'deletePartner', id: a.id, name: 'wrong' })).status, 400);
+  await jay.send({ do: 'endDeal', id: a.id }); p = await mine(); assert.deepEqual([p.end, p.spot.on, p.live, p.posts.length], [today(), false, false, 1]);
+  assert.equal((await jay.send({ do: 'deletePartner', id: a.id, name: 'partner a' })).status, 200); assert.equal((await pa.look()).body.role, 'out');
+});
+test('links without https in front are fixed, and odd ones are still refused', async () => {
+  const { jay, a } = await setup(), pay = v => jay.send({ do: 'savePartner', id: a.id, name: 'A', pay: v });
+  assert.equal((await pay('pay.example.com/x')).partners.find(p => p.id === a.id).pay, 'https://pay.example.com/x');
+  for (const bad of ['http://example.com', 'javascript:alert(1)', 'data:text/html,x', '//example.com']) assert.equal((await pay(bad)).status, 400, bad);
+});
+
+test('logging in with your own code does not reset the guess limit', async () => {
+  const { portal, a } = await setup(), g = person(portal, '4.4.4.4'); let blocked = 0;
+  for (let i = 0; i < 20; i++) if ((await g.send({ do: 'login', code: i % 5 === 4 ? a.code : 'nope' + i })).status === 429) blocked++;
+  assert.equal(blocked, 10);
 });

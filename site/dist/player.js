@@ -10,6 +10,7 @@ function sumGames(rows) {
 function splitList(rows) {
   const g = rows.filter(r => r.played), months = [...new Set(g.map(r => r.date.slice(0, 7)))].sort();
   return [
+    ...(g.length < 5 ? [['season', g.length === 1 ? 'His only game' : `All ${g.length} games`, g]] : []),
     ...[5, 10, 15].filter(n => g.length >= n).map(n => ['last' + n, `Last ${n}`, g.slice(0, n)]),
     ['home', 'Home', g.filter(r => r.home)], ['road', 'Road', g.filter(r => r.away)], ['wins', 'Wins', g.filter(r => r.result === 'W')], ['losses', 'Losses', g.filter(r => r.result === 'L')],
     ...months.map(m => [m, dayName(m + '-15', { month: 'long' }), g.filter(r => r.date.startsWith(m))]),
@@ -52,7 +53,8 @@ function shotLogSection(p) {
   if (!rows?.length) return '';
   const store = PLAYER.shots[p.id], options = [[5, 'Last 5'], [10, 'Last 10'], [82, 'Full season']].filter(([n]) => n === 82 || rows.length > n);
   const buttons = `<div class="pick" role="group" aria-label="Games">${options.map(([n, l]) => `<button data-shots="${n}" aria-pressed="${store?.count === n && !store.loading}">${l}</button>`).join('')}</div>`;
-  let body = '<p class="say">Pick a window to load the shots.</p>';
+  let body = '<p class="wait">Loading shots</p>';
+  if (!store) queueMicrotask(() => loadShots(p.id, options[0][0]));
   if (store?.loading) body = '<p class="wait">Loading shots</p>';
   else if (store?.count) {
     const window = rows.slice(0, store.count), got = window.filter(r => store.games[r.id]), shots = got.flatMap(r => store.games[r.id]), tries = got.reduce((n, r) => n + (r.fga || 0), 0);
@@ -84,16 +86,21 @@ function careerSeasons(d, dob) {
   for (const s of c?.statistics || []) { if (s.stats[0] === '-') continue; const old = by.get(s.season.year); if (!old || !s.teamId) by.set(s.season.year, s); }
   return [...by.values()].sort((a, b) => a.season.year - b.season.year).map(s => ({ year: s.season.year, label: `${s.season.year - 1}-${String(s.season.year).slice(-2)}`, team: teamById(s.teamId)?.[0] || '', age: seasonAge(dob, s.season.year), ...Object.fromEntries(c.names.map((n, i) => [n, /-/.test(s.stats[i]) ? s.stats[i] : Number(s.stats[i])])) }));
 }
+/* A best season needs 40 games, and 80 tries for threes, so a five-game cameo can't be a career high. Short careers fall back to every season. */
+function careerBest(list, k) {
+  const tries = s => Number(String(s['avgThreePointFieldGoalsMade-avgThreePointFieldGoalsAttempted'] || '').split('-')[1]) * s.gamesPlayed, full = list.filter(s => s.gamesPlayed >= 40 && (k !== 'threePointFieldGoalPct' || !(tries(s) < 80)));
+  return (full.length ? full : list).reduce((a, b) => (!a || b[k] > a[k] ? b : a), null);
+}
 function careerSection(p) {
   const c = PLAYER.career[p.id];
   if (!c) { queueMicrotask(() => loadCareer(p.id)); return ''; }
   if (c.loading || c.error || c.seasons.length < 2) return '';
-  const k = PLAYER.careerStat, label = CAREER_STATS.find(x => x[0] === k)[1], list = c.seasons.filter(s => Number.isFinite(s[k])), max = Math.max(...list.map(s => s[k])) || 1, best = list.reduce((a, b) => (b[k] > a[k] ? b : a), list[0]);
+  const k = PLAYER.careerStat, label = CAREER_STATS.find(x => x[0] === k)[1], list = c.seasons.filter(s => Number.isFinite(s[k])), max = Math.max(...list.map(s => s[k])) || 1, best = careerBest(list, k);
   if (!best) return `<section class="block"><h2 class="mid">Career arc</h2><div class="pick scroll" data-keep="career" role="group" aria-label="Stat">${CAREER_STATS.map(([v, l]) => `<button data-career="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div><p class="note">Not counted in his day.</p></section>`;
   return `<section class="block"><h2 class="mid">Career arc</h2><div class="pick scroll" data-keep="career" role="group" aria-label="Stat">${CAREER_STATS.map(([v, l]) => `<button data-career="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>
-<div class="mega"><b>${best[k].toFixed(1)}</b><small>Career best<br>${esc(best.label)}</small></div>
+<div class="mega"><b>${best[k].toFixed(1)}</b><small>Career best${best.year === NOW_YEAR ? ' so far' : ''}<br>${esc(best.label)}</small></div>
 <div class="arc" style="--n:${list.length}" role="img" aria-label="${esc(label)} by season: ${list.map(s => `${s.label} ${s[k]}`).join(', ')}">${list.map(s => `<div class="${s === best ? 'peak' : ''}"><b>${s[k].toFixed(1)}</b><i style="height:calc((100% - 28px) * ${(s[k] / max).toFixed(4)})"></i><small>'${String(s.year).slice(-2)}</small></div>`).join('')}</div>
-<p class="line">${makeButton('career', { id: p.id, y: SAV.year, key: k })}</p><p class="note">${esc(label)}${/Pct/.test(k) ? '' : ' a game'}, regular season. Labels show the year each season ends. ${c.draft ? `Drafted ${esc(c.draft)}.` : ''}</p></section>`;
+<p class="line">${makeButton('career', { id: p.id, y: SAV.year, key: k }, 'Make a career graphic')}</p><p class="note">${esc(label)}${/Pct/.test(k) ? '' : ' a game'}, regular season. Labels show the year each season ends. ${c.draft ? `Drafted ${esc(c.draft)}.` : ''}</p></section>`;
 }
 
 /* Two players in the season they were the same age. */

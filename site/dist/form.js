@@ -90,7 +90,7 @@ function formTab(p) {
 }
 
 /* How a split is named on its graphic */
-const SPLIT_TITLES = { home: 'At home', road: 'On the road', wins: 'In wins', losses: 'In losses' };
+const SPLIT_TITLES = { season: 'This season', home: 'At home', road: 'On the road', wins: 'In wins', losses: 'In losses' };
 const splitTitle = ([key, label, games]) => (/^last/.test(key) ? `${label} games` : SPLIT_TITLES[key] || `In ${label}`) + (/^last/.test(key) ? '' : ` (${games.length} ${games.length === 1 ? 'game' : 'games'})`);
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;

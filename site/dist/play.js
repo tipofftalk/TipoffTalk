@@ -1,6 +1,6 @@
 /* Games: guess the player, higher or lower, pick the winners. Everything is saved on this device only. */
-const PLAY = { guess: null, duel: null, picks: load('tt-picks', {}), grading: false };
-const saveLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const PLAY = { guess: null, duel: null, picks: Object.fromEntries(Object.entries(load('tt-picks', {})).filter(([, p]) => p && typeof p.pick === 'string' && typeof p.date === 'string')), grading: false };
+const saveLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const PLAY_LINKS = [['play/who', 'Who is that?', 'A mystery player and six guesses. Then get another.'], ['play/picks', 'Call it', 'Pick tonight\'s winners and keep your record.'], ['play/duel', 'Who has more?', 'Two players, one stat. How long can you last?']];
 function playPage() {
   if (state.arg === 'who') return whoPage();
@@ -52,7 +52,7 @@ function nextWho() {
 const posGroup = p => (/G/.test(p.position) ? 'Guard' : /C/.test(p.position) ? 'Center' : 'Forward');
 function whoPage() {
   const g = whoGame(), all = playMen(), a = g && all.find(p => p.id === g.answer);
-  if (!a) return pageTop('Who is that?', '<p class="wait">Loading players</p>', 2);
+  if (!a) return pageTop('Who is that?', statsWait('Loading players'), 2);
   const won = g.tries.includes(a.id), over = whoOver(g);
   const clue = (ok, text) => `<span class="${ok ? 'yes' : ''}">${text}</span>`, arrow = (v, t, f = x => x) => clue(f(v) === f(t), `${f(v)}${f(v) === f(t) ? '' : Number(f(t)) > Number(f(v)) ? ' ↑' : ' ↓'}`);
   const rows = g.tries.map(id => all.find(p => p.id === id)).filter(Boolean).map(p => `<li><b>${esc(p.name)}</b><div class="clues">${clue(p.team === a.team, esc(teamShort(p.team)))}${clue(teamData(p.team)?.[2] === teamData(a.team)[2], teamData(p.team)?.[2] || '')}${clue(posGroup(p) === posGroup(a), posGroup(p))}${arrow(p.age, a.age)}${arrow(p.ppg, a.ppg, v => v.toFixed(0)).replace(/>(\d+)/, p.career ? '>$1*' : '>$1')}</div></li>`).join('');
@@ -67,8 +67,9 @@ function guessWho(id) {
   saveLocal('tt-who', g); render();
   if (whoOver(g)) scrollTo({ top: 0, behavior: 'smooth' });
 }
-async function shareText(text, el) {
-  try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; } await navigator.clipboard.writeText(text); el.textContent = 'Copied.'; } catch (e) { if (e?.name !== 'AbortError') el.textContent = text; }
+/* The phone's own share sheet when there is one, then the clipboard, then the words themselves. */
+async function shareText(text, el, title) {
+  try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share(/^https?:/.test(text) ? { title, url: text } : { text }); return; } await navigator.clipboard.writeText(text); el.textContent = /^https?:/.test(text) ? 'Link copied.' : 'Copied.'; } catch (e) { if (e?.name !== 'AbortError') el.textContent = text; }
 }
 function shareWho() {
   const g = PLAY.guess, all = playMen(), a = all.find(p => p.id === g.answer), box = ok => (ok ? '🟩' : '⬛');
@@ -90,7 +91,7 @@ function newDuel(streak = 0) {
 }
 function duelPage() {
   const d = (PLAY.duel ||= newDuel()), best = load('tt-duel-best', 0);
-  if (!d) return pageTop('Who has more?', '<p class="wait">Loading players</p>', 2);
+  if (!d) return pageTop('Who has more?', statsWait('Loading players'), 2);
   const half = p => `<button class="half" data-duel="${esc(p.id)}" ${d.pick ? 'disabled' : ''} style="${teamStyle(p.team)}">${img(logo(p.team), 'mark')}${cutout(p)}<b>${d.pick ? savFmt(p[d.key], d.pct) : ''}</b><small>${esc(p.name)}</small></button>`;
   const right = d.pick && d[d.pick][d.key] > d[d.pick === 'a' ? 'b' : 'a'][d.key];
   return `<section class="block first">${headline(!d.pick ? 'Who has more?' : right ? 'Yes' : 'Nope', { lines: 1, max: 220, tag: 'h1' })}<p class="say">${d.label === 'from three' ? 'Who shoots better from three' : `Who has more ${d.label}`} ${d.career ? 'over his career' : 'this season'}?</p></section>

@@ -14,10 +14,12 @@ const pageTop = (title, extra = '', lines = 1) => `<section class="block first">
 const jjCredit = () => `<p class="note block">Contracts and picks from <a href="https://jjnba.com/" target="_blank" rel="noopener noreferrer">JJNBA</a> (CC BY 4.0), updated ${esc(TRADE_DAY(LEAGUE.asOf))}. Compiled from public reports.</p>`;
 const statsOf = name => SAV.currentData.find(x => playerKey(x.name) === playerKey(name));
 /* A ranked row with a player's photo. */
-const manRow = ({ n, code, name, p, value, small, href, tag }) => `<li style="${teamStyle(code)}"><${href ? `a href="${href}"` : 'div'} class="rank-man">${n ? `<i>${n}</i>` : ''}${p ? cutout(p, { tile: true }) : `<img class="cutout" src="${esc(logo(code))}" alt="" loading="lazy" style="object-fit:contain">`}<b class="${/\S{10}/.test(name) ? 'long' : ''}">${esc(name)}<small>${p && !p.all ? hurtTag(name) : ''}${esc(small)}</small></b><span>${esc(value)}${tag ? `<small>${esc(tag)}</small>` : ''}</span></${href ? 'a' : 'div'}></li>`;
+/* While the player stats load, or when they can't. */
+const statsWait = text => (SAV.status === 'error' || (LEAGUE === null && SAV.currentData.length && Date.now() - PAGE_START > 30000) ? '<p class="say">Stats are down. ESPN\'s feed isn\'t answering.</p><p class="line"><button id="sav-retry">Try again</button></p>' : `<p class="wait">${esc(text)}</p>`), PAGE_START = Date.now();
+const manRow = ({ n, code, name, p, value, small, href, tag }) => `<li style="${teamStyle(code)}"><${href ? `a href="${href}"` : 'div'} class="rank-man">${n ? `<i>${n}</i>` : ''}${p ? cutout(p, { tile: true, w: 260 }) : `<img class="cutout" src="${esc(logo(code))}" alt="" loading="lazy" style="object-fit:contain">`}<b class="${/\S{10}/.test(name) ? 'long' : ''}">${esc(name)}<small>${p && !p.all ? hurtTag(name) : ''}${esc(small)}</small></b><span>${esc(value)}${tag ? `<small>${esc(tag)}</small>` : ''}</span></${href ? 'a' : 'div'}></li>`;
 /* Small links to related pages, at the bottom of a page. */
 const moreLinks = ids => `<section class="block"><p class="line more">${TOOLS.filter(t => ids.includes(t[0])).map(([id, t]) => `<a href="#${id}">${esc(t)}</a>`).join('')}</p></section>`;
-const toolLinks = list => `<ul class="tool-list">${list.map(([id, t, d], i) => `<li style="${teamStyle(['TOR', 'LAL', 'BOS', 'DEN', 'OKC', 'MIA', 'PHX', 'CHI', 'NY'][i % 9])}"><a href="#${id}">${headline(esc(t), { lines: 1, max: 190 })}<p>${esc(d)}</p></a></li>`).join('')}</ul>`;
+const toolLinks = list => `<ul class="tool-list">${list.map(([id, t, d], i) => `<li style="${teamStyle(['TOR', 'LAL', 'BOS', 'DEN', 'OKC', 'MIA', 'PHX', 'CHI', 'NY'][i % 9])}"><a href="#${id}"><h2 class="mid">${esc(t)}</h2><p>${esc(d)}</p></a></li>`).join('')}</ul>`;
 const toolsPage = () => `<h1 class="sr">More</h1><section class="block first">${toolLinks(TOOLS)}</section>`;
 
 /* Rookies */
@@ -27,7 +29,7 @@ function rookieRows() {
   return SAV.currentData.filter(p => names.has(playerKey(p.name)) && p.gp >= 5 && p.mpg >= 10 && Number.isFinite(p[TOOL.rookie])).sort((a, b) => b[TOOL.rookie] - a[TOOL.rookie]);
 }
 function rookiesPage() {
-  if (!LEAGUE || !SAV.currentData.length) return pageTop('Rookie race', '<p class="wait">Loading rookies</p>');
+  if (!LEAGUE || !SAV.currentData.length) return pageTop('Rookie race', statsWait('Loading rookies'));
   const rows = rookieRows(), k = TOOL.rookie, label = ROOKIE_STATS.find(x => x[0] === k)[1], top = rows[0];
   if (!top) return pageTop('Rookie race') + empty('No rookies yet', 'Nobody has played 5 games.');
   return `${statSlide(top, { kicker: `Leads all rookies in ${label.toLowerCase()}`, tag: 'h1' })}<section class="block"><h2 class="mid">Rookie race</h2><div class="pick scroll" data-keep="rookies" role="group" aria-label="Sort by">${ROOKIE_STATS.map(([v, l]) => `<button data-rookie="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div></section>
@@ -37,17 +39,25 @@ function rookiesPage() {
 
 /* 65-game watch */
 function awardRows() {
-  return regulars().filter(p => teamData(p.team)).map(p => { const left = gamesLeft(p.team); return left === null ? null : { p, left, spare: p.gp + left - 65 }; }).filter(Boolean).sort((a, b) => b.p.ppg - a.p.ppg).slice(0, 40).sort((a, b) => a.spare - b.spare || b.p.ppg - a.p.ppg);
+  return SAV.currentData.filter(p => teamData(p.team) && p.mpg >= 15 && Number.isFinite(p.ppg) && (p.gp >= 10 || leaguePlayer(p.name)?.salary >= 15e6)).map(p => { const left = gamesLeft(p.team), games = TOOL.counted?.[p.id] ?? p.gp; return left === null ? null : { p, left, games, spare: games + left - 65 }; }).filter(Boolean).sort((a, b) => b.p.ppg - a.p.ppg).slice(0, 40).sort((a, b) => a.spare - b.spare || b.p.ppg - a.p.ppg);
+}
+/* Which of their games were long enough to count. Loads each shown player's game log once. */
+async function loadCounted() {
+  if (TOOL.counting) return; TOOL.counting = true;
+  const got = {}, list = awardRows().map(r => r.p);
+  for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(async p => { try { got[p.id] = awardGames(await fetchLog(p.id, 2027, p.team)); } catch {} }));
+  TOOL.counted = got; if (state.page === 'awards') render();
 }
 function awardsPage() {
   const rows = awardRows();
+  if (rows.length && !TOOL.counting) queueMicrotask(loadCounted);
   if (!rows.length) return pageTop('65 games', `<p class="wait">${state.standingError ? "ESPN's standings feed isn't answering." : 'Loading games played'}</p>`);
-  const row = r => manRow({ code: r.p.team, name: r.p.name, p: r.p, value: r.spare < 0 ? 'Out' : r.spare, tag: r.spare < 0 ? '' : r.spare === 1 ? 'miss left' : 'misses left', small: `${savFmt(r.p.ppg)} points, ${r.p.gp} games`, href: '#savant/' + r.p.id });
+  const row = r => manRow({ code: r.p.team, name: r.p.name, p: r.p, value: r.spare < 0 ? 'Out' : r.spare, tag: r.spare < 0 ? '' : r.spare === 1 ? 'miss left' : 'misses left', small: `${savFmt(r.p.ppg)} points, ${r.games} ${TOOL.counted?.[r.p.id] === undefined ? 'games' : 'count'}`, href: '#savant/' + r.p.id });
   const group = (title, list) => (list.length ? `<section class="block"><h2 class="mid">${title}</h2></section><ol class="ranks">${list.map(row).join('')}</ol>` : '');
   const hurt = r => hurtOf(r.p.name)?.kind === 'out', risk = rows.filter(r => r.spare >= 0 && hurt(r)), lead = [...risk].sort((a, b) => a.spare - b.spare)[0];
   const top = lead ? `<section class="slide star" style="${teamStyle(lead.p.team)}">${img(logo(lead.p.team), 'ghost')}${cutout(lead.p)}<i class="rise"></i><div class="copy"><p class="kicker">65-game watch</p><a href="#savant/${esc(lead.p.id)}">${headline(esc(lead.p.name), { lines: 2, max: 170, tag: 'h1' })}</a>${hurtTag(lead.p.name, true)}<div class="mega"><b>${lead.spare}</b><small>${lead.spare === 1 ? 'miss' : 'misses'}<br>left</small></div></div></section><section class="block"><p class="say">MVP and All-NBA need 65 games. This is how many more each of the top 40 scorers can miss.</p></section>` : pageTop('65 or nothing', '<p class="say">MVP and All-NBA need 65 games. This is how many more each of the top 40 scorers can miss.</p>', 2);
   return `${top}${group('Out right now', risk)}${group("Can't get there", rows.filter(r => r.spare < 0))}${group('Running out', rows.filter(r => r.spare >= 0 && r.spare <= 7 && !hurt(r)))}${group('Next closest', rows.filter(r => r.spare > 7 && !hurt(r)).slice(0, 6))}<p class="say block">Everyone else in the top 40 has more room.</p><div class="block"><p class="line">${makeButton('awards')}</p></div>
-<p class="note block">This is the best case. A game only counts at 20 minutes or more, with two exceptions of 15 to 20 minutes, so a short night can cost one. Players at 62 games with a season-ending injury can still qualify. Each player's page has the exact count. Rule: CBA Article XXIX, Section 6. Rookie of the Year and Sixth Man aren't covered by it.</p>`;
+<p class="note block">${TOOL.counted ? 'Only games of 20 minutes or more count, plus two of 15 to 20.' : 'Still checking whose games were too short to count.'} At 62 games, a season-ending injury can still qualify. From CBA Article XXIX, Section 6.</p>`;
 }
 
 /* Playoffs */
@@ -103,7 +113,7 @@ function swapSearch(name) {
   return { p, works: order(works), maybe: order(maybe) };
 }
 function swapsPage() {
-  if (!LEAGUE || !SAV.currentData.length) return pageTop('Whose money matches', '<p class="wait">Loading players and salaries</p>');
+  if (!LEAGUE || !SAV.currentData.length) return pageTop('Whose money matches', statsWait('Loading players and salaries'));
   const mine = SAV.currentData.find(p => p.id === state.arg), find = `<div class="sav-searchbar"><input class="find" type="search" id="swap-search" autocomplete="off" placeholder="Find a player" aria-label="Find a player"><div id="swap-results" class="sav-suggestions" hidden></div></div>`;
   if (!mine) return pageTop('Whose money matches', `<p class="say">Pick a player. We check every one-for-one and two-for-one in the league against the trade rules.</p>${find}`, 2);
   const found = swapSearch(mine.name);
@@ -118,10 +128,10 @@ function swapsPage() {
 
 /* Stat check */
 function checkPage() {
-  const v = TOOL.verdict, word = v && !v.problem ? (v.truth ? 'True' : 'Nope') : '';
+  const v = TOOL.verdict, word = v && !v.problem ? (v.truth ? 'True' : v.more ? "It's more" : 'Nope') : '';
   return `${pageTop('Stat check', `<form id="claim-form"><textarea id="claim" class="find" rows="2" aria-label="The claim" placeholder="Paste a claim">${esc(TOOL.claim)}</textarea><p class="line"><button>Check it</button></p></form>`)}
 <div id="claim-answer" aria-live="polite">${!v ? '' : v.wait ? '<p class="wait">Checking</p>' : v.problem ? `<section class="block"><p class="say">${esc(v.problem)}</p></section>` : `<section class="slide star" style="${teamStyle(v.player.team)}">${img(logo(v.player.team), 'ghost')}${cutout(v.player)}<i class="rise"></i><div class="copy"><p class="kicker">${esc(v.player.name)}</p>${headline(word, { lines: 1, max: 260 })}<div class="mega"><b>${esc(v.value)}</b><small>${esc(v.label)}</small></div><p class="say">${esc(v.detail)}</p><p class="line">${makeButton('claim')}<a href="#savant/${esc(v.player.id)}">Player page</a></p></div></section>`}</div>
-<section class="block"><h2 class="mid">Try one</h2><ul class="tries">${claimIdeas().map(c => `<li><button data-claim="${esc(c)}">${esc(c)}</button></li>`).join('')}</ul><p class="note">Checks this regular season only, using ESPN's numbers. Averages are matched to the decimals you type, so 30 is true for 30.4. Rankings need 10 games, 15 minutes a game and enough attempts.</p></section>`;
+<section class="block"><h2 class="mid">Try one</h2><ul class="tries">${claimIdeas().map(c => `<li><button data-claim="${esc(c)}">${esc(c)}</button></li>`).join('')}</ul><p class="note">Checks this regular season only, using ESPN's numbers. We round, so 30.4 counts as 30. Rankings need 10 games, 15 minutes a game and enough attempts.</p></section>`;
 }
 function claimIdeas() {
   const [a, b, c] = regulars().sort((x, y) => y.ppg - x.ppg);
@@ -143,7 +153,8 @@ async function runClaim(text) {
 /* Injuries. One list feeds the tags on every page. */
 function readInjury(i, code) {
   const soft = /gtd|day/i.test(i.details?.fantasyStatus?.description || ''), word = (i.shortComment || '').match(/\b(questionable|doubtful|probable)\b/i)?.[1];
-  const out = /^out/i.test(i.status || '') && !soft, label = out ? 'Out' : word ? word[0].toUpperCase() + word.slice(1).toLowerCase() : 'Day-to-day';
+  const ruled = /\bruled out\b/i.test(i.shortComment || '') && Date.now() - Date.parse(i.date) < 36 * 36e5; // the status can lag behind the note
+  const out = (/^out/i.test(i.status || '') && !soft) || (ruled && !word), label = out ? 'Out' : word ? word[0].toUpperCase() + word.slice(1).toLowerCase() : 'Day-to-day';
   return { code, name: i.athlete?.displayName, kind: out ? 'out' : 'maybe', label, part: i.details?.type || '', note: unsafeStory({ headline: i.shortComment || '' }) ? '' : i.shortComment || '', date: i.date };
 }
 async function loadInjuries() {
@@ -202,5 +213,5 @@ document.addEventListener('change', e => { if (e.target.id === 'free-team') { TO
 document.addEventListener('input', e => {
   if (e.target.id !== 'swap-search') return;
   const q = plainName(e.target.value), box = $('#swap-results'); box.hidden = !q;
-  if (q) box.innerHTML = SAV.currentData.filter(p => plainName(p.name).includes(q) && leaguePlayer(p.name)?.salary).sort((a, b) => b.ppg - a.ppg).slice(0, 8).map(p => `<a class="search-item" href="#swaps/${esc(p.id)}">${img(p.head)}${esc(p.name)}<small>${esc(p.team)}</small></a>`).join('') || '<div class="wait">No matching players.</div>';
+  if (q) box.innerHTML = findPeople(q, SAV.currentData.filter(p => leaguePlayer(p.name)?.salary)).slice(0, 8).map(p => `<a class="search-item" href="#swaps/${esc(p.id)}">${img(p.head)}${esc(p.name)}<small>${esc(p.team)}</small></a>`).join('') || '<div class="wait">No matching players.</div>';
 });

@@ -27,12 +27,17 @@ function claimPlayer(text, players, nicknames = {}) {
 function readClaim(input, players, nicknames) {
   let t = claimText(input);
   if (!t) return { problem: 'Type a claim first.' };
+  // Things we'd get wrong if we guessed.
+  if (/\b(not|never|no(?! ?1\b)|none|aint|cant|isnt|wasnt|doesnt|didnt|hasnt|havent|wont|without)\b/.test(t)) return { problem: 'Flip it around. We can only check what someone does, like: averages 30 points.' };
+  if (/\b(nearly|almost|about|around|roughly|close to|basically)\b/.test(t)) return { problem: 'Give us an exact number to check.' };
+  if (/\b(last night|yesterday|tonight|today|this (week|month)|since|october|november|december|january|february|march|april)\b/.test(t)) return { problem: 'We can check the whole season or his last few games. Try: in his last 5 games.' };
+  if (/\b(east|west|eastern|western|conference|division|rookies?|centers|guards|forwards|bigs)\b/.test(t)) return { problem: 'We can only rank against the whole league.' };
   const { player, several } = claimPlayer(t, players, nicknames);
-  if (!player) return { problem: several?.length ? `Which one: ${several.map(p => p.name).join(', ')}? Use the full name.` : "I couldn't find a player with stats this season in that. Use a full name." };
-  if (/\b(career|last (season|year)|all time|ever|playoffs?|per 36|20(1\d|2[0-5]))\b/.test(t)) return { problem: 'I can only check this regular season for now.' };
+  if (!player) return { problem: several?.length ? `Which one: ${several.map(p => p.name).join(', ')}? Use the full name.` : "We couldn't find a player with stats this season in that. Use a full name." };
+  if (/\b(career|last (season|year)|all time|ever|playoffs?|per 36|20(1\d|2[0-5]))\b/.test(t)) return { problem: 'We can only check this regular season for now.' };
   // Protect "from three" and "3 point percentage" before turning number words into digits.
   const stat = CLAIM_STATS.find(s => s.words.test(t));
-  if (!stat) return { problem: "I couldn't tell which stat you mean. Try points, rebounds, assists, steals, blocks, minutes or a shooting percentage." };
+  if (!stat) return { problem: "We couldn't tell which stat you mean. Try points, rebounds, assists, steals, blocks, minutes or a shooting percentage." };
   t = t.replace(/\bfrom (three|3|deep|downtown)\b|(?<![\d.])(3|three) point (percentage|shooting)\b|(?<![\d.])3pt?%/g, ' ').replace(/\b[a-z]+\b/g, w => CLAIM_NUMBERS[w] ?? w);
   const c = { player, stat };
   const last = t.match(/\blast (\d+)(?: games?)?/);
@@ -42,17 +47,20 @@ function readClaim(input, players, nicknames) {
   if (/\b(leads?|leading|first|best|most|highest|number 1|no 1|#1)\b/.test(t) && !/lead(s|ing)? (the|his|their) team/.test(t) && /\b(league|nba|in the|all players|anyone)\b/.test(t) && !/\d+(\.\d+)?\+? (points|rebounds|assists)/.test(t)) return { ...c, type: 'rank', n: 1 };
   const top = t.match(/\btop (\d+)/) || t.match(/\b(\d+)(?:st|nd|rd|th) in\b/);
   if (top) return { ...c, type: 'rank', n: Number(top[1]), exact: !/top/.test(top[0]) };
+  const oneGame = t.match(/\ban? (\d+)\+? (?:point|rebound|assist|steal|block) (?:game|night)\b/);
+  if (oneGame) return { ...c, type: 'count', n: 1, line: Number(oneGame[1]), atLeast: true };
   const times = t.match(/\b(\d+) (?:different )?times?\b/), games = t.match(/\b(\d+) (?:straight )?games?\b/);
-  if (/\bstraight|in a row|consecutive\b/.test(t)) return { problem: "I can't check streaks yet. Try a count, like: five 30 point games." };
+  if (/\bstraight|in a row|consecutive\b/.test(t)) return { problem: "We can't check streaks yet. Try a count, like: five 30 point games." };
   const nums = [...t.matchAll(/\d+(?:\.\d+)?/g)].map(m => ({ v: Number(m[0]), text: m[0], at: m.index }));
   const many = times || (games && nums.length > 1 ? games : null) || (() => { const m = t.match(/\b(\d+) (\d+)\+? point games?\b/); return m; })();
   if (many) {
     const line = nums.find(n => n.at !== many.index && !(many[0].startsWith(String(n.text) + ' ') && n.at === many.index));
     if (line) return { ...c, type: 'count', n: Number(many[1]), line: line.v, atLeast: /at least (\d+) (games|times)/.test(t) };
   }
-  if (!nums.length) return { problem: 'I need a number to check. Try: averages 30 points.' };
+  if (!nums.length) return { problem: 'We need a number to check. Try: averages 30 points.' };
   if (nums.length > 1) return { problem: 'One claim at a time. Try just one number.' };
-  const over = /\b(over|more than|above) \d/.test(t) ? '>' : /\bat least \d|\d\+/.test(t) ? '>=' : /\b(under|less than|fewer than|below) \d/.test(t) ? '<' : '=';
+  if (!stat.pct && !c.last && !c.where && !/\baverag|\b(a|per|each) (game|night)\b|\b[prasbm]pg\b/.test(t)) return { problem: `One game or a season average? Try: averages ${nums[0].text} ${stat.label}. Or: has a ${nums[0].text} point game.` };
+  const over = /\b(at most|up to) \d/.test(t) ? '<=' : /\b(over|more than|above) \d/.test(t) ? '>' : /\bat least \d|\d\+/.test(t) ? '>=' : /\b(under|less than|fewer than|below) \d/.test(t) ? '<' : '=';
   return { ...c, type: 'average', n: nums[0].v, digits: (nums[0].text.split('.')[1] || '').length, over };
 }
 /* Claims that need game logs rather than season averages. */
@@ -60,7 +68,7 @@ const claimNeedsLog = c => c.type === 'count' || !!c.last || !!c.where;
 function checkClaim(c, { rows, pool = [] } = {}) {
   const { stat, player } = c, f = v => (stat.pct ? v.toFixed(1) + '%' : v.toFixed(1));
   if (c.type === 'rank') {
-    if (c.last || c.where) return { problem: 'I can only rank full-season averages.' };
+    if (c.last || c.where) return { problem: 'We can only rank full-season averages.' };
     const list = pool.filter(p => Number.isFinite(p[stat.key])).sort((a, b) => b[stat.key] - a[stat.key]), mine = player[stat.key];
     if (!list.includes(player)) return { problem: `${player.name} hasn't played enough to be ranked. You need 10 games, 15 minutes a game and enough attempts.` };
     const place = 1 + list.filter(p => p[stat.key] > mine + 1e-9).length;
@@ -69,19 +77,19 @@ function checkClaim(c, { rows, pool = [] } = {}) {
   let games = rows;
   if (claimNeedsLog(c)) {
     if (!rows) return { problem: "The game log didn't load. Try again." };
-    if (!stat.log) return { problem: `I can only check full-season numbers ${stat.label}.` };
+    if (!stat.log) return { problem: `We can only check full-season numbers ${stat.label}.` };
     games = rows.filter(r => r.played && (c.where === 'home' ? r.home : c.where === 'road' ? r.away : true));
     if (c.last) { if (games.length < c.last) return { problem: `Only ${games.length} games to look at.` }; games = games.slice(0, c.last); }
     if (!games.length) return { problem: 'No games to look at.' };
   }
   const span = [c.last ? `last ${c.last} ${c.where ? (c.where === 'home' ? 'home games' : 'road games') : 'games played'}` : c.where ? (c.where === 'home' ? 'at home' : 'on the road') : 'this season'][0];
   if (c.type === 'count') {
-    if (stat.pct) return { problem: 'I can only count games by points, rebounds, assists, steals, blocks or minutes.' };
+    if (stat.pct) return { problem: 'We can only count games by points, rebounds, assists, steals, blocks or minutes.' };
     const hits = games.filter(r => r[stat.log] >= c.line).length;
     return { truth: c.atLeast ? hits >= c.n : hits === c.n, value: String(hits), label: `${hits === 1 ? 'game' : 'games'} with ${c.line}+ ${stat.label}`, detail: `Out of ${games.length} games, ${span}.` };
   }
   const v = claimNeedsLog(c) ? sumGames(games)[stat.log] : player[stat.key];
   if (!Number.isFinite(v)) return { problem: 'No number for that yet.' };
-  const same = Number(v.toFixed(c.digits)) === c.n, truth = c.over === '=' ? same : c.over === '>' ? v > c.n : c.over === '>=' ? v >= c.n : v < c.n;
-  return { truth, value: f(v), label: `${stat.label}${stat.pct ? '' : ' a game'}`, detail: `${span[0].toUpperCase() + span.slice(1)}, ${claimNeedsLog(c) ? games.length : player.gp} games.` };
+  const same = Number(v.toFixed(c.digits)) === c.n, truth = c.over === '=' ? same : c.over === '>' ? v > c.n : c.over === '>=' ? v >= c.n : c.over === '<=' ? v <= c.n : v < c.n;
+  return { truth, more: !truth && c.over === '=' && v > c.n, value: f(v), label: `${stat.label}${stat.pct ? '' : ' a game'}`, detail: `${span[0].toUpperCase() + span.slice(1)}, ${claimNeedsLog(c) ? games.length : player.gp} games.` };
 }

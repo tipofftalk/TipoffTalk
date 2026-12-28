@@ -1,3 +1,14 @@
 # Ideas for later
 
 - **Biggest weakness:** on each player page, the one hole in their game, or what is stopping them from being a 99. Backed by a real stat, not a roast. Player grading and weakness-finding code from an earlier try is in the git history: look for "Add The Critic" (`server/critic.mjs`).
+
+## From the ten-critic review (December 27, 2026), not built yet
+- **Beat the page:** fans pick winners against @tipofftalk's own picks. Needs your picks each day.
+- **The ugly number:** one stat a day that a team doesn't want you to see.
+- **Flowers or blame:** after each game, fans tap who won it or who lost it. Needs a database.
+- **Links with their own preview picture** for each player and game when shared in a text.
+- **Lighter player data:** a small copy of the stats feed on our own server, for slow phones.
+- **Smaller large photos:** the big player pictures are 200 KB or more each.
+- **Desktop layouts** with two columns on more pages.
+- Critics said fans may not know what "Savant" means and suggested "Players". Kept, because you asked for it by name.
+

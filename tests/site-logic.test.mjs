@@ -141,3 +141,39 @@ test('graphics: long names split at the first space, and shot totals add up', ()
   assert.deepEqual(plain(run("shotCells([{x:25,y:1,made:true},{x:25,y:2,made:false},{x:25,y:15,made:true},{x:2,y:3,made:true,three:true}])")), [['1-2', 'at the rim'], ['1-1', 'other twos'], ['1-1', 'threes']]);
   assert.equal(run("fileName('Luka Dončić-Last 5')"), 'tipofftalk-luka-doncic-last-5.png');
 });
+
+/* Added after the ten-critic review */
+for (const text of ['Luka is not averaging 30 points', "Luka doesn't average 30 points", 'Luka has never scored 50', 'Luka scored 40 points last night', 'Luka has 36 points', 'Luka is averaging nearly 36 points', 'Luka leads the west in scoring', 'Luka averaged 33 points in december'])
+  test('claim it should not guess at: ' + text, () => assert.ok(claim(text).problem, JSON.stringify(claim(text))));
+test('one big game is enough, at most means at most, and low guesses say it is more', () => {
+  assert.equal(claim('Luka has a 45 point game').truth, true); assert.equal(claim('Luka had a 50-point game').truth, false);
+  assert.equal(claim('Luka averages at most 40 points').truth, true); assert.equal(claim('Luka averages at most 30 points').truth, false);
+  assert.equal(claim('Luka averages 30 points').more, true); assert.ok(!claim('Luka averages 40 points').more);
+});
+test('search finds legends, nicknames and small typos, exact names first', () => {
+  ctx.men = [P("Ja'Kobe Walter", 9), P('Kobe Brown', 4), P('Kobe Bryant', 25), P('Ace Bailey', 14.7), P('Justin Edwards', 8), P('Anthony Edwards', 28, { gp: 30 }), P('Shai Gilgeous-Alexander', 30.9)];
+  const names = q => plain(run(`findPeople(${JSON.stringify(q)}, men).map(p=>p.name)`));
+  assert.deepEqual(names('kobe'), ['Kobe Bryant', 'Kobe Brown', "Ja'Kobe Walter"]); assert.deepEqual(names('ace baily'), ['Ace Bailey']);
+  assert.equal(names('sga')[0], 'Shai Gilgeous-Alexander'); assert.equal(names('edwards')[0], 'Anthony Edwards'); assert.deepEqual(names('zzz'), []);
+});
+test('an address with code in it never becomes a player', () => {
+  assert.deepEqual(plain(run(`(()=>{openSavant('"><img src=x onerror=alert(1)>','');const m=SAV.mode;SAV.player='"><b';const h=savHash('compare');SAV.player='';return [m,h.includes('<')||h.includes('"')]})()`)), ['explore', false]);
+});
+test('a short season is not a career best', () => {
+  ctx.years = [{ year: 2020, avgPoints: 20, gamesPlayed: 70 }, { year: 2021, avgPoints: 31, gamesPlayed: 4 }];
+  assert.equal(run("careerBest(years,'avgPoints').year"), 2020); assert.equal(run("careerBest([years[1]],'avgPoints').year"), 2021);
+});
+test('two teams in the same colour get different ones on a chart', () => { for (const [a, h] of [['WSH', 'TOR'], ['BKN', 'BKN'], ['TOR', 'CHI']]) { const [x, y] = plain(run(`chartInks('${a}','${h}')`)); assert.notEqual(x, y, a + h); } });
+test('damaged saves count as empty, and the night runs to 4 in the morning Eastern', () => {
+  const was = ctx.localStorage.getItem;
+  for (const bad of ['{"a":1}', '{oops', 'null']) { ctx.localStorage.getItem = () => bad; assert.deepEqual(plain(run("load('x',[])")), []); }
+  ctx.localStorage.getItem = was;
+  assert.equal(run("gameDay(new Date('2026-12-29T05:30:00Z'))"), '2026-12-28'); assert.equal(run("gameDay(new Date('2026-12-29T09:30:00Z'))"), '2026-12-29');
+});
+test('betting stories stay out and postponed games are not results', () => {
+  const own = vm.createContext({}), run = code => vm.runInContext(code, own), app = read('app.js'), line = start => app.split('\n').find(l => l.startsWith(start));
+  vm.runInContext([line('const unsafeStory'), line('const calledOff'), line('const phase')].join('\n').replace(/const (unsafeStory|calledOff|phase)\b/g, 'var $1'), Object.assign(own, { RegExp }));
+  for (const h of ['Hornets stun Heat as 17.5-point dogs', 'Lakers are 6.5-point favorites', 'How the point spread moved']) assert.equal(run(`unsafeStory({headline:${JSON.stringify(h)}})`), true, h);
+  for (const h of ['Curry scores on a 3-point shot', 'Nets erase a 20-point deficit', 'Underdog story in Utah']) assert.equal(run(`unsafeStory({headline:${JSON.stringify(h)}})`), false, h);
+  assert.equal(run("phase({status:{type:{state:'post',description:'Postponed'}}})"), 'pre'); assert.equal(run("phase({status:{type:{state:'post',description:'Final'}}})"), 'post');
+});

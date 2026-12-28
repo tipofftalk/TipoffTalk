@@ -12,6 +12,8 @@ const { createPortal, createSpots, memoryStore, redisStore } = await import('./s
 Object.assign(api, { '/api/portal': portal.GET, 'POST /api/portal': portal.POST, '/api/spots': spots.GET, 'POST /api/spots': spots.POST, '/api/go': spots.go });
 const root = fileURLToPath(new URL('./site/dist', import.meta.url));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpeg': 'image/jpeg', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
+// The same safety headers the real site gets, so anything they block shows up here first.
+const safety = Object.fromEntries(JSON.parse(await readFile(new URL('./vercel.json', import.meta.url), 'utf8')).headers[0].headers.map(h => [h.key, h.value]));
 const port = Number(process.env.PORT) || 8080;
 
 createServer(async (req, res) => {
@@ -27,7 +29,7 @@ createServer(async (req, res) => {
     const file = join(root, decodeURIComponent(pathname.replace(/\/$/, '/index.html').replace(/^\/partners$/, '/partners/index.html')));
     if (!file.startsWith(root + sep)) throw new Error('outside site');
     const body = await readFile(file);
-    res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.writeHead(200, { ...safety, 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(body);
   } catch {
     res.writeHead(404).end('Not found');

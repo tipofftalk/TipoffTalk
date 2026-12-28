@@ -14,6 +14,8 @@ const moveLabel = (m, p) => (m.player ? p.name : m.swap ? swapLabel(p) : pickLab
    #trade/BKN-LAL/203944.BKN.LAL_LAL~2031~1~abc.LAL.BKN/2026-12-21 */
 const tradeHash = () => '#trade/' + [TR.teams.join('-'), TR.moves.map(m => [moveKey(m).replaceAll('-', '~'), m.from, m.to].join('.')).join('_'), TR.moves.length && TR.date !== localDate() ? TR.date : ''].join('/').replace(/\/+$/, '');
 function openTrade(arg) {
+  // Coming back to the trade machine picks up the trade you were building.
+  const draft = !arg && TR.loaded !== '-' ? load('tt-trade-draft', '') : ''; if (draft) { setUrl('#trade/' + draft); arg = state.arg = draft; }
   if (TR.loaded === arg && TR.date) return;
   TR.loaded = arg;
   const [codes = '', moves = '', date = ''] = arg.split('/');
@@ -25,8 +27,8 @@ function openTrade(arg) {
 function tradeChanged() {
   TR.moves = TR.moves.filter(m => TR.teams.includes(m.from) && TR.teams.includes(m.to));
   const hash = tradeHash();
-  TR.loaded = hash.slice(7); state.arg = TR.loaded;
-  history.replaceState(null, '', hash);
+  TR.loaded = hash.slice(7); state.arg = TR.loaded; saveLocal('tt-trade-draft', TR.loaded);
+  setUrl(hash);
   render();
 }
 function runTrade() {
@@ -98,7 +100,7 @@ ${ready ? `<section class="verdict ${r.verdict}" id="verdict" aria-live="polite"
     : n ? `<div class="block"><p class="say">${n < 2 ? 'Now pick who they trade with.' : 'Add what each team is sending.'}</p></div>${more}` : ''}
 ${savedTrades().length ? `<section class="block"><h2 class="mid">Your trades</h2><ul class="saved-trades">${savedTrades().map((t, i) => `<li><a href="${esc(t.hash)}">${esc(t.name)}</a><button data-forget="${i}" aria-label="Delete ${esc(t.name)}">✕</button></li>`).join('')}</ul><p class="note">Saved on this phone or computer only.</p></section>` : ''}
 <div class="block"><details><summary>How this works</summary><p>We check salary matching, cap space, trade exceptions, aprons, hard caps, how recently a player signed or was traded, trade bonuses, roster size, pick ownership, pick swaps and the Stepien rule. The rules come from the 2023 collective bargaining agreement. It's our reading, not an official NBA ruling.</p><p>We can't see everything. Unusual contract bonuses, unlisted pick protections and deals announced in the last few hours can change the answer.</p></details>
-<p class="note">Salaries and picks from <a href="https://jjnba.com/" target="_blank" rel="noopener noreferrer">JJNBA</a> by Jeremiah Thomas (CC BY 4.0), updated ${esc(TRADE_DAY(LEAGUE.asOf))}. <a href="https://nbpa.com/cba" target="_blank" rel="noopener noreferrer">Read the CBA</a></p></div>${moreLinks(['swaps', 'freeagents', 'moves'])}
+<p class="note">Salaries and picks from <a href="https://jjnba.com/" target="_blank" rel="noopener noreferrer">JJNBA</a> by Jeremiah Thomas (CC BY 4.0), updated ${esc(TRADE_DAY(LEAGUE.asOf))}. <a href="https://nbpa.com/cba" target="_blank" rel="noopener noreferrer">Read the CBA</a>. We don't check cash or the trade exceptions a deal creates.</p></div>${moreLinks(['swaps', 'freeagents', 'moves'])}
 ${ready ? `<a class="verdict-bar ${r.verdict}" href="#verdict" data-jump="verdict"><b>${words[0]}</b><span>See why</span></a>` : ''}`;
 }
 
@@ -153,8 +155,8 @@ document.addEventListener('click', e => {
   else if (d.forget) { const l = savedTrades(); l.splice(Number(d.forget), 1); saveLocal('tt-trades', l); render(); }
   else if (b.id === 'trade-save') {
     const l = savedTrades(), hash = tradeHash(), names = TR.teams.map(c => { const got = TR.moves.filter(m => m.to === c).map(m => (m.player ? tradePlayer(m)?.name : tradePick(m) && moveLabel(m, tradePick(m)).replace(/ \(.*/, '') + (m.swap ? '' : ' pick'))).filter(Boolean); return `${teamNick(c)} get ${got.slice(0, 2).join(', ')}${got.length > 2 ? ` +${got.length - 2}` : ''}`; }).join(' / ');
-    if (!l.some(t => t.hash === hash)) saveLocal('tt-trades', [{ hash, name: names }, ...l].slice(0, 30));
-    render(); tradeSay('Saved below.');
+    const kept = l.some(t => t.hash === hash) || saveLocal('tt-trades', [{ hash, name: names }, ...l].slice(0, 30));
+    render(); tradeSay(kept ? 'Saved below.' : "Your phone wouldn't save it. Copy the link instead.");
   }
 });
 document.addEventListener('change', e => {
@@ -163,7 +165,7 @@ document.addEventListener('change', e => {
 });
 const tradeSay = text => { const el = $('#trade-feedback'); if (el) el.textContent = text; };
 async function copyTradeLink() {
-  try { await navigator.clipboard.writeText(location.href); tradeSay('Link copied.'); } catch { tradeSay(location.href); }
+  shareText(new URL(tradeHash(), location.href).href, $('#trade-feedback'), 'Trade idea | TipoffTalk');
 }
 
 /* The downloadable graphic: 1080 x 1440 design saved at 1500 x 2000, like the Instagram templates. */

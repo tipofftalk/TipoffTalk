@@ -215,3 +215,44 @@ test('the same pick cannot be sent and swapped', () => {
   const r = runMoves(L, ['TOR', 'CHI'], [{ pick: id, from: 'TOR', to: 'CHI' }, { swap: id, from: 'TOR', to: 'CHI' }, { pick: L.teams.CHI.picks.find(p => p.round === 2).id, from: 'CHI', to: 'TOR' }]);
   assert.match(text(r, 'TOR'), /traded and swapped in the same deal/);
 });
+
+/* Found by the cap expert review, each checked against the CBA text. */
+const { RULES, buildLeague } = await import('../server/league.mjs');
+const latest = () => { const L = fresh(); L.rules = { ...RULES }; return L; };
+const find = (L, name) => Object.values(L.teams).flatMap(t => t.players).find(p => p.name === name);
+test('a new rookie extension counts at its average coming in, and at his real salary for payroll (8(g))', () => {
+  const L = latest(), p = find(L, 'Ausar Thompson'); p.poison = true; delete p.until;
+  const average = Math.round(p.years.reduce((n, v) => n + v, 0) / 5); assert.ok(average > 26e6 && average < 26.4e6);
+  const r = trade(L, [['DET', 'ATL', 'Ausar Thompson'], ['ATL', 'DET', 'Dorian Finney-Smith']]);
+  assert.equal(r.teams.ATL.verdict, 'fails'); assert.equal(r.teams.ATL.inSalary, p.salary); assert.match(text(r, 'ATL'), /counts as about \$26\.2M coming in/);
+});
+test('rookie extensions are found in the data, not kept in a hand-typed list', () => {
+  const data = name => ({ players: [{ name, nba_id: 1, yos: 3, s26: 11109000, s27: 26700000, s28: 28900000 }, { name: 'Second rounder', yos: 3, s26: 2406205, s27: 5000000 }, { name: 'Already started', yos: 3, s26: 41200000, s27: 44500000 }], cap_space: 1 });
+  const names = JSON.parse(read('./fixtures/league-2026-12-21.json')).teams, all = f => Object.fromEntries(Object.values(names).map(t => [t.name, f(t.name)]));
+  const L = buildLeague({ teams: all(() => data('Anyone')), summary: all(() => ({ apron_total: [1e8], tax_total: [1e8] })), draft: {}, exceptions: { as_of: 'x', tpes: [], teams: [{ team: 'Toronto Raptors', mle: { amount: 5, kind: 'Taxpayer Mid-Level' }, bae: null }] } });
+  assert.deepEqual(L.teams.TOR.players.map(p => !!p.poison), [true, false, false]); assert.deepEqual(L.teams.TOR.mle, { kind: 'tax', amount: 5 });
+});
+test('mid-level and bi-annual exceptions can take in a player, and hard cap the team (6(d), 6(e))', () => {
+  const deal = L => [['ATL', 'POR', 'Dorian Finney-Smith'], ['POR', 'ATL', { pick: L.teams.POR.picks.find(p => p.round === 2 && p.status === 'Yes').id }]];
+  const run = mle => { const L = latest(); Object.assign(L.teams.POR, { mle, hardCap: 0, tpes: [] }); if (L.teams.POR.capRoom > 0) L.teams.POR.capRoom = -1; return trade(L, deal(L)).teams.POR; };
+  const yes = run({ kind: 'mle', amount: 15044000 }); assert.notEqual(yes.verdict, 'fails', JSON.stringify(yes.lines)); assert.equal(yes.groups[0].kind, 'mle'); assert.match(yes.lines.map(l => l.text).join(), /lock them under \$209\.0M/);
+  assert.equal(run({ kind: 'tax', amount: 15044000 }).verdict, 'fails'); assert.equal(run({ kind: 'mle', amount: 14000000 }).verdict, 'fails'); assert.equal(run(undefined).verdict, 'fails');
+});
+test('exceptions only take contracts with few enough seasons left', () => {
+  const rules = RULES, team = { capRoom: -1e6, tpes: [], bae: 5477000 }, go = years => ctx.findMatch({ team, outs: [], ins: [{ salary: 5e6, value: 5e6, years }], after: 1.5e8, date: NOW, rules });
+  assert.equal(go([5e6, 5e6, null]).groups[0].kind, 'bae'); assert.equal(go([5e6, 5e6, 5e6]), null);
+});
+test("a trade bonus can't push a player past his max (II, 7(f))", () => {
+  const up = (salary, yos, kicker = .15) => ctx.bonusUpTo({ salary, yos, kicker }, RULES);
+  assert.equal(up(49488300, 8), 0); assert.equal(up(58456566, 9), 0); assert.equal(up(59033114, 11), 0); // Doncic, Tatum, Jokic
+  assert.equal(up(57078728, 11, .1), Math.floor(.35 * RULES.cap) - 57078728); assert.equal(up(19500000, 10, .05), 975000);
+});
+test('veteran minimum deals need no matching at any level of experience (6(i))', () => {
+  const min = (salary, years) => ctx.isMinimum({ salary, years: [salary, ...years] }, RULES);
+  assert.ok(min(3876529, [4e6])); assert.ok(min(3815861, [null])); assert.ok(min(2801346, [null]));
+  assert.ok(!min(3815861, [4e6])); assert.ok(!min(3876529, [4e6, 4.2e6])); assert.ok(!min(3956523, [null]));
+});
+test('short rosters are pointed out', () => {
+  const L = latest(), out = L.teams.MIA.players.filter(p => !p.twoWay && !p.until).slice(0, 5).map(p => p.name), r = trade(L, [['MIA', 'BKN', ...out], ['BKN', 'MIA', 'Julius Randle']]);
+  assert.match(text(r, 'MIA'), r.teams.MIA.roster < 12 ? /at least 12/ : /within two weeks/);
+});
