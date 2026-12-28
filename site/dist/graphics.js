@@ -181,7 +181,7 @@ const fileName = name => `tipofftalk-${String(name).toLowerCase().normalize('NFD
 const canShareFile = file => { try { return matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: [file] }); } catch { return false; } };
 async function openGraphic(kind, args = {}) {
   const run = ++MAKE.run; Object.assign(MAKE, { kind, args, blob: null });
-  if (!$('#card-view')) dialog('Your graphic', '<div id="card-view"><div id="card-picks"></div><div class="card-frame" id="card-frame"></div><div class="card-save" id="card-save"></div></div>');
+  if (!$('#card-view') || !$('#dialog').open) dialog('Your graphic', '<div id="card-view"><div id="card-picks"></div><div class="card-frame" id="card-frame"></div><div class="card-save" id="card-save"></div></div>');
   $('#card-frame').innerHTML = '<p class="wait">Making it</p>'; $('#card-save').innerHTML = ''; $('#dialog').scrollTop = 0;
   let spec;
   try {
