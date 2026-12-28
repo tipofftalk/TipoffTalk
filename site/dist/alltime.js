@@ -3,13 +3,13 @@
    carry the career averages from their Wikipedia page, so anything that needs shot totals is blank for them. */
 const ALL_TIME = { raw: null, loading: false, failed: false };
 const ALL_MIN = { threePct: p => p.threeA >= 250, three36: p => p.threeA >= 250, ftPct: p => p.wiki || p.fta >= 500, astto: p => p.to >= 100 };
-const nbaTile = id => `https://cdn.nba.com/headshots/nba/latest/260x190/${id}.png`;
+const nbaTile = id => `/api/headshot?id=${id}&small=1`; // through our own server, because the NBA's can stall in a browser
 const careerSpan = (first, last, active) => `${first - 1} to ${active ? 'now' : last}`;
 const T_KEYS = ['gp', 'mins', 'fgm', 'fga', 'threeM', 'threeA', 'ftm', 'fta', 'reb', 'ast', 'stl', 'blk', 'to', 'pts'];
 
 function allTimePlayer(r, now) {
   const active = r.last >= 2027 || !!now, team = (active && now?.team && teamData(now.team) ? now.team : r.team);
-  const p = { id: r.id, name: r.name, position: r.pos || '-', team, nick: team === r.team && r.tn || teamShort(team), oldTeam: team === r.team && !!r.tn, teamName: `${r.tn || ''} ${teamData(team)?.[1] || team}`.trim(), all: true, active, nba: r.nba || 0, span: careerSpan(r.first, r.last, active), head: r.nba ? nbaTile(r.nba) : r.h ? `https://a.espncdn.com/i/headshots/nba/players/full/${r.id}.png` : '' };
+  const p = { id: r.id, name: r.name, position: r.pos || '-', team, nick: team === r.team && r.tn || teamShort(team), oldTeam: team === r.team && !!r.tn, teamName: `${r.tn || ''} ${teamData(team)?.[1] || team}`.trim(), all: true, active, nba: r.nba || 0, span: careerSpan(r.first, r.last, active), head: r.nba ? nbaTile(r.nba) : r.h ? `https://a.espncdn.com/i/headshots/nba/players/full/${r.id}.png` : '', head2: r.nba && r.h ? `https://a.espncdn.com/i/headshots/nba/players/full/${r.id}.png` : '' };
   if (r.t) {
     T_KEYS.forEach((k, i) => { p[k] = r.t[i] + (now && Number.isFinite(now[k]) ? now[k] : 0); });
     const per = k => (p.gp ? p[k] / p.gp : null), pc = (a, b) => (b > 0 ? 100 * a / b : null);

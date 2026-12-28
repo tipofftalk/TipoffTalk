@@ -104,7 +104,7 @@ const bigPhoto = id => `/api/headshot?id=${id}`;
 const tilePhoto = (head, w = 525) => (head && !head.includes('a.espncdn.com') ? head : head ? head.replace('https://a.espncdn.com/i/', 'https://a.espncdn.com/combiner/i?img=/i/') + `&w=${w}&h=${Math.round(w * .7276)}` : '');
 /* Cutout photo of a player. Heroes get the large NBA photo with ESPN's as backup; tiles get a small, quick one. */
 function cutout(p, { tile, w } = {}) {
-  if (p.all) return tile ? (p.head || !p.oldTeam ? img(p.head || logo(p.team), p.head ? 'cutout' : 'cutout crest', p.name) : '<i class="cutout"></i>') : p.nba ? img(bigPhoto(p.nba), 'cutout', p.name, p.head) : p.head || !p.oldTeam ? img(p.head || logo(p.team), p.head ? 'cutout' : 'cutout crest', p.name) : '';
+  if (p.all) return tile ? (p.head || !p.oldTeam ? img(p.head || logo(p.team), p.head ? 'cutout' : 'cutout crest', p.name, p.head2 ? tilePhoto(p.head2, w || 260) : '') : '<i class="cutout"></i>') : p.nba ? img(bigPhoto(p.nba), 'cutout', p.name, p.head) : p.head || !p.oldTeam ? img(p.head || logo(p.team), p.head ? 'cutout' : 'cutout crest', p.name) : '';
   const id = p.nba || leaguePlayer(p.name)?.nba, espn = p.head || SAV.currentData.find(x => playerKey(x.name) === playerKey(p.name))?.head;
   const [first, second] = tile ? [tilePhoto(espn, w), id && bigPhoto(id)] : [id && bigPhoto(id), espn];
   return first || second ? img(first || second, 'cutout', p.name, first ? second || '' : '') : '';
