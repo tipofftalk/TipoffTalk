@@ -43,15 +43,15 @@ const GRAPHICS = {
     return { name: `${p.name}-${on[1]}`, set: playerSet({ id, y }), options: [['pick', on[0], list.map(x => [x[0], x[1]])]], paint: playerCard(p, { title: splitTitle(on), rows: [[[savFmt(s.pts), 'points'], [savFmt(s.reb), 'rebounds'], [savFmt(s.ast), 'assists']], [cell('ts', 'true shooting'), cell('fg', 'field goals'), cell('three', 'from three')]], note: `Per game, ${windowDates({ from: games.at(-1).date, to: games[0].date })}. ${ESPN_LINE}` }) };
   },
   season({ id, y }) {
-    const p = cardPlayer({ id, y }), pct = (k, l) => [savFmt(p[k], true), l];
-    const second = [Number.isFinite(p.ts) && pct('ts', 'true shooting'), Number.isFinite(p.fgPct) && pct('fgPct', 'field goals'), Number.isFinite(p.threePct) && pct('threePct', 'from three')].filter(Boolean);
+    const p = cardPlayer({ id, y });
+    const second = seasonCells(p);
     return { name: `${p.name}-${p.all ? 'career' : 'season'}`, set: playerSet({ id, y }), paint: playerCard(p, { title: p.all ? `Career, ${p.span}` : `${y ? SAV.season : SAV.currentSeason} season`, rows: [[[savFmt(p.ppg), 'points'], [savFmt(p.rpg), 'rebounds'], [savFmt(p.apg), 'assists']], ...(second.length ? [second] : [])], note: `Per game, ${p.gp.toLocaleString('en-US')} ${p.gp === 1 ? 'game' : 'games'}. ${p.wiki ? 'Stats: Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE}` }) };
   },
   bars({ id, y }) {
     if ((y ?? NOW_YEAR) !== SAV.year) throw miss('Open his player page for this one.');
     const p = cardPlayer({ id, y }), bars = CARD_BARS.map(([key, name]) => ({ name, r: savPercent(p, SAV_METRICS.find(m => m.key === key)) })).filter(b => b.r).map(({ name, r }) => ({ name, pct: r.pct }));
     if (bars.length < 3) throw miss(p.all ? 'He needs 400 games to be ranked.' : "He hasn't played enough to be ranked yet.");
-    return { name: `${p.name}-percentiles`, set: playerSet({ id, y }), paint: barsCard(p, { title: `Compared to ${SAV.peer === 'position' ? 'his position' : p.all ? 'the all-timers' : 'the league'}, ${p.all ? 'career' : SAV.season}`, cells: [[savFmt(p.ppg), 'points'], [savFmt(p.rpg), 'rebounds'], [savFmt(p.apg), 'assists']], bars, note: `Shooting is true shooting. The last 4 are per 36 minutes. ${p.wiki ? 'Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE}` }) };
+    return { name: `${p.name}-percentiles`, set: playerSet({ id, y }), paint: barsCard(p, { title: `Compared to ${SAV.peer === 'position' ? 'his position' : p.all ? 'the all-timers' : 'the league'}, ${p.all ? 'career' : SAV.season}`, cells: [[savFmt(p.ppg), 'points'], [savFmt(p.rpg), 'rebounds'], [savFmt(p.apg), 'assists']], bars, note: `Last 4 bars: per 36 minutes. ${p.wiki ? 'Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE}` }) };
   },
   async trend({ id, y, key = 'ts', n }) {
     const p = cardPlayer({ id, y }), rows = await cardLog(p, y), played = formRows(rows).length, windows = [5, 10, 15].filter(w => played >= w + 2), size = windows.includes(Number(n)) ? Number(n) : windows[0];
@@ -64,13 +64,13 @@ const GRAPHICS = {
     for (let i = 0; i < todo.length; i += 6) await Promise.all(todo.slice(i, i + 6).map(async r => { try { store.games[r.id] = shotsIn(await fetchJSON(`${api}/summary?event=${r.id}`)).filter(s => s.player === id); } catch {} }));
     const got = games.filter(r => store.games[r.id]), shots = needRows(got.flatMap(r => store.games[r.id]), "ESPN doesn't have shot spots for these games."), windows = [[5, 'Last 5'], [10, 'Last 10'], [82, 'Season']].filter(([w]) => w === 82 || rows.length > w);
     const on = windows.find(w => w[0] === count) || windows.at(-1);
-    return { name: `${p.name}-shots-${on[1]}`, set: playerSet({ id, y }), options: [['n', String(on[0]), windows.map(w => [String(w[0]), w[1]])]], paint: shotsCard({ team: p.team, name: p.name, sub: `Shot chart, ${count === 82 ? 'this season' : `last ${got.length} ${got.length === 1 ? 'game' : 'games'}`}`, shots, cells: shotCells(shots), note: `Filled: made. X: missed.${got.length < games.length ? ` ${got.length} of ${games.length} games loaded.` : ''} ${ESPN_LINE}` }) };
+    return { name: `${p.name}-shots-${on[1]}`, set: playerSet({ id, y }), options: [['n', String(on[0]), windows.map(w => [String(w[0]), w[1]])]], paint: shotsCard({ team: p.team, name: p.name, sub: `Shot chart, ${count === 82 ? 'this season' : `last ${got.length} ${got.length === 1 ? 'game' : 'games'}`}`, shots, cells: shotCells(shots, true), note: `Filled: made. X: missed.${got.length < games.length ? ` ${got.length} of ${games.length} games loaded.` : ''} ${ESPN_LINE}` }) };
   },
   async career({ id, y, key }) {
     const p = cardPlayer({ id, y }); if (!PLAYER.career[id]?.seasons?.length) { delete PLAYER.career[id]; await loadCareer(id); }
     const c = PLAYER.career[id], all = needRows(c?.seasons, "ESPN's career numbers for him aren't answering."), stat = CAREER_STATS.find(s => s[0] === key) || CAREER_STATS[0], list = needRows(all.filter(s => Number.isFinite(s[stat[0]])), 'Nobody counted that in his day.'), best = careerBest(list, stat[0]);
     if (all.length < 2) throw miss('This is his first season, so there is nothing to compare yet.');
-    return { name: `${p.name}-career-${stat[1]}`, set: playerSet({ id, y }), options: [['key', stat[0], CAREER_STATS]], paint: seasonsCard(p, { big: savFmt(best[stat[0]], /Pct/.test(stat[0])), words: [best.year === NOW_YEAR ? 'career best so far' : 'career best', best.label], title: stat[1] + (/Pct/.test(stat[0]) ? '' : ' a game'), cols: list.map(s => ({ label: `'${String(s.year).slice(-2)}`, value: s[stat[0]], peak: s === best })), note: `Regular season. Years are when each season ends. ${ESPN_LINE}` }) };
+    return { name: `${p.name}-career-${stat[1]}`, set: playerSet({ id, y }), options: [['key', stat[0], CAREER_STATS]], paint: seasonsCard(p, { big: savFmt(best[stat[0]], /Pct/.test(stat[0])), words: [best.year === NOW_YEAR ? 'career best so far' : 'career best', best.label], title: stat[1] + (/Pct/.test(stat[0]) ? '' : ' a game'), cols: list.map(s => ({ label: `'${String(s.year).slice(-2)}`, value: s[stat[0]], peak: s === best })), note: ESPN_LINE }) };
   },
   contract({ id, y }) {
     const p = cardPlayer({ id, y }), c = leaguePlayer(p.name), list = needRows((c?.years || []).map((v, i) => [NOW_YEAR - 1 + i, v, c.options[i]]).filter(r => r[1]), "We don't have a contract for him.").slice(0, 5);
@@ -84,7 +84,7 @@ const GRAPHICS = {
   age() {
     const a = savPlayer(SAV.player), b = savPlayer(SAV.opponent), at = p => PLAYER.career[p.id]?.seasons?.find(s => s.age === PLAYER.age), x = at(a), y = at(b);
     if (!x || !y) throw miss('Their careers are still loading. Try again in a second.');
-    return { name: `${a.name}-vs-${b.name}-age-${PLAYER.age}`, paint: versusCard({ ...a, sub: x.label }, { ...b, sub: y.label }, `Both at age ${PLAYER.age}`, ageRows(x, y), `Per game. Age on Feb 1. ${ESPN_LINE}`) };
+    return { name: `${a.name}-vs-${b.name}-age-${PLAYER.age}`, paint: versusCard({ ...a, sub: x.label }, { ...b, sub: y.label }, `Both in their age ${PLAYER.age} season`, ageRows(x, y), `Per game. ${ESPN_LINE}`) };
   },
   top() {
     const col = SAV_COLUMNS.find(x => x[0] === SAV.sort), metric = SAV_METRICS.find(m => m.key === SAV.sort), name = { ppg: 'Points a game', rpg: 'Rebounds a game', apg: 'Assists a game', gp: 'Games played', mpg: 'Minutes a game' }[SAV.sort] || metric?.label || col[1];
@@ -106,12 +106,12 @@ const GRAPHICS = {
   async receipt({ id, who, team }) {
     const data = await cardGame(id), { comp, g, s, now, box } = gameParts(id, data), players = needRows(box.flatMap(t => t.rows).filter(p => !p.dnp).sort((a, b) => b.pts - a.pts), 'No box score yet. It shows up after tipoff.'), p = players.find(x => x.id === who) || players.find(x => x.team === team) || players[0];
     const me = s.find(x => x.code === p.team), them = s.find(x => x.code !== p.team), done = now === 'post';
-    return { name: `${p.name}-${p.pts}-points`, set: gameSet(id, now), options: [['who', p.id, players.map(x => [x.id, lastName(x.name)])]], paint: playerCard(p, { title: `${done ? (me.won ? 'W' : 'L') : 'Live'} ${me.score}-${them.score} ${signedPlace(me, them)}`, rows: [[[p.pts, 'points'], [p.reb, 'rebounds'], [p.ast, 'assists']], [[p.fg, 'field goals'], [p.three, 'threes'], [p.ft, 'free throws'], [p.min, 'minutes']]], note: `${done ? '' : cardLabel({ ...g, date: comp.date }) + '. '}${cardDay(comp.date)}. Box score: ESPN  ·  @tipofftalk` }) };
+    return { name: `${p.name}-${p.pts}-points`, set: gameSet(id, now), options: [['who', p.id, players.map(x => [x.id, lastName(x.name)])]], paint: playerCard(p, { title: `${done ? (me.won ? 'W' : 'L') : 'Live'} ${me.score}-${them.score} ${signedPlace(me, them)}`, rows: [nightTop(p), nightCells(p)].filter(r => r.length), note: `${done ? '' : cardLabel({ ...g, date: comp.date }) + '. '}${cardDay(comp.date)}. Box score: ESPN  ·  @tipofftalk` }) };
   },
   async gameshots({ id, side, who }) {
     const data = await cardGame(id), { comp, s, now, box } = gameParts(id, data), all = shotsIn(data), at = s.find(x => x.code === side) || s[0], mine = all.filter(o => o.team === at.code), shooters = (box.find(t => t.code === at.code)?.rows || []).filter(p => mine.some(o => o.player === p.id)).sort((a, b) => b.pts - a.pts), p = shooters.find(x => x.id === who);
     const shots = needRows(p ? mine.filter(o => o.player === p.id) : mine, 'No shot spots for this game yet.'), them = s.find(x => x.code !== at.code);
-    return { name: `${p ? p.name : teamNick(at.code)}-shots`, set: gameSet(id, now), options: [['side', at.code, s.map(x => [x.code, teamNick(x.code)])], ['who', p?.id || '', [['', 'Everyone'], ...shooters.map(x => [x.id, lastName(x.name)])]]], paint: shotsCard({ team: at.code, name: p ? p.name : teamNick(at.code), sub: `Shot chart ${signedPlace(at, them)}, ${cardDay(comp.date)}`, shots, cells: shotCells(shots), note: `Filled: made. X: missed. ${ESPN_LINE}` }) };
+    return { name: `${p ? p.name : teamNick(at.code)}-shots`, set: gameSet(id, now), options: [['side', at.code, s.map(x => [x.code, teamNick(x.code)])], ['who', p?.id || '', [['', 'Everyone'], ...shooters.map(x => [x.id, lastName(x.name)])]]], paint: shotsCard({ team: at.code, name: p ? p.name : teamNick(at.code), sub: `Shot chart ${signedPlace(at, them)}, ${cardDay(comp.date)}`, shots, cells: shotCells(shots, !!p), note: `Filled: made. X: missed. ${ESPN_LINE}` }) };
   },
   async flow({ id }) {
     const data = await cardGame(id), { comp, s, now, g } = gameParts(id, data), f = flowPoints(data), [a, h] = s; if (!f) throw miss('Not enough of the game has been played yet.');
@@ -163,7 +163,7 @@ const GRAPHICS = {
   },
   awards() {
     const rows = needRows(awardRows().filter(r => r.spare <= 12).sort((a, b) => a.spare - b.spare).slice(0, 10), 'Games played are still loading.');
-    return { name: '65-game-watch', paint: listCard({ title: '65-game watch', sub: 'Misses left for MVP and All-NBA', rows: rows.map(r => ({ code: r.p.team, name: r.p.name, p: r.p, value: r.spare < 0 ? 'Out' : r.spare, small: `${savFmt(r.p.ppg)} points, ${r.p.gp} games played` })), note: `Top 40 scorers, best case. ESPN, ${shortDate(Date.now())}  ·  @tipofftalk` }) };
+    return { name: '65-game-watch', paint: listCard({ title: '65-game watch', sub: 'Misses left for MVP and All-NBA', rows: rows.map(r => ({ code: r.p.team, name: r.p.name, p: r.p, value: r.spare < 0 ? 'Out' : r.spare, small: `${savFmt(r.p.ppg)} points, ${r.p.gp} games played` })), note: `Top 40 scorers. ESPN, ${shortDate(Date.now())}  ·  @tipofftalk` }) };
   },
   freeagents() {
     const rows = needRows(freeRows().slice(0, 10), 'No player fits that.');
@@ -174,9 +174,17 @@ const GRAPHICS = {
     return { name: `stat-check-${v.player.name}`, paint: playerCard(v.player, { word: v.truth ? 'True' : v.more ? "It's more" : 'Nope', title: `"${TOOL.claim.trim()}"`, rows: [[[v.value, v.label]]], note: `${v.detail} ${ESPN_LINE}` }) };
   },
 };
-function shotCells(shots) {
+/* A season graphic is a highlight too, so only the shooting numbers worth showing make it. */
+function seasonCells(p) {
+  const ok = (k, low) => Number.isFinite(p[k]) && p[k] >= low, out = [['ts', 55, 'true shooting'], ['fgPct', 45, 'field goals'], ['threePct', 35, 'from three']].filter(([k, low]) => ok(k, low)).map(([k, , l]) => [savFmt(p[k], true), l]);
+  for (const [k, low, l, pct] of [['spg', 1.5, 'steals'], ['bpg', 1.5, 'blocks'], ['ftPct', 80, 'free throws', true]]) if (out.length < 3 && ok(k, low)) out.push([savFmt(p[k], pct), l]);
+  return out;
+}
+/* One player's chart leaves out a spot he never scored from. The Xs are still on the court. */
+function shotCells(shots, one) {
   const near = s => Math.hypot(s.x - 25, s.y) <= 4, line = (label, l) => [`${l.filter(s => s.made).length}-${l.length}`, label];
-  return [line('at the rim', shots.filter(s => !s.three && near(s))), line('other twos', shots.filter(s => !s.three && !near(s))), line('threes', shots.filter(s => s.three))];
+  const all = [line('at the rim', shots.filter(s => !s.three && near(s))), line('other twos', shots.filter(s => !s.three && !near(s))), line('threes', shots.filter(s => s.three))], hit = all.filter(c => !c[0].startsWith('0-'));
+  return one && hit.length ? hit : all;
 }
 
 /* The preview */

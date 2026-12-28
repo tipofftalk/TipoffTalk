@@ -79,7 +79,7 @@ async function loadCareer(id) {
   } catch { PLAYER.career[id] = { error: true, seasons: [] }; }
   if (state.page === 'savant') render();
 }
-/* Age on February 1 of the season, the usual basketball convention. dob is month/day/year. */
+/* His age for a season, set by one winter date the way basketball stat sites do it. dob is month/day/year. */
 function seasonAge(dob, year) { const m = String(dob || '').match(/^(\d+)\/(\d+)\/(\d{4})$/); if (!m || m[1] > 12) return null; return year - m[3] - (Number(m[1]) > 2 || (Number(m[1]) === 2 && Number(m[2]) > 1) ? 1 : 0); }
 function careerSeasons(d, dob) {
   const c = (d.categories || []).find(x => x.name === 'averages'), by = new Map();
@@ -115,7 +115,7 @@ function ageSection() {
   const x = ca.seasons.find(s => s.age === PLAYER.age), y = cb.seasons.find(s => s.age === PLAYER.age);
   return `<section class="same-age"><h2 class="mid">At the same age</h2><div class="pick scroll" data-keep="ages" role="group" aria-label="Age">${ages.map(n => `<button data-age="${n}" aria-pressed="${n === PLAYER.age}">${n}</button>`).join('')}</div>
 <div class="face-names"><span>${esc(a.name)}<small>${esc(x.label)}</small></span><span>${esc(b.name)}<small>${esc(y.label)}</small></span></div>${faceOff(ageRows(x, y), a.name, b.name)}
-<p class="line">${makeButton('age')}</p><p class="note">Age on February 1 of that season. Eras, roles and minutes differ, so check the minutes.</p></section>`;
+<p class="line">${makeButton('age')}</p></section>`;
 }
 /* One stat for two players: [label, left text, right text, left leads, right leads, left value, right value].
    Nobody leads when a number is missing, the shown numbers are equal, or `fair` is false. */

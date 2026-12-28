@@ -13,6 +13,20 @@ function boxRows(data) {
   });
 }
 
+/* What goes on a player's highlight: his good numbers, never an 0-4. The full box score still shows everything. */
+const shotGood = (text, made, pct) => { const [m, a] = String(text || '').split('-').map(Number); return m >= made && a > 0 && m / a >= pct; };
+const goodShooting = p => shotGood(p.fg, 1, .45);
+function nightTop(p) { return [[p.pts, 'points'], ...[[p.reb, 'rebounds', 'rebound'], [p.ast, 'assists', 'assist']].filter(c => Number(c[0]) > 0).map(([n, many, one]) => [n, Number(n) === 1 ? one : many])]; }
+function nightCells(p) {
+  const extra = [[p.stl, 'steal'], [p.blk, 'block']].map(([n, l]) => [n, Number(n) === 1 ? l : l + 's']), out = [];
+  if (goodShooting(p)) out.push([p.fg, 'field goals']);
+  if (shotGood(p.three, 2, .35)) out.push([p.three, 'threes']);
+  if (shotGood(p.ft, 2, .75)) out.push([p.ft, 'free throws']);
+  for (const e of extra) if (Number(e[0]) >= 2 && out.length < 3) out.push(e);
+  for (const e of extra) if (Number(e[0]) === 1 && out.length < 2) out.push(e);
+  return [...out, ...(p.min ? [[p.min, 'minutes']] : [])];
+}
+
 /* Every field goal attempt with a spot on the floor. ESPN gives positions to the nearest foot, with the hoop at (25, 0). */
 const shotsIn = data => (data?.plays || []).filter(p => p.shootingPlay && p.pointsAttempted !== 1 && !/free throw/i.test(p.type?.text || '') && Math.abs(p.coordinate?.x) <= 60 && p.coordinate.y > -6 && p.coordinate.y <= 90)
   .map(p => ({ x: p.coordinate.x, y: p.coordinate.y, made: !!p.scoringPlay, three: p.pointsAttempted === 3 || (p.scoringPlay && p.scoreValue === 3) || /three point/i.test(p.text || ''), team: espnTeam(p.team?.id), player: String(p.participants?.[0]?.athlete?.id || ''), text: p.text }));
@@ -89,7 +103,7 @@ ${n ? `<table class="quarters"><thead><tr><th></th>${Array.from({ length: n }, (
 <p class="line"><span>${esc(dayName(localDate(new Date(g.date)), { weekday: 'long', month: 'long', day: 'numeric' }))}</span>${codes.map(c => `<a href="#team/${c}">${esc(teamNick(c))}</a>`).join('')}</p>${series ? `<p class="note">${esc(series.replace(/^series tied/i, 'Season series: tied'))}</p>` : ''}<p class="line">${makeButton('game', { id }, now === 'pre' ? 'Make a matchup graphic' : 'Make a score graphic')}${shareButton()}</p></section>
 ${now === 'pre' ? comingIn(codes, comp) : ''}
 ${recent.length ? `<section class="block"><h2 class="mid">Just happened</h2><ul class="plays">${recent.map(p => `<li style="${teamStyle(espnTeam(p.team?.id))}"><i>${esc(p.clock?.displayValue)}</i>${esc(p.text)}<b>${p.scoringPlay ? `${p.awayScore}-${p.homeScore}` : ''}</b></li>`).join('')}</ul></section>` : ''}
-${best ? `<section class="slide star short" style="${teamStyle(best.team)}">${img(logo(best.team), 'ghost')}${cutout(best)}<i class="rise"></i><div class="copy"><p class="kicker">${now === 'post' ? 'Top scorer' : 'Leading all scorers'}</p><a href="#savant/${esc(best.id)}">${headline(esc(best.name), { lines: 2, max: 150 })}</a><div class="stats">${bigStat(best.pts, 'Points')}${bigStat(best.reb, 'Rebounds')}${bigStat(best.ast, 'Assists')}${bigStat(best.fg, 'Shooting')}</div><p class="line">${makeButton('receipt', { id, who: best.id })}</p></div></section>` : ''}
+${best ? `<section class="slide star short" style="${teamStyle(best.team)}">${img(logo(best.team), 'ghost')}${cutout(best)}<i class="rise"></i><div class="copy"><p class="kicker">${now === 'post' ? 'Top scorer' : 'Leading all scorers'}</p><a href="#savant/${esc(best.id)}">${headline(esc(best.name), { lines: 2, max: 150 })}</a><div class="stats">${nightTop(best).map(([n, l]) => bigStat(n, l)).join('')}${goodShooting(best) ? bigStat(best.fg, 'Shooting') : ''}</div><p class="line">${makeButton('receipt', { id, who: best.id })}</p></div></section>` : ''}
 ${gameFlow(data, codes[0], codes[1])}${shotSection(data, codes)}${now === 'pre' ? '' : teamCompare(data, codes)}
 ${hurt.map(t => `<section class="block" style="${teamStyle(espnTeam(t.team.id))}"><h2 class="mid">${esc(teamNick(espnTeam(t.team.id)))} injuries</h2><ul class="hurt">${t.injuries.map(i => `<li><b>${esc(i.athlete?.displayName)}</b><i>${esc(i.status)}</i></li>`).join('')}</ul></section>`).join('')}
 ${box.filter(t => t.rows.some(r => !r.dnp)).map(t => `<section class="block box" style="${teamStyle(t.code)}"><h2 class="mid">${esc(teamNick(t.code))}</h2><p class="line">${makeButton('receipt', { id, team: t.code }, 'Make a player graphic')}</p><div class="table" tabindex="0"><table><thead><tr><th>Player</th>${t.labels.map(l => `<th>${esc(l)}</th>`).join('')}</tr></thead><tbody>${t.rows.filter(r => !r.dnp).map(r => `<tr><th><a href="#savant/${esc(r.id)}">${esc(r.short)}</a></th>${r.stats.map((v, i) => `<td class="${t.labels[i] === 'PTS' ? 'hot' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${t.rows.some(r => r.dnp) ? `<p class="note">Didn't play: ${t.rows.filter(r => r.dnp).map(r => esc(r.short)).join(', ')}</p>` : ''}</section>`).join('')}

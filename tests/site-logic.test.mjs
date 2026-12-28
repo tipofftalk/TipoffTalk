@@ -142,6 +142,18 @@ test('graphics: long names split at the first space, and shot totals add up', ()
   assert.equal(run("fileName('Luka Dončić-Last 5')"), 'tipofftalk-luka-doncic-last-5.png');
 });
 
+test('highlight graphics leave out bad numbers, and nothing mentions a February age cutoff', () => {
+  const cells = p => plain(run(`nightCells(${JSON.stringify(p)})`)).map(c => c.join(' '));
+  assert.deepEqual(cells({ fg: '13-23', three: '0-4', ft: '15-16', stl: '1', blk: '1', min: '40' }), ['13-23 field goals', '15-16 free throws', '40 minutes']);
+  assert.deepEqual(cells({ fg: '14-22', three: '4-8', ft: '8-9', stl: '0', blk: '0', min: '36' }), ['14-22 field goals', '4-8 threes', '8-9 free throws', '36 minutes']);
+  assert.deepEqual(cells({ fg: '6-21', three: '1-9', ft: '0-0', stl: '3', blk: '1', min: '38' }), ['3 steals', '1 block', '38 minutes']);
+  assert.deepEqual(cells({ fg: '5-20', three: '0-0', ft: '1-4', stl: '0', blk: '0', min: '30' }), ['30 minutes']);
+  assert.deepEqual(plain(run("nightTop({ pts: '28', reb: '9', ast: '0' })")), [['28', 'points'], ['9', 'rebounds']]);
+  assert.deepEqual(plain(run("seasonCells({ ts: 62.1, fgPct: 49.3, threePct: 29.9, spg: 2.1, bpg: 1, ftPct: 87.7 })")), [['62.1%', 'true shooting'], ['49.3%', 'field goals'], ['2.1', 'steals']]);
+  assert.deepEqual(plain(run("shotCells([{x:25,y:1,made:true},{x:2,y:3,made:false,three:true}], true)")), [['1-1', 'at the rim']]);
+  for (const f of ['player.js', 'graphics.js', 'savant.js', 'alltime.js', 'app.js', 'tools.js', 'cards.js']) assert.doesNotMatch(read(f), /Feb(ruary)? 1\b|Feb\. 1\b/, f);
+});
+
 /* Added after the ten-critic review */
 for (const text of ['Luka is not averaging 30 points', "Luka doesn't average 30 points", 'Luka has never scored 50', 'Luka scored 40 points last night', 'Luka has 36 points', 'Luka is averaging nearly 36 points', 'Luka leads the west in scoring', 'Luka averaged 33 points in december'])
   test('claim it should not guess at: ' + text, () => assert.ok(claim(text).problem, JSON.stringify(claim(text))));
