@@ -1,5 +1,7 @@
 // Turns JJNBA's openly licensed cap sheets (CC BY 4.0, https://jjnba.com/methodology/) into the
 // small file the trade machine and team pages use.
+import { checkPicks } from './pick-checks.mjs';
+
 const SOURCE = 'https://jjnba.com/data';
 const FILES = ['teams', 'summary', 'draft', 'exceptions'];
 const CODES = {
@@ -17,7 +19,7 @@ const newExtension = p => p.yos === 3 && p.s26 >= 4e6 && typeof p.s27 === 'numbe
 // 2026-27 amounts: https://overtheapron.com/blog/nba-salary-cap-2026-27. Trade deadline: NBA.com key dates.
 export const RULES = {
   season: '2026-27', cap: 164961000, tax: 200428000, apron1: 209015000, apron2: 221686000,
-  addOn: 9095709, cushion: 250000, deadline: '2027-02-11',
+  addOn: 9095709, cushion: 250000, start: '2026-10-20', end: '2027-04-11', deadline: '2027-02-11',
   // Minimum salaries by years of service, 0 to 10+. A two-year minimum deal in its second season pays last year's amount plus 5%.
   minimums: [1357763, 2185116, 2449421, 2537526, 2625628, 2845883, 3066144, 3286400, 3506660, 3524116, 3876529],
   minimumsYear2: [2150918, 2411088, 2497814, 2584537, 2801345, 3018158, 3234967, 3451780, 3468963, 3815861],
@@ -47,7 +49,13 @@ function player(p) {
   if (tr.veto) out.veto = true;
   if (tr.ntc) out.ntc = true;
   if (p.ng?.[0]) out.nonGuaranteed = true;
+  // How much of this season is promised to him whatever happens. The rest only counts for matching as he earns it (VII, 6(j)(6)).
+  if (number(p.gtd?.[0]) !== null && p.gtd[0] < out.salary) out.guaranteed = p.gtd[0];
   if (newExtension(p)) out.poison = true;
+  if (number(p.counts_in)) out.countsIn = p.counts_in;
+  // Teams that traded him away this season and can't get him back until it's over.
+  const notTo = (p.not_to || []).filter(x => CODES[x.team]).map(x => ({ team: CODES[x.team], until: x.until }));
+  if (notTo.length) out.notTo = notTo;
   return out;
 }
 
@@ -64,11 +72,11 @@ export function buildLeague({ teams, summary, draft, exceptions }) {
       players: t.players.map(player),
       ...(held[name]?.mle?.amount > 0 && { mle: { kind: kinds[held[name].mle.kind], amount: held[name].mle.amount } }),
       ...(held[name]?.bae?.amount > 0 && { bae: held[name].bae.amount }),
-      tpes: exceptions.tpes.filter(x => x.team === name && !x.expired).map(({ from, amount, expires }) => ({ from, amount, expires })),
+      tpes: exceptions.tpes.filter(x => x.team === name && !x.expired).map(({ from, amount, expires }) => ({ from, amount, expires, ...(t.spending_tools?.some?.(s => s.snt && s.source === `TPE (${from})`) && { signTrade: true }) })),
       picks: (draft[name] || []).map(p => ({ id: `${code}-${p.year}-${p.round}-${hash(p.desc)}`, year: p.year, round: p.round, desc: p.desc, status: p.tradeable || '' })),
     };
   }
-  return league;
+  return checkPicks(league);
 }
 
 export async function fetchLeague() {

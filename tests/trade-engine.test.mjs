@@ -256,3 +256,34 @@ test('short rosters are pointed out', () => {
   const L = latest(), out = L.teams.MIA.players.filter(p => !p.twoWay && !p.until).slice(0, 5).map(p => p.name), r = trade(L, [['MIA', 'BKN', ...out], ['BKN', 'MIA', 'Julius Randle']]);
   assert.match(text(r, 'MIA'), r.teams.MIA.roster < 12 ? /at least 12/ : /within two weeks/);
 });
+
+/* Seventy trades worked out by hand from the CBA, run against the real salaries of December 28, 2026. */
+const DEC28 = JSON.parse(read('./fixtures/league-2026-12-28.json'));
+const seventy = JSON.parse(read('./fixtures/seventy-trades.json'));
+const judge = n => { const t = seventy.find(x => x.n === n); return ctx.checkTrade(DEC28, { date: t.date, teams: t.teams, moves: t.moves }); };
+const words = r => [...r.notes, ...Object.values(r.teams).flatMap(t => t.lines)].map(l => l.text).join(' ');
+for (const t of seventy) test(`70 trades, #${t.n}: ${t.title}`, () => {
+  const r = ctx.checkTrade(DEC28, { date: t.date, teams: t.teams, moves: t.moves });
+  assert.equal(r.verdict, t.want, `${t.why} We said: ${words(r)}`);
+});
+test('the reasons given are the real reasons', () => {
+  assert.match(words(judge(12)), /came from a sign-and-trade/);
+  assert.match(words(judge(31)), /two seasons or less/);
+  assert.match(words(judge(50)), /traded Aaron Gordon away this season/);
+  assert.match(words(judge(56)), /Getting one back in this deal fixes that/);
+  assert.match(words(judge(58)), /is frozen because/);
+  assert.match(words(judge(61)), /only have the 2027 first if it lands 1 to 4/);
+  assert.match(words(judge(64)), /at least two others/);
+  assert.match(words(judge(69)), /Only about \$6\.4M of Duncan Robinson/);
+  for (const n of [1, 3, 27, 66]) assert.doesNotMatch(words(judge(n)), /give up their exceptions/);
+  for (const t of Object.values(judge(70).teams)) assert.equal(t.verdict, 'fails');
+});
+test('picks nobody owns any more are gone, and picks two teams claim are flagged', () => {
+  const has = (c, y, r, d) => DEC28.teams[c].picks.find(p => p.year === y && p.round === r && p.desc.startsWith(d));
+  assert.equal(has('MIL', 2031, 1, 'Own'), undefined); assert.equal(has('MIL', 2032, 1, 'Own'), undefined);
+  assert.ok(has('MIL', 2031, 1, 'MIA') && has('MIL', 2033, 1, 'Own'));
+  assert.ok(has('CHI', 2031, 2, 'NYK')); assert.equal(has('BKN', 2031, 2, 'NYK'), undefined);
+  assert.match(has('PHI', 2028, 2, 'MIL').desc, /BOS/);
+  const seen = {};
+  for (const [c, t] of Object.entries(DEC28.teams)) for (const p of t.picks) if (/^[A-Z]{3} \(Unprotected\)$/.test(p.desc) && !p.doubt) { const k = p.year + '-' + p.round + p.desc; assert.ok(!seen[k], `${k}: ${seen[k]} and ${c}`); seen[k] = c; }
+});

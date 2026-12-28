@@ -99,8 +99,8 @@ ${ready ? `<section class="verdict ${r.verdict}" id="verdict" aria-live="polite"
     : r ? `<div class="block"><p class="say">${esc(Object.values(r.teams).filter(t => t.verdict === 'empty').map(t => 'The ' + teamNick(t.code)).join(' and '))} still ${Object.values(r.teams).filter(t => t.verdict === 'empty').length > 1 ? 'have' : 'has'} to give and get something.</p></div>${more}`
     : n ? `<div class="block"><p class="say">${n < 2 ? 'Now pick who they trade with.' : 'Add what each team is sending.'}</p></div>${more}` : ''}
 ${savedTrades().length ? `<section class="block"><h2 class="mid">Your trades</h2><ul class="saved-trades">${savedTrades().map((t, i) => `<li><a href="${esc(t.hash)}">${esc(t.name)}</a><button data-forget="${i}" aria-label="Delete ${esc(t.name)}">✕</button></li>`).join('')}</ul><p class="note">Saved on this phone or computer only.</p></section>` : ''}
-<div class="block"><details><summary>How this works</summary><p>We check salary matching, cap space, trade exceptions, aprons, hard caps, how recently a player signed or was traded, trade bonuses, roster size, pick ownership, pick swaps and the Stepien rule. The rules come from the 2023 collective bargaining agreement. It's our reading, not an official NBA ruling.</p><p>We can't see everything. Unusual contract bonuses, unlisted pick protections and deals announced in the last few hours can change the answer.</p></details>
-<p class="note">Salaries and picks from <a href="https://jjnba.com/" target="_blank" rel="noopener noreferrer">JJNBA</a> by Jeremiah Thomas (CC BY 4.0), updated ${esc(TRADE_DAY(LEAGUE.asOf))}. <a href="https://nbpa.com/cba" target="_blank" rel="noopener noreferrer">Read the CBA</a>. We don't check cash or the trade exceptions a deal creates.</p></div>${moreLinks(['swaps', 'freeagents', 'moves'])}
+<div class="block"><details><summary>How this works</summary><p>We check salary matching, cap space, trade exceptions, aprons, hard caps, how recently a player signed or was traded, trade bonuses, players who can't go back to a team, roster size, pick ownership, pick swaps and the Stepien rule. The rules come from the 2023 collective bargaining agreement. It's our reading, not an official NBA ruling.</p><p>We can't see everything. Unusual contract bonuses, unlisted pick protections and deals announced in the last few hours can change the answer.</p></details>
+<p class="note">Salaries and picks from <a href="https://jjnba.com/" target="_blank" rel="noopener noreferrer">JJNBA</a> by Jeremiah Thomas (CC BY 4.0, with our pick corrections), updated ${esc(TRADE_DAY(LEAGUE.asOf))}. Picks double-checked with <a href="https://www.prosportstransactions.com/basketball/DraftTrades/Future/" target="_blank" rel="noopener noreferrer">Pro Sports Transactions</a>. <a href="https://nbpa.com/cba" target="_blank" rel="noopener noreferrer">Read the CBA</a>. We don't check cash or the trade exceptions a deal creates.</p></div>${moreLinks(['swaps', 'freeagents', 'moves'])}
 ${ready ? `<a class="verdict-bar ${r.verdict}" href="#verdict" data-jump="verdict"><b>${words[0]}</b><span>See why</span></a>` : ''}`;
 }
 
@@ -109,6 +109,8 @@ function chooseTeam() {
   dialog('Pick a team', `<div class="team-grid">${teams.filter(t => !TR.teams.includes(t[0])).map(t => `<button class="team-panel" data-add-team="${t[0]}" style="${teamStyle(t[0])}">${img(logo(t[0]), 'mark')}<b>${esc(teamShort(t[0]))}</b></button>`).join('')}</div>`);
 }
 function lockNote(p) {
+  const back = p.notTo?.find(x => TR.teams.includes(x.team) && x.until >= TR.date);
+  if (back) return `Can't go back to the ${teamNick(back.team)} this season`;
   if (p.until > TR.date) return `Can't be traded until ${TRADE_DAY(p.until)}`;
   const combine = combineDate(p, LEAGUE.rules);
   if (combine > TR.date) return `Just traded. Can't be combined with other salaries until ${TRADE_DAY(combine)}`;
@@ -123,7 +125,7 @@ function openSheet(code) {
   const list = TR.tab === 'swaps' ? t.picks.filter(p => p.round === 1).map(p => { const n = swapNote(p); return item('swap-' + p.id, 'data-pickswap', swapLabel(p), '', n, /^(Frozen|Tied|The )/.test(n)); }).join('') || '<li class="note">No first-round picks to swap.</li>'
     : TR.tab === 'players'
     ? [...t.players].sort((a, b) => !!a.twoWay - !!b.twoWay || b.salary - a.salary).map(p => item(p.id, 'data-player', p.name, p.twoWay ? 'Two-way' : millions(p.salary), [hurtOf(p.name)?.label, lockNote(p)].filter(Boolean).join('. '), p.until > TR.date)).join('')
-    : t.picks.map(p => item(p.id, 'data-pick', pickLabel(code, p), '', /^no/i.test(p.status) ? "Can't be traded right now" : p.status !== 'Yes' ? 'Has conditions' : '', /^no/i.test(p.status))).join('');
+    : t.picks.map(p => item(p.id, 'data-pick', pickLabel(code, p), '', p.doubt ? 'Pick lists disagree on who owns this' : /^no/i.test(p.status) ? "Can't be traded right now" : p.status !== 'Yes' ? 'Has conditions' : '', /^no/i.test(p.status))).join('');
   dialog(`${teamNick(code)} send`, `<div class="pick" role="group" aria-label="Show">${['players', 'picks', 'swaps'].map(x => `<button data-tab="${x}" aria-pressed="${x === TR.tab}">${x}</button>`).join('')}</div>${TR.tab === 'swaps' ? '<p class="note">The other team gets the right to trade firsts with them that year. They would only do it if this pick is better.</p>' : ''}<ul class="assets">${list}</ul><button class="done" id="sheet-done">Done</button>`, teamStyle(code));
 }
 function toggleAsset(kind, id) {
@@ -210,7 +212,7 @@ async function drawTradeGraphic(result) {
   x.fillStyle = '#050505'; x.fillRect(0, bandY, W, bandH);
   x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = 'italic 900 100px "Tipoff Stamp"'; x.fillText('MOCK TRADE*', W / 2, bandY + 98);
   x.font = '23px "Tipoff Label"'; x.letterSpacing = '3px'; x.fillStyle = 'rgba(255,255,255,.72)';
-  x.fillText({ works: '*WORKS UNDER THE CBA', fails: `*NOT LEGAL ON ${TRADE_DAY(result.date).toUpperCase()}`, check: '*LEGAL WITH CONDITIONS' }[result.verdict] + '  ·  @TIPOFFTALK', W / 2, bandY + 134); x.letterSpacing = '0px';
+  x.fillText({ works: '*SALARIES AND RULES CHECKED', fails: `*NOT LEGAL ON ${TRADE_DAY(result.date).toUpperCase()}`, check: '*LEGAL WITH CONDITIONS' }[result.verdict] + '  ·  @TIPOFFTALK', W / 2, bandY + 134); x.letterSpacing = '0px';
   if (mark) { const h = 150; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 12; x.drawImage(mark, 40, 32, h * mark.width / mark.height, h); x.shadowBlur = 0; }
   return canvas;
 }

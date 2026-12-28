@@ -40,14 +40,27 @@ function isMinimum(p, rules) {
 
 /* 8(g): a rookie extension signed but not started. Coming in, he counts as the average of this season and every new one. */
 function matchSalary(p) {
+  if (p.countsIn) return p.countsIn;
   if (!p.poison) return p.salary;
   const years = p.years.filter(Boolean); return Math.round(years.reduce((n, v) => n + v, 0) / years.length);
 }
-/* II, 7(f): a trade bonus can't push a player past his maximum salary. This is the most it could add this season. */
-function bonusUpTo(p, rules) {
+/* The part of this season's salary a player has already been paid. */
+function earnedShare(rules, date) {
+  const day = d => Date.parse(d + 'T12:00:00Z'); if (!rules.start || !date) return 0;
+  return Math.max(0, Math.min(1, (day(date) - day(rules.start)) / (day(rules.end) - day(rules.start))));
+}
+/* 6(j)(6): until January 8, money that isn't guaranteed only counts going out once he has earned it. */
+function outgoingSalary(p, rules, date) {
+  if (p.guaranteed === undefined || date >= `${rules.deadline.slice(0, 4)}-01-08`) return p.salary;
+  return Math.min(p.salary, Math.round(Math.max(p.guaranteed, p.salary * earnedShare(rules, date))));
+}
+/* XXIV, 2(a)(ii): the bonus is a share of what he still has to earn, not counting option years, spread over the seasons left.
+   II, 7(f): it can't push him past his maximum salary. This is the most it could add this season. */
+function bonusUpTo(p, rules, date) {
   if (!p.kicker) return 0;
+  const later = (p.years || []).slice(1).filter((v, i) => v && !p.options?.[i + 1]), left = p.salary * (1 - earnedShare(rules, date)) + later.reduce((n, v) => n + v, 0);
   const share = p.salary / rules.cap, top = !Number.isInteger(p.yos) || p.yos >= 10 ? .35 : p.yos >= 7 ? (share > .305 ? .35 : .3) : share > .255 ? .3 : .25;
-  return Math.max(0, Math.min(Math.round(p.salary * p.kicker), Math.floor(top * rules.cap) - p.salary));
+  return Math.max(0, Math.min(Math.round(left * p.kicker / (later.length + 1)), Math.floor(top * rules.cap) - p.salary));
 }
 
 function* tradeGroupings(items, canCombine) {
@@ -89,10 +102,12 @@ function findMatch({ team, outs, ins, after, date, rules, ignoreCombineRule, noR
   // 6(j)(1)(v): cap space. Replaces matching, so the combining rule does not apply.
   const room = team.capRoom + outs.reduce((n, p) => n + p.salary, 0);
   if (!noRoom && room > 0 && need <= room + (overFirst ? 0 : rules.cushion)) {
-    // 6(n)(2): using cap space can mean giving up exceptions, so an exception that already fits comes first.
+    // 6(n)(2): using cap space can mean giving up exceptions, so an ordinary match with no strings comes first.
     const spare = findMatch({ team, outs, ins, after, date, rules, ignoreCombineRule, noRoom: true });
-    if (spare && !spare.cap && spare.groups.length && spare.groups.every(g => g.kind === 'tpe')) return spare;
+    if (spare && !spare.cap && (spare.route === 'minimum' || (spare.route === 'match' && spare.groups.every(g => ['match', 'tpe'].includes(g.kind))))) return spare;
     const held = team.tpes.filter(x => x.expires >= date).reduce((n, x) => n + x.amount, 0) + (team.mle && team.mle.kind !== 'tax' ? team.mle.amount : 0) + (team.bae || 0);
+    // Nobody throws away big exceptions when an ordinary match only limits them to a line they're nowhere near.
+    if (held > room && spare?.route === 'match' && spare.groups.every(g => g.kind === 'match') && after < rules.tax) return spare;
     return { route: 'room', room, groups: [], cap: 0, gives: held > room ? held : 0 };
   }
 
@@ -101,8 +116,8 @@ function findMatch({ team, outs, ins, after, date, rules, ignoreCombineRule, noR
   if (!toMatch.length) return { route: 'minimum', groups: [], cap: 0 };
   const seasonEnd = `${rules.deadline.slice(0, 4)}-04-15`;
   const exceptions = team.tpes.filter(x => x.expires >= date).map(x => ({
-    kind: 'tpe', from: x.from, limit: x.amount + (overFirst ? 0 : rules.cushion), cap: x.expires < seasonEnd ? 1 : 0, // 2(e)(4) row F
-  }));
+    kind: 'tpe', from: x.from, limit: x.amount + (overFirst ? 0 : rules.cushion), cap: x.signTrade ? 2 : x.expires < seasonEnd ? 1 : 0, signTrade: x.signTrade, // 2(e)(4) rows F and J
+  })).filter(x => !(x.signTrade && overSecond));
   // 6(d), (e) and (g): since 2024-25 these can take in traded players, up to the exact amount, on contracts with few enough seasons left.
   // The taxpayer version in 6(f) can only sign players. Rows A and B: the first two lock a team under the first apron.
   // They shrink from January 10, but 6(n)(4) keeps the full amount for deals made by the deadline.
@@ -110,38 +125,42 @@ function findMatch({ team, outs, ins, after, date, rules, ignoreCombineRule, noR
   if (team.mle?.kind === 'room') exceptions.push({ kind: 'room', limit: team.mle.amount, seasons: 3, cap: 0 });
   if (team.bae) exceptions.push({ kind: 'bae', limit: team.bae, seasons: 2, cap: 1 });
   const budget = { steps: 400000 };
-  const senders = outs.filter(p => p.salary > 0);
+  const paid = p => p.out ?? p.salary, senders = outs.filter(p => paid(p) > 0);
 
   for (const level of ['plain', 'combined', 'expanded']) {
     if (level === 'combined' && overSecond) continue; // 2(e)(4) row H
     if (level === 'expanded' && overFirst) continue; // 2(e)(4) row E
     for (const groups of tradeGroupings(senders, p => level !== 'plain' && canCombine(p))) {
       const bins = groups.map(players => {
-        const out = players.reduce((n, p) => n + p.salary, 0);
+        const out = players.reduce((n, p) => n + paid(p), 0);
         const expanded = level === 'expanded';
         return { kind: 'match', players, out, expanded, limit: matchingLimit(out, rules, { expanded, overFirstApron: overFirst }) };
-      }).concat(exceptions.filter(x => !x.cap || level === 'expanded'));
+      }).concat(exceptions.filter(x => !x.cap || level === 'expanded' || (x.cap === 2 && level === 'combined')));
       if (bins.reduce((n, b) => n + b.limit, 0) < need && toMatch.length === ins.length) continue;
       const found = fitIncoming(toMatch, bins, budget);
       if (!found) continue;
       // Say plainly when a group only needed ordinary dollar-for-dollar matching.
       const usedGroups = found.map(b => (b.kind === 'match' && b.expanded && b.takes.reduce((n, p) => n + p.value, 0) <= matchingLimit(b.out, rules, { overFirstApron: overFirst }) ? { ...b, expanded: false } : b));
-      const cap = usedGroups.some(b => b.expanded || b.cap === 1) ? 1 : usedGroups.some(b => b.kind === 'match' && b.players.length > 1) ? 2 : 0;
+      const cap = usedGroups.some(b => b.expanded || b.cap === 1) ? 1 : usedGroups.some(b => b.cap === 2 || (b.kind === 'match' && b.players.length > 1)) ? 2 : 0;
       return { route: 'match', groups: usedGroups, cap };
     }
   }
   return budget.steps < 0 ? { route: 'unknown', groups: [], cap: 0 } : null;
 }
 
-/* Picks that might not turn into a first. "Unprotected" ones always do. */
-const FIRST_IF = /(?<!un)protected|conditional|fake|encumbered|\(\d|\bif\b/i;
+/* Will this really be a first-round pick? "Favorable of Own/PHI (Top-8 Protected)" is, because only Philadelphia's part is protected. */
+const pickShare = p => { const m = p.desc.match(/^(?:Own |[A-Z]{3} )?\((\d+)-(\d+)\)/) || p.desc.match(/^Own \(Top[- ]()(\d+) Protected/i); return m && [Number(m[1] || 1), Number(m[2])]; };
+function sureFirst(p) {
+  if (/fake|encumbered/i.test(p.desc + ' ' + p.status) || pickShare(p) || /\bif\b|\(protected \d/i.test(p.desc)) return false;
+  return /^(lesser|(least |second |most )?favorable) of .*\bown\b/i.test(p.desc) || !/(?<!un)protected|\(\d|\d-\d/i.test(p.desc);
+}
 
 /* NBA By-Laws ("Stepien rule"): a trade may not leave a team without a first in two straight future drafts. */
 function stepienProblem(before, after, firstYear) {
   const years = Array.from({ length: 7 }, (_, i) => firstYear + i);
   const state = picks => years.map(y => {
     const firsts = picks.filter(p => p.year === y && p.round === 1);
-    return !firsts.length ? 0 : firsts.every(p => FIRST_IF.test(p.desc + ' ' + p.status)) ? 1 : 2;
+    return !firsts.length ? 0 : firsts.some(sureFirst) ? 2 : 1;
   });
   const was = state(before), now = state(after);
   let result = null;
@@ -165,7 +184,7 @@ function swapLines(league, report, r) {
     else if (swapFrozen(s)) out.push(['fail', `The ${label} is frozen because they finished a season over the second apron. Frozen picks can't be swapped either.`, 'CBA VII, 2(f)(2)']);
     else if (swapLocked(s)) out.push(['fail', `The ${label} is already tied up in another deal, so it can't be swapped.`]);
     else if (/^no/i.test(s.status)) out.push(['check', `The ${label} is listed as untradeable. If that's only because of the two-draft rule, a swap is fine. If the pick is frozen or owed to someone, it isn't.`, 'NBA By-Laws, Stepien rule; CBA VII, 2(f)(2)']);
-    else if (s.status !== 'Yes' || FIRST_IF.test(s.desc)) out.push(['check', `The ${label} comes with conditions, so the swap may never happen.`]);
+    else if (s.status !== 'Yes' || !sureFirst(s)) out.push(['check', `The ${label} comes with conditions, so the swap may never happen.`]);
     else out.push(['info', `The ${them} can swap firsts with them in ${year}. They still pick in the first round either way.`]);
     if (r.swapsOut.filter(x => x.id === s.id).length > 1 && r.swapsOut.find(x => x.id === s.id) === s) out.push(['check', `Two teams would have swap rights on the ${label}. The deal has to say who goes first.`]);
   }
@@ -173,7 +192,7 @@ function swapLines(league, report, r) {
     const after = league.teams[r.code].picks.filter(p => !r.picksOut.some(x => x.id === p.id)).concat(r.picksIn).filter(p => p.year === s.year && p.round === 1);
     if (!after.length) out.push(['fail', `They won't have a ${s.year} first, so they'd have nothing to swap with.`]);
     else if (after.every(swapFrozen)) out.push(['fail', `Their own ${s.year} first is frozen because they finished a season over the second apron, so they can't swap it.`, 'CBA VII, 2(f)(2)']);
-    else if (after.every(p => FIRST_IF.test(p.desc + ' ' + p.status))) out.push(['check', `Their own ${s.year} first comes with conditions, so they may have nothing to swap with.`]);
+    else if (!after.some(sureFirst)) out.push(['check', `Their own ${s.year} first comes with conditions, so they may have nothing to swap with.`]);
     else if (after.every(p => /^no/i.test(p.status))) out.push(['check', `Their own ${s.year} first is tied up right now, so the swap may not be possible.`]);
   }
   return out;
@@ -186,7 +205,10 @@ function checkTrade(league, trade) {
   const say = (code, level, text, rule, big) => report[code].lines.push({ level, text, ...(rule && { rule }), ...(big && { big }) });
 
   if (trade.teams.length < 2) return { ...result, verdict: 'empty' };
-  if (date > rules.deadline) result.notes.push({ level: 'fail', text: `The trade deadline is ${TRADE_DAY(rules.deadline)}. No trades with this season's contracts after that.` });
+  if (date > rules.deadline) {
+    result.notes.push({ level: 'fail', text: `The trade deadline is ${TRADE_DAY(rules.deadline)}. No trades with this season's contracts after that.` });
+    for (const code of trade.teams) say(code, 'fail', `The deadline was ${TRADE_DAY(rules.deadline)}.`);
+  }
 
   for (const move of trade.moves) {
     const sender = league.teams[move.from], from = report[move.from], to = report[move.to];
@@ -212,6 +234,12 @@ function checkTrade(league, trade) {
     }
   }
 
+  // League rule, not in the public CBA: in a trade with three or more teams, each one has to deal with at least two others.
+  if (trade.teams.length > 2) for (const code of trade.teams) {
+    const with_ = [...new Set(trade.moves.filter(m => m.from === code || m.to === code).map(m => (m.from === code ? m.to : m.from)))];
+    if (with_.length === 1) say(code, 'fail', `They only deal with the ${league.teams[with_[0]].name}. In a trade this size, every team has to send or get something from at least two others.`, 'NBA rule for multi-team trades');
+  }
+
   for (const r of Object.values(report)) {
     const team = league.teams[r.code];
     if (!r.sends) { say(r.code, 'empty', 'Not sending anything yet.'); }
@@ -222,18 +250,20 @@ function checkTrade(league, trade) {
       if (p.ntc) say(r.code, 'check', `${p.name} has a no-trade clause, so he has to say yes.`);
       if (p.veto) say(r.code, 'check', `${p.name} can block any trade this season, so he has to say yes.`, 'CBA VII, 8(b)');
     }
+    for (const p of r.ins) if (p.notTo?.some(x => x.team === r.code && x.until >= date)) say(r.code, 'fail', `They traded ${p.name} away this season, so they can't get him back until next season.`, 'NBA rule on getting a player back', [p.name.split(' ').slice(1).join(' ') || p.name, "can't come back this season"]);
     for (const p of r.ins) if (p.poison) say(r.code, 'info', `${p.name} just signed a rookie extension, so he counts as about ${TRADE_DOLLARS(matchSalary(p))} coming in, not ${TRADE_DOLLARS(p.salary)}. That's the average of this season and the new deal.`, 'CBA VII, 8(g)');
 
-    const outSalary = r.outs.reduce((n, p) => n + (p.twoWay ? 0 : p.salary), 0);
+    for (const p of r.outs) p.out = outgoingSalary(p, rules, date);
+    const outSalary = r.outs.reduce((n, p) => n + (p.twoWay ? 0 : p.salary), 0), outCounts = r.outs.reduce((n, p) => n + (p.twoWay ? 0 : p.out), 0);
     const evaluate = (kickers, ignoreCombineRule, without) => {
-      const ins = r.ins.filter(p => !p.twoWay).map(p => { const bonus = kickers ? bonusUpTo(p, rules) : 0; return { ...p, real: p.salary + bonus, value: matchSalary(p) + bonus }; });
+      const ins = r.ins.filter(p => !p.twoWay).map(p => { const bonus = kickers ? bonusUpTo(p, rules, date) : 0; return { ...p, real: p.salary + bonus, value: matchSalary(p) + bonus }; });
       const inSalary = ins.reduce((n, p) => n + p.real, 0), counts = ins.reduce((n, p) => n + p.value, 0), after = team.apron - outSalary + inSalary;
       const line = { 1: rules.apron1, 2: rules.apron2 }[team.hardCap];
       const capped = line && after > line && inSalary > outSalary;
       const outs = r.outs.filter(p => !p.twoWay && p !== without);
       return { inSalary, counts, after, capped, line, match: capped ? null : findMatch({ team, outs, ins, after, date, rules, ignoreCombineRule }) };
     };
-    const kicked = r.ins.filter(p => bonusUpTo(p, rules) > 0);
+    const kicked = r.ins.filter(p => bonusUpTo(p, rules, date) > 0);
     let e = evaluate(true);
     if (!e.match && kicked.length) {
       const waived = evaluate(false);
@@ -244,9 +274,10 @@ function checkTrade(league, trade) {
     }
     const { inSalary, counts, after, match } = e;
     const money = TRADE_DOLLARS;
-    if (e.inSalary > r.ins.reduce((n, p) => n + (p.twoWay ? 0 : p.salary), 0)) for (const p of kicked) say(r.code, 'info', `${p.name}'s trade bonus could add up to ${money(bonusUpTo(p, rules))} this season, so that's counted here.`, 'CBA II, 7(f)');
+    if (e.inSalary > r.ins.reduce((n, p) => n + (p.twoWay ? 0 : p.salary), 0)) for (const p of kicked) say(r.code, 'info', `${p.name}'s trade bonus could add up to ${money(bonusUpTo(p, rules, date))} this season, so that's counted here.`, 'CBA II, 7(f)');
     // Only worth a warning when the deal needs that salary to match.
-    if (match) for (const p of r.outs) if (p.nonGuaranteed && !p.twoWay && date < `${rules.deadline.slice(0, 4)}-01-08` && !evaluate(true, false, p).match) say(r.code, 'check', `${p.name}'s salary isn't fully guaranteed, so less of it may count for matching.`, 'CBA VII, 6(j)(6)');
+    for (const p of r.outs) if (!p.twoWay && p.salary - p.out > 5e5) say(r.code, 'info', `Only about ${money(p.out)} of ${p.name}'s ${money(p.salary)} counts for matching until Jan 8, because the rest isn't guaranteed yet.`, 'CBA VII, 6(j)(6)');
+    if (match) for (const p of r.outs) if (p.nonGuaranteed && p.guaranteed === undefined && !p.twoWay && date < `${rules.deadline.slice(0, 4)}-01-08` && !evaluate(true, false, p).match) say(r.code, 'check', `${p.name}'s salary isn't fully guaranteed, so less of it may count for matching.`, 'CBA VII, 6(j)(6)');
 
     if (e.capped) {
       say(r.code, 'fail', `Hard capped at ${money(e.line)}. This trade would put them at ${money(after)}${Math.abs(team.apron - team.tax) > 50000 ? ' once possible bonuses are counted' : ''}, which is ${money(after - e.line)} too much.`, 'CBA VII, 2(e)', [money(after - e.line), 'over their hard cap']);
@@ -258,21 +289,25 @@ function checkTrade(league, trade) {
         say(r.code, 'fail', `${locked.map(p => `${p.name} can't be combined with other salaries until ${TRADE_DAY(combineDate(p, rules))}`).join('. ')}. ${locked.length > 1 ? 'They were' : 'He was'} just traded, and this deal needs those salaries added together.`, 'CBA VII, 6(j)(4)');
       } else if (after > rules.apron2 && r.outs.length > 1 && inSalary <= outSalary) {
         say(r.code, 'fail', `They'd finish above the second apron (${money(rules.apron2)}), and teams up there can't add salaries together to match.`, 'CBA VII, 2(e) row H');
-      } else if (!outSalary && over && team.tpes.some(x => x.expires >= date && x.amount >= counts)) {
+      } else if (!outSalary && over && team.tpes.some(x => x.expires >= date && !x.signTrade && x.amount >= counts)) {
         say(r.code, 'fail', `They have a trade exception big enough, but they'd finish above the first apron (${money(rules.apron1)}), and teams up there can't use an older one.`, 'CBA VII, 2(e) row F');
+      } else if (!outSalary && team.bae >= counts && r.ins.some(p => p.years?.filter(Boolean).length > 2)) {
+        say(r.code, 'fail', `Their bi-annual exception (${money(team.bae)}) is big enough, but it only takes contracts with two seasons or less left.`, 'CBA VII, 6(d)(2)');
+      } else if (after > rules.apron2 && team.tpes.some(x => x.signTrade && x.expires >= date && x.amount + rules.cushion >= counts)) {
+        say(r.code, 'fail', `They have an exception big enough, but it came from a sign-and-trade. Using it means staying under the second apron (${money(rules.apron2)}), and they'd finish at ${money(after)}.`, 'CBA VII, 2(e) row J', [money(after - rules.apron2), 'over the second apron']);
       } else if (!outSalary) {
         say(r.code, 'fail', `They're taking on ${money(counts)} without sending salary back, and they don't have the cap space or an exception big enough.`, 'CBA VII, 6(j)');
       } else if (over) {
-        say(r.code, 'fail', `They'd finish above the first apron (${money(rules.apron1)}), so they can't take back more than they send. They send ${money(outSalary)} and get ${money(counts)}.`, 'CBA VII, 2(e) row E', [money(counts - outSalary), 'more than they send out']);
+        say(r.code, 'fail', `They'd finish above the first apron (${money(rules.apron1)}), so they can't take back more than they send. They send ${money(outCounts)} and get ${money(counts)}.`, 'CBA VII, 2(e) row E', [money(counts - outCounts), 'more than they send out']);
       } else {
-        const limit = matchingLimit(outSalary, rules, { expanded: true });
-        say(r.code, 'fail', counts > limit ? `Salaries don't match. For ${money(outSalary)} going out they can take back up to ${money(limit)}, and this is ${money(counts)}.` : `Salaries don't match. The players coming in don't fit any legal split of the ${money(outSalary)} going out.`, 'CBA VII, 6(j)(1)', counts > limit ? [money(counts - limit), 'too much coming back'] : null);
+        const limit = matchingLimit(outCounts, rules, { expanded: true });
+        say(r.code, 'fail', counts > limit ? `Salaries don't match. For ${money(outCounts)} going out they can take back up to ${money(limit)}, and this is ${money(counts)}.` : `Salaries don't match. The players coming in don't fit any legal split of the ${money(outCounts)} going out.`, 'CBA VII, 6(j)(1)', counts > limit ? [money(counts - limit), 'too much coming back'] : null);
       }
     } else if (match.route === 'unknown') {
       say(r.code, 'check', 'This one has too many moving parts for us to check every way to match the salaries.');
     } else if (match.route === 'room') {
       say(r.code, 'pass', `Has the cap space. After sending ${money(outSalary)} they have ${money(match.room)} of room for ${money(counts)}, so salaries don't need to match.`, 'CBA VII, 6(j)(1)(v)');
-      if (match.gives) say(r.code, 'info', `Using cap space means giving up their exceptions (${money(match.gives)} worth).`, 'CBA VII, 6(n)(2)');
+      if (match.gives) say(r.code, 'info', `They'd be using cap space, so they'd have to give up their exceptions (${money(match.gives)} worth).`, 'CBA VII, 6(n)(2)');
     } else if (match.route === 'minimum') {
       say(r.code, 'pass', 'Only taking back minimum contracts, which never need matching salary.', 'CBA VII, 6(i)');
     } else if (match.route === 'match') {
@@ -304,7 +339,18 @@ function checkTrade(league, trade) {
 
     for (const p of r.picksOut) {
       const label = `${p.year} ${p.round === 1 ? '1st' : '2nd'} (${p.desc})`;
-      if (/^no/i.test(p.status)) say(r.code, 'fail', `The ${label} can't be traded right now. It's frozen, already owed or tied up in another deal.`);
+      const share = pickShare(p), plainNo = /^no/i.test(p.status) && p.round === 1 && /^own$/i.test(p.desc.trim());
+      if (p.doubt) say(r.code, 'check', `Our two pick lists don't agree on who owns the ${label}. Check it before you post this.`);
+      if (swapFrozen(p)) say(r.code, 'fail', `The ${label} is frozen because they finished a season over the second apron.`, 'CBA VII, 2(f)(2)');
+      else if (plainNo) {
+        const keep = team.picks.filter(x => !r.picksOut.includes(x)).concat(r.picksIn), first = Number(rules.deadline.slice(0, 4));
+        const now = stepienProblem(team.picks, keep, first), alone = stepienProblem(team.picks, team.picks.filter(x => x !== p), first);
+        if (now?.level === 'check') say(r.code, 'fail', `The ${label} can't be traded right now. They might not have a first-round pick in ${now.years.join(' or ')} without it.`, 'NBA By-Laws, Stepien rule');
+        else if (!now && alone) say(r.code, 'info', `The ${label} is normally locked, because teams can't go two straight drafts without a first. Getting one back in this deal fixes that.`, 'NBA By-Laws, Stepien rule');
+        else if (!now) say(r.code, 'check', `The ${label} is listed as untradeable, and our source doesn't say why.`);
+      } else if (/^no/i.test(p.status)) say(r.code, 'fail', `The ${label} can't be traded right now. It's already tied up in another deal.`);
+      else if (share) say(r.code, 'check', `They only have the ${p.year} ${p.round === 1 ? 'first' : 'second'} if it lands ${share[0] === share[1] ? share[0] : `${share[0]} to ${share[1]}`}. Another team gets it otherwise.`);
+      else if (/\bunless\b|\bif\b/.test(p.desc)) say(r.code, 'check', `The ${label} has a string attached, so they may not end up with it.`);
       else if (p.status !== 'Yes') say(r.code, 'check', `The ${label} comes with conditions, so it may never turn into a real pick.`);
     }
     for (const l of swapLines(league, report, r)) say(r.code, ...l);
