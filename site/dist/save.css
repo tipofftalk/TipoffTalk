@@ -8,3 +8,5 @@
 .hold-out { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 18px; margin-top: 12px; } .hold-out .make { flex: 1 1 auto; max-width: 460px; padding: 0 12px; text-align: center; }
 .hold-out .plain { min-height: 52px; font: 19px var(--tipoff-label); text-transform: uppercase; }
 #hold-say { text-align: center; margin: 4px auto 0; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+/* A phone on its side is too short for all of it, so it scrolls. */
+@media (max-height: 480px) { #hold[open] { display: block; overflow-y: auto; } .hold-pic { height: 74vh; } }
