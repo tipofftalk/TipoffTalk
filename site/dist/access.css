@@ -13,3 +13,4 @@
 .outs { margin-top: 34px; } .outs h3 { display: flex; align-items: center; gap: 12px; font: 22px/1 var(--tipoff-label); text-transform: uppercase; } .outs h4 { font: 18px/1 var(--tipoff-label); text-transform: uppercase; color: #ffc61a; margin-top: 18px; }
 .outs .hurt { margin-top: 6px; } .outs .hurt li { padding: 8px 0 10px; } .outs .say { margin-top: 10px; }
 @media (min-width: 760px) { .both-outs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 70px; } .outs .hurt { display: block; } }
+@media (max-width: 759px) { .toolbar.sav-finder { margin: 20px 0 8px; } }
