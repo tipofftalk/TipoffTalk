@@ -81,8 +81,11 @@ function faceSpots(images, words) {
 }
 
 /* On the pages: tells the style sheet where the head is, for the photos that have words right beside or under them. Unmeasured photos keep the plain position. */
-if (typeof document !== 'undefined') document.addEventListener('load', e => {
+if (typeof document !== 'undefined') document.addEventListener('load', async e => {
   const i = e.target; if (!i.matches?.('.pl-top > .cutout, .pl-age .cutout')) return;
-  const f = facePlace(i); i.classList.toggle('placed', f.sure);
-  if (f.sure) for (const [name, v] of [['chin', f.chin], ['wide', f.right - f.left], ['mid', (f.left + f.right) / 2]]) i.style.setProperty('--' + name, v.toFixed(3));
+  let f = facePlace(i);
+  // ESPN lets us read its photos, but only if we ask for them that way
+  if (!f.sure && /espncdn/.test(i.currentSrc)) { const src = i.currentSrc, copy = new Image(); copy.crossOrigin = 'anonymous'; copy.src = src; try { await copy.decode(); } catch { return; } if (i.currentSrc !== src) return; f = facePlace(copy); }
+  i.classList.toggle('placed', f.sure);
+  if (f.sure) for (const [name, v] of [['zoom', faceZoom(i, f)], ['chin', f.chin], ['wide', f.right - f.left], ['mid', (f.left + f.right) / 2]]) i.style.setProperty('--' + name, v.toFixed(3));
 }, true);

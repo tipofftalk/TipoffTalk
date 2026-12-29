@@ -97,6 +97,22 @@ function checkCard(seen, wide) {
   return out;
 }
 
+/* The same graphic at Story size (see stories.js): nothing may sit under Instagram's own buttons, or get too small to read. */
+function checkStory(seen, spot = storyPlace(seen)) {
+  const out = []; for (const [o, top, bottom] of storyThings(seen)) {
+    const name = o.what === 'text' ? `"${o.words.trim()}"` : o.what === 'mark' ? 'Our own logo' : o.what === 'logo' ? `The ${o.name || 'team'} logo` : "A player's face", a = spot.y + top * spot.s, b = spot.y + bottom * spot.s;
+    if (a < STORY.TOP - 2 || b > STORY.BOTTOM + 2) out.push({ type: 'story', says: `${name} is under Instagram's buttons at the ${a < STORY.TOP - 2 ? 'top' : 'bottom'} of the Story.` });
+    if (o.what === 'text' && o.size * spot.s < 24) out.push({ type: 'story', says: `${name} is too small to read on the Story.` });
+  }
+  return out;
+}
+
+/* The Story of a finished graphic, looked over first. Trades draw themselves and come with no list, so stories.js keeps the whole trade in the clear. */
+function checkedStory(canvas) {
+  if (CHECK.on && checkStory(canvas.seen).length) throw Object.assign(new Error("This one doesn't fit a Story. Use the post size."), { friendly: true });
+  return storyCard(canvas);
+}
+
 /* The same drawing tools with every word about an eighth smaller, for the second try. */
 function smallerKit(k) {
   const fit = k.fit, done = new Set();
@@ -107,7 +123,7 @@ function smallerKit(k) {
 async function checkedCard(paint) {
   const draw = async smaller => {
     let list; const watched = k => { list = watchCard(k.x); return paint(smaller ? smallerKit(k) : k); }; watched.watched = true;
-    const canvas = await newCard(watched); let problems = []; try { problems = checkCard(list(), paint.wide); } catch (e) { console.warn('Graphic check failed', e); } return { canvas, problems };
+    const canvas = await newCard(watched); let problems = []; try { problems = checkCard(canvas.seen = list(), paint.wide); } catch (e) { console.warn('Graphic check failed', e); } return { canvas, problems };
   };
   const bad = d => d.problems.filter(p => CANT_POST.includes(p.type)).length * 100 + d.problems.length;
   let best = await draw(false); CHECK.last = best.problems;
