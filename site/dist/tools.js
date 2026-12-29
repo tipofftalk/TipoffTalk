@@ -51,7 +51,7 @@ function awardRows() {
 async function loadCounted() {
   if (TOOL.counting) return; TOOL.counting = true;
   const got = {}, list = awardRows().map(r => r.p);
-  for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(async p => { try { got[p.id] = awardGames(await fetchLog(p.id, 2027, p.team)); } catch {} }));
+  for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(async p => { try { got[p.id] = awardGames(await fetchLog(p.id, SEASON, p.team)); } catch {} }));
   TOOL.counted = got; if (state.page === 'awards') render();
 }
 function awardsPage() {
@@ -88,16 +88,16 @@ function playoffsPage() {
 /* Free agents */
 function freeRows() {
   const all = Object.entries(LEAGUE.teams).flatMap(([code, t]) => t.players.filter(p => !p.twoWay && p.salary).map(p => ({ ...p, code })));
-  const kind = p => (p.free?.year === 2027 ? (p.free.type === 'RFA' ? 'restricted' : 'open') : ['player', 'team', 'mutual'].includes(p.options[1]) ? p.options[1] : '');
+  const kind = p => (p.free?.year === capYear() ? (p.free.type === 'RFA' ? 'restricted' : 'open') : ['player', 'team', 'mutual'].includes(p.options[1]) ? p.options[1] : '');
   return all.map(p => ({ ...p, kind: kind(p) })).filter(p => p.kind && (TOOL.free === 'all' || TOOL.free === p.kind) && (!TOOL.freeTeam || TOOL.freeTeam === p.code)).sort((a, b) => b.salary - a.salary);
 }
 const FREE_KINDS = { open: 'Contract is up', restricted: 'Restricted', player: 'Player option', team: 'Team option', mutual: 'Mutual option' };
 function freeAgentsPage() {
   if (!LEAGUE) return pageTop('Free agents', leagueWait('Loading contracts'));
   const rows = freeRows(), books = Object.entries(LEAGUE.teams).map(([code, t]) => ({ code, v: t.players.reduce((n, p) => n + (p.years[1] || 0), 0) })).sort((a, b) => a.v - b.v), max = Math.max(...books.map(b => b.v));
-  return `${pageTop('Free agents', `<p class="say">Summer 2027. Biggest salaries first.</p><div class="pick scroll" data-keep="free" role="group" aria-label="Type">${[['all', 'Everyone'], ...Object.entries(FREE_KINDS)].map(([v, l]) => `<button data-free="${v}" aria-pressed="${v === TOOL.free}">${l}</button>`).join('')}</div><label class="solo">Team <select id="free-team"><option value="">All teams</option>${teams.map(t => `<option value="${t[0]}" ${t[0] === TOOL.freeTeam ? 'selected' : ''}>${esc(t[1])}</option>`).join('')}</select></label>`)}
+  return `${pageTop('Free agents', `<p class="say">Summer ${capYear()}. Biggest salaries first.</p><div class="pick scroll" data-keep="free" role="group" aria-label="Type">${[['all', 'Everyone'], ...Object.entries(FREE_KINDS)].map(([v, l]) => `<button data-free="${v}" aria-pressed="${v === TOOL.free}">${l}</button>`).join('')}</div><label class="solo">Team <select id="free-team"><option value="">All teams</option>${teams.map(t => `<option value="${t[0]}" ${t[0] === TOOL.freeTeam ? 'selected' : ''}>${esc(t[1])}</option>`).join('')}</select></label>`)}
 ${rows.length ? `<ol class="ranks">${rows.slice(0, 40).map(p => { const s = statsOf(p.name); return manRow({ code: p.code, name: p.name, p: { ...p, head: s?.head }, value: millions(p.salary), small: `${FREE_KINDS[p.kind]}${p.kind !== 'open' && p.years[1] ? `, ${millions(p.years[1])}` : ''}${s ? `. ${savFmt(s.ppg)} points` : ''}`, href: s && '#savant/' + s.id }); }).join('')}</ol><div class="block"><p class="line">${makeButton('freeagents')}</p></div>${rows.length > 40 ? `<p class="note block">Showing the 40 biggest of ${rows.length}.</p>` : ''}` : empty('Nobody', 'No player fits that.')}
-<section class="block"><h2 class="mid">Already spent</h2><p class="say">Salaries on the books for 2027-28, lowest first.</p><ul class="bars">${books.map(b => `<li style="${teamStyle(b.code)};--w:${(b.v / max * 100).toFixed(1)}%"><b><a href="#team/${b.code}">${esc(teamNick(b.code))}</a></b><span>${millions(b.v)}</span></li>`).join('')}</ul><p class="note">Options are counted as picked up. New signings, cap holds and draft picks aren't in here. The 2027-28 salary cap isn't set yet, so this isn't cap space.</p></section>${jjCredit()}`;
+<section class="block"><h2 class="mid">Already spent</h2><p class="say">Salaries on the books for ${seasonName(capYear() + 1)}, lowest first.</p><ul class="bars">${books.map(b => `<li style="${teamStyle(b.code)};--w:${(b.v / max * 100).toFixed(1)}%"><b><a href="#team/${b.code}">${esc(teamNick(b.code))}</a></b><span>${millions(b.v)}</span></li>`).join('')}</ul><p class="note">Options are counted as picked up. New signings, cap holds and draft picks aren't in here. The ${seasonName(capYear() + 1)} salary cap isn't set yet, so this isn't cap space.</p></section>${jjCredit()}`;
 }
 
 /* Straight-up swaps, checked one by one with the trade engine */
@@ -150,7 +150,7 @@ async function runClaim(text) {
   if (c.problem) TOOL.verdict = c;
   else {
     let rows;
-    if (claimNeedsLog(c)) { TOOL.verdict = { wait: true }; render(); try { rows = await fetchLog(c.player.id, 2027, c.player.team); } catch {} }
+    if (claimNeedsLog(c)) { TOOL.verdict = { wait: true }; render(); try { rows = await fetchLog(c.player.id, SEASON, c.player.team); } catch {} }
     TOOL.verdict = { player: c.player, ...checkClaim(c, { rows, pool: claimPool(c) }) };
   }
   if (state.page === 'check') { render(); $('#claim-answer').scrollIntoView({ behavior: 'smooth' }); }

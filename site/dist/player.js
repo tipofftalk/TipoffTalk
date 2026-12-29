@@ -33,7 +33,7 @@ function splitSection(p) {
 function awardGames(rows) { const g = rows.filter(r => r.played); return g.filter(r => r.mins >= 20).length + Math.min(2, g.filter(r => r.mins >= 15 && r.mins < 20).length); }
 function gamesLeft(code) { const s = state.standings?.[code]; return s ? 82 - Number(s.wins) - Number(s.losses) : null; }
 function awardLine(p) {
-  const rows = SAV.year === 2027 && currentLog(p.id), left = gamesLeft(p.team);
+  const rows = SAV.year === SEASON && currentLog(p.id), left = gamesLeft(p.team);
   if (!rows || left === null || p.mpg < 15) return '';
   const counted = awardGames(rows), spare = counted + left - 65;
   return `<section class="block"><h2 class="mid">The 65-game rule</h2><div class="mega"><b>${spare < 0 ? 'Out' : spare}</b><small>${spare < 0 ? 'of the running<br>for awards' : `more ${spare === 1 ? 'miss' : 'misses'}<br>allowed`}</small></div><p class="note">${counted} of ${rows.filter(r => r.played).length} games count so far. MVP and All-NBA need 65 games of 20 minutes or more, and two games of 15 to 20 minutes can count. Season-ending injuries have a separate rule at 62 games. <a href="#awards">See everyone</a></p></section>`;

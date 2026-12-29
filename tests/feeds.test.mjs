@@ -46,3 +46,17 @@ test('a player with no salary is never judged as $0', () => {
   const r = plain(ctx.checkTrade(L, { date: '2026-12-28', teams: ['DAL', 'LAL'], moves: [{ player: from.id, from: 'DAL', to: 'LAL' }, { player: to.id, from: 'LAL', to: 'DAL' }] }));
   assert.equal(r.verdict, 'unknown'); assert.deepEqual(r.blank, [from.name]);
 });
+
+/* The site's own scripts, in a pretend browser */
+const noop = () => {}, store = new Map();
+const site = vm.createContext({ document: { addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, body: { classList: { contains: () => false } }, fonts: { ready: { then: noop } } }, addEventListener: noop, requestAnimationFrame: noop, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, Intl, URL, console, AbortController, setTimeout, clearTimeout, queueMicrotask: noop, location: { hash: '' }, history: { state: null, replaceState: noop } });
+const run = code => vm.runInContext(code, site);
+run(read('core.js'));
+
+/* 5. The season */
+test('the season year is set in one place and turns over on opening night', () => {
+  assert.deepEqual(plain(run("['2026-10-19','2026-10-20','2027-01-01','2027-06-30','2027-10-19','2027-10-20'].map(seasonYear)")), [2026, 2027, 2027, 2027, 2027, 2028]);
+  assert.equal(run('seasonName(2027)'), '2026-27'); assert.equal(run('seasonName(2100)'), '2099-00');
+  for (const f of ['alltime', 'app', 'desk', 'game', 'graphics', 'player', 'savant', 'team', 'tools', 'minimums']) assert.doesNotMatch(read(f + '.js').replace(/\/\*[\s\S]*?\*\/|\/\/ .*/g, ''), /\b20(2[6-9]|3\d)\b/, f);
+});
+test('contract years follow the salary file, not the calendar', () => { run("LEAGUE = { rules: { season: '2026-27' } }"); assert.equal(run('capYear()'), 2027); run('LEAGUE = null'); });

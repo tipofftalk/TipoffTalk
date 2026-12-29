@@ -1,7 +1,7 @@
 /* "Make a graphic": one button, one preview, everywhere on the site.
    makeButton('form', { id, pick: 'last5' }) puts a button on a page. GRAPHICS.form says what that graphic shows. */
 const miss = text => Object.assign(new Error(text), { friendly: true });
-const NOW_YEAR = 2027, ESPN_LINE = 'Stats: ESPN  ·  @tipofftalk';
+const NOW_YEAR = SEASON, ESPN_LINE = 'Stats: ESPN  ·  @tipofftalk';
 const makeButton = (kind, args = {}, label = 'Make a graphic') => `<button class="make" data-make="${esc(kind)}" data-args="${esc(JSON.stringify(args))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>${esc(label)}</button>`;
 const shareButton = () => '<button data-share>Share</button>';
 const signedPlace = (me, them) => `${me.home ? 'vs' : 'at'} ${teamShort(them.code)}`;
@@ -74,7 +74,7 @@ const GRAPHICS = {
     return { name: `${p.name}-career-${stat[1]}`, heads: h, set: playerSet({ id, y }), options: [['key', stat[0], CAREER_STATS]], paint: seasonsCard(p.all ? eraPlayer(p) : p, { big: savFmt(best[stat[0]], /Pct/.test(stat[0])), words: [h.head === plain ? (best.year === NOW_YEAR ? 'career best so far' : 'career best') : plain, best.label], title: h.head, cols: list.map(s => ({ label: `'${String(s.year).slice(-2)}`, value: s[stat[0]], peak: s === best })), note: ESPN_LINE }) };
   },
   contract(a) {
-    const { id, y } = a, p = cardPlayer({ id, y }), c = leaguePlayer(p.name), list = needRows((c?.years || []).map((v, i) => [NOW_YEAR - 1 + i, v, c.options[i]]).filter(r => r[1]), "We don't have a contract for him.").slice(0, 5);
+    const { id, y } = a, p = cardPlayer({ id, y }), c = leaguePlayer(p.name), list = needRows((c?.years || []).map((v, i) => [capYear() - 1 + i, v, c.options[i]]).filter(r => r[1]), "We don't have a contract for him.").slice(0, 5);
     const cells = list.map(([yr, v, o]) => [millions(v), `${yr}-${String(yr + 1).slice(-2)}`, o ? `${o} option` : '']);
     const h = pickHead(a, HEADS.contract(p, list), 'His contract');
     return { name: `${p.name}-contract`, set: playerSet({ id, y }), heads: h, paint: playerCard(p, { title: h.head, rows: cells.length > 1 ? [[[millions(list.reduce((n, r) => n + r[1], 0)), 'total'], [list.length, 'years']], cells] : [cells], note: 'Salaries: JJNBA (CC BY 4.0)  ·  @tipofftalk' }) };
@@ -170,7 +170,7 @@ const GRAPHICS = {
   },
   freeagents() {
     const rows = needRows(freeRows().slice(0, 10), 'No player fits that.');
-    return { name: 'free-agents-2027', paint: listCard({ title: 'Could be free', sub: `Summer 2027, with this year's salary${TOOL.freeTeam ? `, ${teamNick(TOOL.freeTeam)}` : ''}`, rows: rows.map(p => ({ code: p.code, name: p.name, value: millions(p.salary), small: FREE_KINDS[p.kind], p: { head: statsOf(p.name)?.head } })), note: `Options can still be picked up. JJNBA (CC BY 4.0), ${TRADE_DAY(LEAGUE.asOf)}  ·  @tipofftalk` }) };
+    return { name: `free-agents-${capYear()}`, paint: listCard({ title: 'Could be free', sub: `Summer ${capYear()}, with this year's salary${TOOL.freeTeam ? `, ${teamNick(TOOL.freeTeam)}` : ''}`, rows: rows.map(p => ({ code: p.code, name: p.name, value: millions(p.salary), small: FREE_KINDS[p.kind], p: { head: statsOf(p.name)?.head } })), note: `Options can still be picked up. JJNBA (CC BY 4.0), ${TRADE_DAY(LEAGUE.asOf)}  ·  @tipofftalk` }) };
   },
   claim() {
     const v = TOOL.verdict; if (!v?.player || v.problem) throw miss('Check a claim first.');

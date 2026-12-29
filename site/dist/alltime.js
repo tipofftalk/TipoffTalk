@@ -8,7 +8,7 @@ const careerSpan = (first, last, active) => `${first - 1} to ${active ? 'now' : 
 const T_KEYS = ['gp', 'mins', 'fgm', 'fga', 'threeM', 'threeA', 'ftm', 'fta', 'reb', 'ast', 'stl', 'blk', 'to', 'pts'];
 
 function allTimePlayer(r, now) {
-  const active = r.last >= 2027 || !!now, team = (active && now?.team && teamData(now.team) ? now.team : r.team);
+  const active = r.last >= SEASON || !!now, team = (active && now?.team && teamData(now.team) ? now.team : r.team);
   const p = { id: r.id, name: r.name, position: r.pos || '-', team, nick: team === r.team && r.tn || teamShort(team), oldTeam: team === r.team && !!r.tn, teamName: `${r.tn || ''} ${teamData(team)?.[1] || team}`.trim(), all: true, active, nba: r.nba || 0, span: careerSpan(r.first, r.last, active), head: r.nba ? nbaTile(r.nba) : r.h ? `https://a.espncdn.com/i/headshots/nba/players/full/${r.id}.png` : '', head2: r.nba && r.h ? `https://a.espncdn.com/i/headshots/nba/players/full/${r.id}.png` : '' };
   if (r.t) {
     T_KEYS.forEach((k, i) => { p[k] = r.t[i] + (now && Number.isFinite(now[k]) ? now[k] : 0); });
@@ -45,8 +45,8 @@ function savScope(all) {
     Object.assign(SAV, { year: 'all', season: 'Career', data: ALL_TIME.players || [], status: ALL_TIME.players ? 'ready' : 'loading' });
     if (ALL_TIME.players) allTimeDefaults(); else loadAllTime();
   } else {
-    Object.assign(SAV, { year: 2027, season: SAV.currentSeason, data: SAV.currentData, status: SAV.currentData.length ? 'ready' : 'loading' });
-    if (!SAV.currentData.length) refreshSavant(2027);
+    Object.assign(SAV, { year: SEASON, season: SAV.currentSeason, data: SAV.currentData, status: SAV.currentData.length ? 'ready' : 'loading' });
+    if (!SAV.currentData.length) refreshSavant(SEASON);
     else { if (!savPlayer(SAV.player)) SAV.player = savDefault().id; if (!savPlayer(SAV.opponent) || SAV.opponent === SAV.player) SAV.opponent = SAV.data.find(p => p.id !== SAV.player).id; }
   }
 }

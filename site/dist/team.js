@@ -6,8 +6,8 @@ async function loadTeam(code) {
   page.at = Date.now();
   const get = async (key, url, pick) => { try { page[key] = pick(await fetchJSON(url)); } catch { page[key] ??= null; page[key + 'Down'] = true; } };
   await Promise.all([
-    get('games', `${api}/teams/${t[3]}/schedule?season=2027&seasontype=2`, d => (d.events || []).filter(g => !calledOff(g))),
-    get('ranks', 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byteam?season=2027&seasontype=2&limit=30', d => teamRanks(d)[t[3]] || []),
+    get('games', `${api}/teams/${t[3]}/schedule?season=${SEASON}&seasontype=2`, d => (d.events || []).filter(g => !calledOff(g))),
+    get('ranks', `https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byteam?season=${SEASON}&seasontype=2&limit=30`, d => teamRanks(d)[t[3]] || []),
     get('news', `${api}/news?team=${t[3]}&limit=30`, d => teamStories(d, t[3])),
   ]);
   if ((state.page === 'team' && state.arg === code) || (state.page === 'home' && state.fav[0] === code)) render();
@@ -57,7 +57,7 @@ const jjNote = () => `<p class="note">Salaries and picks from <a href="https://j
 function pickSection(code) {
   const t = LEAGUE?.teams[code]; if (!t) return '';
   const firsts = t.picks.filter(p => p.round === 1), seconds = t.picks.filter(p => p.round === 2);
-  return `<section class="block"><h2 class="mid">Draft picks</h2><p class="say">First-rounders through 2033. Some are swaps or protected, so read the fine print.</p><ul class="picks">${firsts.map(p => `<li>${esc(pickLabel(code, p))}${/^no/i.test(p.status) ? ' <small>Can\'t be traded right now</small>' : ''}</li>`).join('') || '<li>No first-round picks through 2033</li>'}</ul>${seconds.length ? `<details><summary>${seconds.length} second-rounders</summary><ul class="picks small">${seconds.map(p => `<li>${esc(pickLabel(code, p))}</li>`).join('')}</ul></details>` : ''}
+  return `<section class="block"><h2 class="mid">Draft picks</h2><p class="say">First-rounders through ${capYear() + 6}. Some are swaps or protected, so read the fine print.</p><ul class="picks">${firsts.map(p => `<li>${esc(pickLabel(code, p))}${/^no/i.test(p.status) ? ' <small>Can\'t be traded right now</small>' : ''}</li>`).join('') || `<li>No first-round picks through ${capYear() + 6}</li>`}</ul>${seconds.length ? `<details><summary>${seconds.length} second-rounders</summary><ul class="picks small">${seconds.map(p => `<li>${esc(pickLabel(code, p))}</li>`).join('')}</ul></details>` : ''}
 ${jjNote()}</section>`;
 }
 

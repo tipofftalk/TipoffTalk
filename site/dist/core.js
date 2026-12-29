@@ -45,6 +45,12 @@ const gameDay = (d = new Date()) => localDate(new Date(d.getTime() - 4 * 36e5));
 /* The Eastern date of a game, like "Dec 28". Everyone sees the same date for the same game. */
 const gameDate = (d, o = { month: 'short', day: 'numeric' }) => dayName(localDate(new Date(d)), o);
 const dayName = (d, o = { weekday: 'long' }) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', o);
+/* The season's name in ESPN's feeds is the year it ends: 2026-27 is 2027. A new one starts on October 20, about opening night. This is the only place it's set. */
+const seasonYear = (day = localDate()) => Number(day.slice(0, 4)) + (day.slice(5) >= '10-20' ? 1 : 0);
+const seasonName = y => `${y - 1}-${String(y).slice(-2)}`;
+const SEASON = seasonYear();
+/* Contracts go by the season the salary file is for, which can turn over on a different day. */
+const capYear = () => (LEAGUE ? Number(LEAGUE.rules.season.slice(0, 4)) + 1 : SEASON);
 const shortDate = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const tipTime = d => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
