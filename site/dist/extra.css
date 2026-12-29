@@ -204,3 +204,4 @@ footer { margin-top: 64px; padding-top: 28px; padding-bottom: 48px; } footer img
 @media (min-width: 760px) { .sv-pct-row { grid-template-columns: 260px 1fr 110px; margin-bottom: 0; min-height: 56px; } .sv-pct-row > span { grid-column: auto; } .tool-list li { margin: 0; } .say.big { font-size: 32px; } }
 @media (min-width: 1080px) { .results, .hurt:not(.league) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 70px; } }
 @media (max-width: 759px) { .tabs-big { gap: 18px; } .tabs-big :is(a, button) { font-size: 35px; } }
+.tell { font-size: 20px; line-height: 1.35; max-width: 32em; margin-top: 14px; text-wrap: pretty; position: relative; z-index: 1; }

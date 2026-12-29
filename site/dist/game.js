@@ -95,10 +95,11 @@ function gamePage() {
   const s = sides(g), codes = s.map(x => x.code);
   if (s.length < 2 || !codes.every(teamData)) return `<div class="under-top"></div>${empty('Game not available', 'This one is not a regular NBA matchup.')}`;
   const now = phase(g), ahead = s[0].score >= s[1].score ? s[0] : s[1], box = boxRows(data), best = box.flatMap(t => t.rows).filter(p => !p.dnp).sort((a, b) => b.pts - a.pts)[0];
-  const title = now === 'pre' ? `${esc(teamNick(codes[0]))} at ${esc(teamNick(codes[1]))}` : now === 'post' ? `<em>${esc(teamNick(ahead.code))}</em> win` : esc(gameLabel(g));
+  const told = now === 'post' ? gameStory(data) : null, story = told && [told, ...told.others].find(x => !x.player && x.kind !== 'score'); // the top scorer has his own spot below
+  const title = now === 'pre' ? `${esc(teamNick(codes[0]))} at ${esc(teamNick(codes[1]))}` : story ? `${esc(story.head[0])}<br><em>${esc(story.head[1])}</em>` : now === 'post' ? `<em>${esc(teamNick(ahead.code))}</em> win` : esc(gameLabel(g));
   const quarters = s.map(x => (comp.competitors.find(c => espnTeam(c.team.id) === x.code)?.linescores || []).map(l => l.displayValue)), n = Math.max(...quarters.map(q => q.length), 0);
   const recent = now === 'in' ? (data.plays || []).filter(p => p.text).slice(-6).reverse() : [], hurt = now === 'pre' ? (data.injuries || []).filter(t => t.injuries?.length) : [], series = (data.seasonseries || []).find(x => x.type === 'season')?.summary;
-  return `<section class="block first" style="${teamStyle(ahead.code)}">${headline(title, { lines: 2, max: 240, tag: 'h1' })}${versus(g, true)}
+  return `<section class="block first" style="${teamStyle(ahead.code)}">${headline(title, { lines: 2, max: 240, tag: 'h1' })}${story ? `<p class="tell">${esc(story.line)}</p>` : ''}${versus(g, true)}
 ${n ? `<table class="quarters"><thead><tr><th></th>${Array.from({ length: n }, (_, i) => `<th>${i < 4 ? i + 1 : 'OT' + (i > 4 ? i - 3 : '')}</th>`).join('')}<th>T</th></tr></thead><tbody>${s.map((x, i) => `<tr><th>${esc(teamShort(x.code))}</th>${Array.from({ length: n }, (_, q) => `<td>${esc(quarters[i][q] ?? '')}</td>`).join('')}<td class="hot">${x.score}</td></tr>`).join('')}</tbody></table>` : ''}
 <p class="line"><span>${esc(dayName(localDate(new Date(g.date)), { weekday: 'long', month: 'long', day: 'numeric' }))}</span>${codes.map(c => `<a href="#team/${c}">${esc(teamNick(c))}</a>`).join('')}</p>${series ? `<p class="note">${esc(series.replace(/^series tied/i, 'Season series: tied'))}</p>` : ''}<p class="line">${makeButton('game', { id }, now === 'pre' ? 'Make a matchup graphic' : 'Make a score graphic')}${shareButton()}</p></section>
 ${now === 'pre' ? comingIn(codes, comp) : ''}
