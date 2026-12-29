@@ -6,7 +6,7 @@ const TOOLS = [
   ['awards', '65-game watch', 'How many games each star can still miss.'],
   ['rookies', 'Rookie race', 'Every rookie, sorted by any stat.'],
   ['freeagents', 'Free agents', 'Whose contract is up this summer.'],
-  ['injuries', 'Who is hurt', 'The whole league, biggest names first.'],
+  ['injuries', "Who's out", 'The whole league, biggest names first.'],
   ['moves', 'Latest trades', 'Trades and the signings that matter.'],
 ];
 const TOOL = { rookie: 'ppg', free: 'all', freeTeam: '', pickYear: 'all', claim: '', verdict: null, moves: null, injuries: null, injuriesAt: 0, movesError: false, hurtError: false, two: false };
@@ -43,27 +43,37 @@ function rookiesPage() {
 <div class="block">${rookiesShort(k)}<p class="line">${makeButton('rookies', { key: k })}</p><p class="note">Players in their first NBA season. Someone who sat out a first year hurt can still count as a rookie for the award, and isn't listed here. This is a stat table, not a prediction.</p></div>`;
 }
 
-/* 65-game watch */
-function awardRows() {
-  return SAV.currentData.filter(p => teamData(p.team) && p.mpg >= 15 && Number.isFinite(p.ppg) && (p.gp >= 10 || leaguePlayer(p.name)?.salary >= 15e6)).map(p => { const left = gamesLeft(p.team), games = TOOL.counted?.[p.id] ?? p.gp; return left === null ? null : { p, left, games, spare: games + left - 65 }; }).filter(Boolean).sort((a, b) => b.p.ppg - a.p.ppg).slice(0, 40).sort((a, b) => a.spare - b.spare || b.p.ppg - a.p.ppg);
+/* 65-game watch. Only the players in candidates.js, and only once every game log is in, because a six-minute game doesn't count. */
+const AWARD_FRESH = 5 * 6e4;
+/* His row, or null while his log or the standings are missing. Counted games and games left are read at the same moment. */
+function awardRow(p) { const c = TOOL.counted?.[p.id]; return c ? { p, left: c.left, games: c.games, played: c.played, spare: c.games + c.left - 65, why: candidateWhy(p.name) } : null; }
+const awardPool = () => SAV.currentData.filter(p => teamData(p.team) && candidateWhy(p.name));
+const awardRows = () => awardPool().map(awardRow).filter(Boolean).sort((a, b) => a.spare - b.spare || b.p.ppg - a.p.ppg);
+async function countAwards() {
+  const got = {}, list = awardPool();
+  for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(async p => {
+    for (let go = 0; go < 2 && !got[p.id]; go++) try { const log = await fetchLog(p.id, SEASON, p.team), left = gamesLeft(p.team); if (left !== null && log.filter(r => r.played).length >= p.gp) got[p.id] = { games: awardGames(log), played: awardLog(log).length, left }; } catch {}
+  }));
+  if (list.length) Object.assign(TOOL, { counted: got, countedAt: Date.now() });
 }
-/* Which of their games were long enough to count. Loads each shown player's game log once. */
+/* Resolves to true when everyone's games are counted. */
 async function loadCounted() {
-  if (TOOL.counting) return; TOOL.counting = true;
-  const got = {}, list = awardRows().map(r => r.p);
-  for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(async p => { try { got[p.id] = awardGames(await fetchLog(p.id, SEASON, p.team)); } catch {} }));
-  TOOL.counted = got; if (state.page === 'awards') render();
+  if (!awardPool().length || !Object.keys(state.standings || {}).length) return false;
+  const whole = () => !!TOOL.counted && awardPool().every(p => TOOL.counted[p.id]);
+  if (!whole() && Date.now() - (TOOL.countedAt || 0) > 2e4 || Date.now() - (TOOL.countedAt || 0) > AWARD_FRESH) { TOOL.counting ||= countAwards().finally(() => { TOOL.counting = null; if (state.page === 'awards') render(); }); await TOOL.counting; }
+  return whole();
 }
 function awardsPage() {
-  const rows = awardRows();
-  if (rows.length && !TOOL.counting) queueMicrotask(loadCounted);
-  if (!rows.length) return pageTop('65 games', `<p class="wait">${state.standingError ? "ESPN's standings feed isn't answering." : 'Loading games played'}</p>`);
-  const row = r => manRow({ code: r.p.team, name: r.p.name, p: r.p, value: r.spare < 0 ? 'Out' : r.spare, tag: r.spare < 0 ? '' : r.spare === 1 ? 'miss left' : 'misses left', small: `${savFmt(r.p.ppg)} points, ${r.games} ${TOOL.counted?.[r.p.id] === undefined ? 'games' : 'count'}`, href: '#savant/' + r.p.id });
+  if (!TOOL.counting) queueMicrotask(loadCounted);
+  const rows = awardRows(), say = `<p class="say">MVP and All-NBA need 65 games. Here's how many more each contender can miss.</p>`;
+  if (!rows.length) return pageTop('65 games', say + (state.standingError || TOOL.countedAt ? '<p class="wait">ESPN\'s games feed isn\'t answering. Try again in a minute.</p>' : '<p class="wait">Counting everyone\'s games</p>'));
+  const row = r => manRow({ code: r.p.team, name: r.p.name, p: r.p, value: r.spare < 0 ? r.played : r.spare, tag: r.spare < 0 ? (r.played === 1 ? 'game' : 'games') : r.spare === 1 ? 'miss left' : 'misses left', small: r.why, href: '#savant/' + r.p.id });
   const group = (title, list) => (list.length ? `<section class="block"><h2 class="mid">${title}</h2></section><ol class="ranks">${list.map(row).join('')}</ol>` : '');
-  const hurt = r => hurtOf(r.p.name)?.kind === 'out', risk = rows.filter(r => r.spare >= 0 && hurt(r)), lead = [...risk].sort((a, b) => a.spare - b.spare)[0];
-  const top = lead ? `<section class="slide star" style="${teamStyle(lead.p.team)}">${img(logo(lead.p.team), 'crest')}${cutout(lead.p)}<i class="rise"></i><div class="copy"><p class="kicker">65-game watch</p><a href="#savant/${esc(lead.p.id)}">${headline(esc(lead.p.name), { lines: 2, max: 170, tag: 'h1' })}</a>${hurtTag(lead.p.name, true)}<div class="mega"><b>${lead.spare}</b><small>${lead.spare === 1 ? 'miss' : 'misses'}<br>left</small></div></div></section><section class="block"><p class="say">MVP and All-NBA need 65 games. This is how many more each of the top 40 scorers can miss.</p></section>` : pageTop('65 or nothing', '<p class="say">MVP and All-NBA need 65 games. This is how many more each of the top 40 scorers can miss.</p>', 2);
-  return `${top}${group('Out right now', risk)}${group("Can't get there", rows.filter(r => r.spare < 0))}${group('Running out', rows.filter(r => r.spare >= 0 && r.spare <= 7 && !hurt(r)))}${group('Next closest', rows.filter(r => r.spare > 7 && !hurt(r)).slice(0, 6))}<p class="say block">Everyone else in the top 40 has more room.</p><div class="block"><p class="line">${makeButton('awards')}</p></div>
-<p class="note block">${TOOL.counted ? 'Only games of 20 minutes or more count, plus two of 15 to 20.' : 'Still checking whose games were too short to count.'} At 62 games, a season-ending injury can still qualify. From CBA Article XXIX, Section 6.</p>`;
+  const out = r => hurtOf(r.p.name)?.kind === 'out', alive = rows.filter(r => r.spare >= 0), risk = alive.filter(out), lead = risk[0], rest = alive.filter(r => !out(r)), gone = awardPool().filter(p => !TOOL.counted[p.id]).map(p => p.name);
+  const top = lead ? `<section class="slide star" style="${teamStyle(lead.p.team)}">${img(logo(lead.p.team), 'crest')}${cutout(lead.p)}<i class="rise"></i><div class="copy"><p class="kicker">65-game watch</p><a href="#savant/${esc(lead.p.id)}">${headline(esc(lead.p.name), { lines: 2, max: 170, tag: 'h1' })}</a>${hurtTag(lead.p.name, true)}<div class="mega"><b>${lead.spare}</b><small>${lead.spare === 1 ? 'miss' : 'misses'}<br>left</small></div></div></section><section class="block">${say}</section>` : pageTop('65 or nothing', say, 2);
+  const link = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`;
+  return `${top}${group('Out right now', risk)}${group('Running out', rest.filter(r => r.spare <= 7))}${group("Can't reach 65", rows.filter(r => r.spare < 0))}${group('Room to spare', rest.filter(r => r.spare > 7))}<div class="block"><p class="line">${makeButton('awards')}</p></div>
+<p class="note block">${gone.length ? `Couldn't load games for ${esc(gone.join(', '))}. ` : ''}Everyone on the ${link(CANDIDATES.allNBA.url, 'last two All-NBA teams')}, plus the ${link(CANDIDATES.ladder.url, `NBA.com MVP Ladder from ${dayName(CANDIDATES.ladder.date, { month: 'long', day: 'numeric' })}`)}. Only games of 20 minutes or more count, plus two of 15 to 20. The NBA Cup final counts too. A season-ending injury can still qualify at 62.</p>`;
 }
 
 /* Playoffs */
@@ -105,15 +115,17 @@ function swapSearch(name) {
   const p = leaguePlayer(name);
   if (!p) return null;
   const date = localDate(), from = p.team, works = [], maybe = [];
+  // A team can't get back a player it traded away this season, so those never even get checked.
+  const banned = (q, code) => q.notTo?.some(x => x.team === code && x.until >= date);
   const test = (to, back) => {
     const r = checkTrade(LEAGUE, { date, teams: [from, to], moves: [{ player: p.id, from, to }, ...back.map(q => ({ player: q.id, from: to, to: from }))] });
     if (r.verdict === 'works' || r.verdict === 'check') (r.verdict === 'works' ? works : maybe).push({ to, back, points: back.reduce((n, q) => n + (statsOf(q.name)?.ppg || 0), 0) });
   };
   for (const [to, t] of Object.entries(LEAGUE.teams)) {
-    if (to === from) continue;
-    const list = t.players.filter(q => !q.twoWay && q.salary);
+    if (to === from || p.until > date || banned(p, to)) continue;
+    const list = t.players.filter(q => !q.twoWay && q.salary && !(q.until > date) && !banned(q, from));
     if (!TOOL.two) list.forEach(q => test(to, [q]));
-    else list.forEach((q, i) => list.slice(i + 1).forEach(z => { if (Math.min(q.salary, z.salary) > 4e6 && q.salary + z.salary < p.salary * 2 + 1e7) test(to, [q, z]); }));
+    else list.forEach((q, i) => list.slice(i + 1).forEach(z => { if (Math.min(q.salary, z.salary) > 4e6) test(to, [q, z]); }));
   }
   const gap = s => Math.abs(s.back.reduce((n, q) => n + q.salary, 0) - p.salary), order = l => l.sort((a, b) => gap(a) - gap(b));
   return { p, works: order(works), maybe: order(maybe) };
@@ -156,12 +168,19 @@ async function runClaim(text) {
   if (state.page === 'check') { render(); $('#claim-answer').scrollIntoView({ behavior: 'smooth' }); }
 }
 
+/* "Ruled out for Sunday's game" stops being news once Sunday is over. True when the day a note names is behind us. */
+function gamePassed(i, today = gameDay()) {
+  const day = (i.shortComment || '').match(/\b(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day's\b/i)?.[0].slice(0, 3).toLowerCase(), at = Date.parse(i.date); if (!day) return false;
+  const near = [-1, 0, 1, 2, 3, 4, 5].map(n => localDate(new Date(at + n * 864e5))).find(d => dayName(d).slice(0, 3).toLowerCase() === day); return !!near && near < today;
+}
+/* Players resting or away for personal reasons are out, not hurt, so nothing here calls a list "hurt". */
+const outTitle = list => (!list.length || list.some(r => (r.kind || r.status || '').toLowerCase() === 'out') ? "Who's out" : 'Day-to-day');
 /* Injuries. One list feeds the tags on every page. */
 function readInjury(i, code) {
   const soft = /gtd|day/i.test(i.details?.fantasyStatus?.description || ''), word = (i.shortComment || '').match(/\b(questionable|doubtful|probable)\b/i)?.[1];
-  const ruled = /\bruled out\b/i.test(i.shortComment || '') && Date.now() - Date.parse(i.date) < 36 * 36e5; // the status can lag behind the note
+  const ruled = /\bruled out\b/i.test(i.shortComment || '') && Date.now() - Date.parse(i.date) < 36 * 36e5 && !gamePassed(i); // the status can lag behind the note
   const out = (/^out/i.test(i.status || '') && !soft) || (ruled && !word), label = out ? 'Out' : word ? word[0].toUpperCase() + word.slice(1).toLowerCase() : 'Day-to-day';
-  return { code, name: i.athlete?.displayName, kind: out ? 'out' : 'maybe', label, part: i.details?.type || '', note: unsafeStory({ headline: i.shortComment || '' }) ? '' : i.shortComment || '', date: i.date };
+  return { code, name: i.athlete?.displayName, kind: out ? 'out' : 'maybe', label, part: i.details?.type || '', note: unsafeStory({ headline: i.shortComment || '' }) ? '' : i.shortComment || '', date: i.date, back: i.details?.returnDate || '' };
 }
 async function loadInjuries() {
   try {
@@ -172,13 +191,13 @@ async function loadInjuries() {
 }
 const hurtOf = name => TOOL.hurt?.get(playerKey(name || ''));
 const hurtTag = (name, long) => { const h = hurtOf(name); return h ? `<em class="hurt-tag ${h.kind}">${h.label}${long ? `${h.part ? `. ${esc(h.part)}` : ''}. ${esc(shortDate(h.date))}` : ''}</em>` : ''; };
-/* One team's injuries, biggest scorers first. */
-const hurtOn = code => (TOOL.injuries || []).filter(i => i.code === code).sort((a, b) => (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0));
+/* One team's list, or the whole league's: who's out, then day-to-day, biggest scorers first. */
+const hurtOn = code => (TOOL.injuries || []).filter(i => !code || i.code === code).sort((a, b) => (b.kind === 'out') - (a.kind === 'out') || (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0));
 const hurtList = (list, league) => `<ul class="hurt">${list.map(r => { const s = statsOf(r.name); return `<li><b>${s ? `<a href="#savant/${esc(s.id)}">${esc(r.name)}</a>` : esc(r.name)}</b><em class="hurt-tag ${r.kind}">${r.label}</em><p>${league ? esc(teamNick(r.code)) + '. ' : ''}<b class="when-hurt">${esc(shortDate(r.date))}</b> ${esc(r.note)}</p></li>`; }).join('')}</ul>`;
 function injuriesPage() {
-  const rows = [...(TOOL.injuries || [])].map(i => ({ ...i, s: statsOf(i.name) })).sort((a, b) => (b.s?.ppg || 0) - (a.s?.ppg || 0));
-  if (!rows.length) return pageTop('Who is hurt', `<p class="wait">${TOOL.hurtError ? "ESPN's injury report isn't answering." : 'Loading the injury report'}</p>`);
-  return `${pageTop('Who is hurt', `<div class="stats">${bigStat(rows.filter(r => r.kind === 'out').length, 'Out')}${bigStat(rows.filter(r => r.kind !== 'out').length, 'Day-to-day')}</div><p class="line">${makeButton('hurt')}</p>`)}<section class="block">${hurtList(rows.slice(0, 25), true)}<p class="note">From ESPN's injury report. The date is when each note was written, so an old "two more weeks" may nearly be up. Biggest scorers first${rows.length > 25 ? ', top 25 shown' : ''}. Every team page has its full list.</p>${TOOL.hurtError ? staleNote(TOOL.injuriesAt) : ''}</section>`;
+  const rows = hurtOn();
+  if (!rows.length) return pageTop("Who's out", `<p class="wait">${TOOL.hurtError ? "ESPN's injury report isn't answering." : 'Loading the injury report'}</p>`);
+  return `${pageTop("Who's out", `<div class="stats">${bigStat(rows.filter(r => r.kind === 'out').length, 'Out')}${bigStat(rows.filter(r => r.kind !== 'out').length, 'Day-to-day')}</div><p class="line">${makeButton('hurt')}</p>`)}<section class="block">${hurtList(rows.slice(0, 25), true)}<p class="note">From ESPN's injury report. The date is when each note was written, so an old "two more weeks" may nearly be up. Out first, then day-to-day, biggest scorers first${rows.length > 25 ? ', top 25 shown' : ''}. Every team page has its full list.</p>${TOOL.hurtError ? staleNote(TOOL.injuriesAt) : ''}</section>`;
 }
 
 /* Trades and signings that matter. Both teams announce the same trade, so each deal is shown once. */
@@ -190,7 +209,7 @@ function oneEach(list, names) {
     const text = plainName(x.text), who = names.filter(n => text.includes(n)), deal = DEAL.test(x.text);
     const twin = kept.find(k => k.deal === deal && Math.abs(Date.parse(k.date) - Date.parse(x.date)) < 5 * 864e5 && (k.text === x.text || k.who.some(n => who.includes(n))));
     if (!twin) kept.push({ ...x, who, deal, codes: [x.code] });
-    else { if (!twin.codes.includes(x.code)) twin.codes.push(x.code); if (x.text.length > twin.text.length) twin.text = x.text; }
+    else { if (!twin.codes.includes(x.code)) twin.codes.push(x.code); if (x.text.length > twin.text.length) { twin.text = x.text; twin.code = x.code; } }
   }
   return kept;
 }
@@ -199,10 +218,10 @@ async function loadMoves() {
   try { TOOL.moves = tidyMoves((await fetchJSON(`${api}/transactions?limit=100`, FEED_OK.moves)).transactions); TOOL.movesError = false; } catch { TOOL.movesError = true; }
   if (['moves', 'team'].includes(state.page)) render();
 }
-const moveLine = x => `<li style="${teamStyle(x.code)}">${img(logo(x.code), 'mark')}<p>${esc(x.text)}</p><small>${esc(new Date(x.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}</small></li>`;
+const moveLine = x => `<li style="${teamStyle(x.code)}">${img(logo(x.code), 'mark')}<p>${esc(plainMove(x.text, x.code))}</p><small>${esc(new Date(x.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}</small></li>`;
 function movesPage() {
   const all = deals(), part = (title, l) => (l.length ? `<section class="block"><h2 class="mid">${title}</h2><ul class="moves">${l.map(moveLine).join('')}</ul></section>` : '');
-  return `${pageTop('Latest trades', TOOL.moves ? '' : `<p class="wait">${TOOL.movesError ? "ESPN's transaction feed isn't answering." : 'Loading moves'}</p>`, 2)}${part('Trades', all.filter(x => x.deal).slice(0, 10))}${part('Signings and firings', all.filter(x => !x.deal).slice(0, 10))}<p class="note block">Completed moves only, in ESPN's words. No rumours. Two-way deals, 10-day contracts and waivers are left out.</p>`;
+  return `${pageTop('Latest trades', TOOL.moves ? '' : `<p class="wait">${TOOL.movesError ? "ESPN's transaction feed isn't answering." : 'Loading moves'}</p>`, 2)}${part('Trades', all.filter(x => x.deal).slice(0, 10))}${part('Signings and firings', all.filter(x => !x.deal).slice(0, 10))}<p class="note block">Completed moves only, from ESPN. No rumours. Two-way deals, 10-day contracts and waivers are left out.</p>`;
 }
 
 document.addEventListener('click', e => {

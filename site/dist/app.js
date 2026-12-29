@@ -120,22 +120,16 @@ function tonight() {
   return `<section class="block tonight" id="tonight"><header>${headline(games.every(g => phase(g) === 'post') ? 'Final' : 'Tonight', { lines: 1, max: 150 })}<p>${open ? 'Tap who wins' : r.w + r.l ? `Your calls: ${r.w}-${r.l}` : ''}</p></header><ol class="slims">${games.map(slimGame).join('')}</ol>${state.todayError ? staleNote(state.todayAt) : ''}${called ? `<p class="line"><a href="#play/picks">You called ${called} of ${games.length}${r.w + r.l ? `. You're ${r.w}-${r.l}` : ''}</a></p>` : ''}</section>`;
 }
 /* Straight to the graphics people make most. */
-const makeSomething = () => `<section class="block">${headline('Make something', { lines: 2, max: 150 })}<ul class="makes"><li><button id="make-last5"><b>His last 5</b><small>Pick a player</small></button></li><li><a href="#versus"><b>Player vs player</b><small>Any two, any era, any age</small></a></li><li><a href="#trade"><b>A trade</b><small>Type a name. We check the rules.</small></a></li></ul></section>`;
+const makeSomething = () => `<section class="block">${headline('Make something', { lines: 2, max: 150 })}<ul class="makes"><li><button id="make-last5"><b>His last 5</b><small>Pick a player</small></button></li><li><a href="#versus"><b>Player vs player</b><small>Any two, any era, any age</small></a></li><li><a href="#trade"><b>A trade</b><small>Type a name. We check the rules.</small></a></li><li><a href="#board"><b>The Board</b><small>Live streaks and who's about to pass who</small></a></li></ul></section>`;
 const lastFiveRows = q => (q ? findPeople(q, SAV.currentData) : [...SAV.currentData].filter(p => p.gp >= 5).sort((a, b) => b.ppg - a.ppg)).slice(0, 8).map(p => `<button class="search-item" data-last5="${esc(p.id)}">${p.head ? img(tilePhoto(p.head, 200), '', '') : ''}${esc(p.name)}<small>${esc(p.team)}</small></button>`).join('') || '<p class="wait">Nobody by that name this season.</p>';
 function lastFivePick() { dialog('Whose last 5?', `<input id="last5-search" class="find" type="search" autocomplete="off" placeholder="Player" aria-label="Find a player"><div id="last5-results">${lastFiveRows('')}</div>`); $('#last5-search').focus(); }
 /* One player, one huge number */
 function statSlide(p, { kicker, href = `#savant/${p.id}`, tag = 'h2', make = ['form', { id: p.id }], more = '' } = {}) {
-  return `<section class="slide star" style="${teamStyle(p.team)}">${p.oldTeam ? '' : img(logo(p.team), 'crest')}${cutout(p)}<i class="rise"></i>
+  return `<section class="slide star" style="${teamStyle(p.colors || p.team)}">${p.oldTeam ? '' : img(logo(p.team), 'crest')}${cutout(p)}<i class="rise"></i>
 <div class="copy"><p class="kicker">${esc(kicker)}</p><a href="${href}">${headline(esc(p.name), { lines: 2, max: 170, tag })}</a>${SAV.year === SEASON ? hurtTag(p.name, true) : ''}
 <div class="mega"><b>${savFmt(p.ppg)}</b><small>Points<br>a game</small></div><div class="stats">${bigStat(savFmt(p.rpg), 'Rebounds')}${bigStat(savFmt(p.apg), 'Assists')}${Number.isFinite(p.ts) || !p.all ? bigStat(savFmt(p.ts, true), 'True shooting') : bigStat(savFmt(p.fgPct, true), 'Field goals')}</div>${make ? `<p class="line">${makeButton(...make)}${more}${more ? shareButton() : ''}</p>` : ''}</div></section>`;
 }
 
-function featuredTrade() {
-  const t = FEATURED_TRADE;
-  const age = t && (Date.now() - Date.parse(t.date)) / 864e5;
-  if (!t || age > 30) return '';
-  return `<section class="block trade-story">${tradePoster({ band: age < 3 ? t.band : 'BIG TRADE', credit: t.date, photos: t.photos, gets: t.gets })}<p class="line"><a href="#trade">Make your own trade</a><a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">Source: ${esc(t.source)}</a></p></section>`;
-}
 function bestSlide() {
   const p = state.best;
   if (!p) return '';
@@ -156,7 +150,7 @@ function myTeam() {
   return `<section class="slide star mine" style="${teamStyle(code)}">${img(logo(code), 'crest')}${star ? cutout(star) : ''}<i class="rise"></i><div class="copy"><p class="kicker">Your team${s ? `. ${esc(s.overall)}, ${ordinal(Number(s.playoffSeed))} in the ${teamData(code)[2]}` : ''}</p><a href="#team/${code}">${headline(esc(nick), { lines: 1, max: 200 })}</a>
 ${last ? `<div class="mega score"><b>${me(last).score}-${them(last).score}</b></div><p class="line"><a href="#game/${esc(last.id)}">${me(last).won ? 'Beat' : 'Lost to'} the ${esc(teamNick(them(last).code))} ${ago === 0 ? 'today' : ago === 1 ? 'last night' : esc(dayName(localDate(new Date(last.date)), ago < 7 ? undefined : { month: 'short', day: 'numeric' }))}</a></p>` : page?.games === undefined ? '<p class="say">Loading their last game.</p>' : ''}</div></section>
 <div style="${teamStyle(code)}">${next && !state.today?.includes(next) ? `<section class="block">${headline(phase(next) === 'in' ? 'On right now' : localDate(new Date(next.date)) === gameDay() ? 'Tonight' : `Next: ${esc(dayName(localDate(new Date(next.date)), Date.parse(next.date) - Date.now() < 6 * 864e5 ? undefined : { month: 'short', day: 'numeric' }))}`, { lines: 1, max: 260 })}${versus(next, true)}</section>` : ''}
-${outs.length ? `<section class="block"><h2 class="mid">Who is out</h2>${hurtList(outs.slice(0, 3))}${outs.length > 3 ? `<p class="line"><a href="#team/${code}">See all ${outs.length}</a></p>` : ''}</section>` : ''}</div>`;
+${outs.length ? `<section class="block"><h2 class="mid">${outTitle(outs)}</h2>${hurtList(outs.slice(0, 3))}${outs.length > 3 ? `<p class="line"><a href="#team/${code}">See all ${outs.length}</a></p>` : ''}</section>` : ''}</div>`;
 }
 
 /* The top of the home page: your pinned lead from featured.js, or the best game of the last finished night. */
@@ -242,7 +236,7 @@ function holdFocus() {
   const same = el.id ? '#' + CSS.escape(el.id) : el.tagName + [...el.attributes].filter(a => a.name === 'href' || a.name.startsWith('data-')).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
   return same === el.tagName ? null : () => $('#main').querySelector(same)?.focus({ preventScroll: true });
 }
-const PAGE_NAMES = { trade: 'Trade machine', news: 'NBA news', rookies: 'Rookie race', awards: '65-game watch', playoffs: 'Playoff picture', freeagents: 'Free agents', check: 'Stat check', swaps: 'Whose money matches', moves: 'Latest trades', injuries: 'Who is hurt', tools: 'More' };
+const PAGE_NAMES = { board: 'The Board', desk: 'The Desk', trade: 'Trade machine', news: 'NBA news', rookies: 'Rookie race', awards: '65-game watch', playoffs: 'Playoff picture', freeagents: 'Free agents', check: 'Stat check', swaps: 'Whose money matches', moves: 'Latest trades', injuries: "Who's out", tools: 'More' };
 function setTitle() {
   const all = SAV.year === 'all', two = [SAV.player, SAV.opponent].map(id => savPlayer(id)?.name);
   let name = PAGE_NAMES[state.page] || state.page[0].toUpperCase() + state.page.slice(1);
@@ -255,9 +249,9 @@ function setTitle() {
 }
 
 /* Which menu item lights up for pages that aren't in the menu. */
-const NAV_HOME = { playoffs: '#standings', swaps: '#trade', freeagents: '#trade', moves: '#trade', versus: '#savant', rookies: '#savant', awards: '#savant', injuries: '#savant', check: '#savant' };
+const NAV_HOME = { board: '#savant', playoffs: '#standings', swaps: '#trade', freeagents: '#trade', moves: '#trade', versus: '#savant', rookies: '#savant', awards: '#savant', injuries: '#savant', check: '#savant' };
 /* Showing pages. The address after # says which page, e.g. #team/TOR */
-const pages = { home, scores: scorePage, game: () => gamePage(), news: newsPage, savant: () => savantPage(), standings: standingsPage, teams: teamsPage, team: () => teamPage(), trade: () => tradePage(), saved: savedPage, rookies: () => rookiesPage(), awards: () => awardsPage(), playoffs: () => playoffsPage(), freeagents: () => freeAgentsPage(), check: () => checkPage(), swaps: () => swapsPage(), moves: () => movesPage(), injuries: () => injuriesPage(), play: () => playPage(), desk: () => deskPage(), versus: () => versusPage() };
+const pages = { home, scores: scorePage, game: () => gamePage(), news: newsPage, savant: () => savantPage(), standings: standingsPage, teams: teamsPage, team: () => teamPage(), trade: () => tradePage(), saved: savedPage, rookies: () => rookiesPage(), awards: () => awardsPage(), playoffs: () => playoffsPage(), freeagents: () => freeAgentsPage(), check: () => checkPage(), swaps: () => swapsPage(), moves: () => movesPage(), injuries: () => injuriesPage(), play: () => playPage(), desk: () => deskPage(), board: () => boardPage(), versus: () => versusPage() };
 function render() {
   const typing = document.activeElement?.closest('#main') && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'date' ? { id: document.activeElement.id, value: document.activeElement.value } : null;
   const held = holdFocus(), main = $('#main'), rows = Object.fromEntries($$('[data-keep]').map(el => [el.dataset.keep, el.scrollLeft]));

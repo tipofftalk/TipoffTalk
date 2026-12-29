@@ -156,7 +156,7 @@ const codes = plain(run('teams.map(t => [t[0], t[3]])')), GOOD = {
   '/byathlete': { requestedSeason: { year: 2027, displayName: '2026-27' }, categories: Object.entries(NAMES).map(([name, names]) => ({ name, names })), athletes: men.map(({ p, i, k }) => ({ athlete: { id: p.nba || p.id, displayName: p.name, teamShortName: Object.keys(league.teams)[i], position: { abbreviation: 'G' }, age: 25 }, categories: [{ name: 'general', values: [30, 32, 6, 960, 180] }, { name: 'offensive', values: [28 - k * 4, 5, 30 * (28 - k * 4), 150, 300, 600, 50, 60, 160, 37.5, 100, 120, 83.3, 60] }, { name: 'defensive', values: [30, 15, 1, .5] }] })) },
 };
 const good = url => GOOD[Object.keys(GOOD).find(k => url.includes(k))];
-const ROUTES = ['', 'scores', 'standings', 'teams', 'news', 'saved', 'playoffs', 'team/TOR', 'team/TOR/season', 'team/TOR/roster', 'team/TOR/money', 'team/TOR/picks', 'game/g1', 'trade', 'savant', 'savant/201942', 'alltime', 'versus', 'rookies', 'awards', 'freeagents', 'check', 'swaps', 'moves', 'injuries', 'play', 'play/picks', 'play/who'];
+const ROUTES = ['', 'scores', 'standings', 'teams', 'news', 'saved', 'playoffs', 'team/TOR', 'team/TOR/season', 'team/TOR/roster', 'team/TOR/money', 'team/TOR/picks', 'game/g1', 'trade', 'savant', 'savant/201942', 'alltime', 'board', 'versus', 'rookies', 'awards', 'freeagents', 'check', 'swaps', 'moves', 'injuries', 'play', 'play/picks', 'play/who'];
 const ALWAYS = ['scores', 'standings', 'teams', 'news', 'saved'];
 async function visit(skip) {
   const s = openSite({ skip, now: NIGHT, feed: good }), out = {}; await tick();
