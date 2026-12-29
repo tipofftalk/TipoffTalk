@@ -314,7 +314,7 @@ const gameCard = ({ band, teams, decider, note }) => async k => {
   });
   k.fill('#050505', 536, 0, 8, 1440); k.fill('#050505', 0, 792, 1080, 78); k.small(band, MID, 848, 46, { align: 'center', max: 980 }); k.fill('#050505', 0, FOOT, 1080, 1440 - FOOT);
   teams.forEach((t, i) => { if (art[i][0]) k.logo(art[i][1], i ? 626 : 454, 112, 124); });
-  if (decider) { k.small(decider, MID, 1326, 38, { align: 'center', max: CARD.ROOM }); k.small(note, MID, 1384, 28, { align: 'center', max: CARD.ROOM, color: SOFT }); } else k.note(note);
+  if (decider) { k.small(decider, MID, 1316, 38, { align: 'center', max: CARD.ROOM }); k.small(note, MID, 1362, 28, { align: 'center', max: CARD.ROOM, color: SOFT }); } else k.note(note);
 };
 
 /* How a game was won: one headline, the winner's best player, and the lead with the winner always on top.
