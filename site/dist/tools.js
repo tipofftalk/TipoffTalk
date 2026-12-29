@@ -146,12 +146,12 @@ function claimIdeas() {
 }
 async function runClaim(text) {
   TOOL.claim = text;
-  const c = readClaim(text, SAV.currentData, IG_PLAYER_NICKNAMES);
+  const c = readClaim(text, SAV.currentData, CLAIM_NICKS);
   if (c.problem) TOOL.verdict = c;
   else {
     let rows;
     if (claimNeedsLog(c)) { TOOL.verdict = { wait: true }; render(); try { rows = await fetchLog(c.player.id, 2027, c.player.team); } catch {} }
-    TOOL.verdict = { player: c.player, ...checkClaim(c, { rows, pool: leagueLeaders(c.stat.key) }) };
+    TOOL.verdict = { player: c.player, ...checkClaim(c, { rows, pool: claimPool(c) }) };
   }
   if (state.page === 'check') { render(); $('#claim-answer').scrollIntoView({ behavior: 'smooth' }); }
 }

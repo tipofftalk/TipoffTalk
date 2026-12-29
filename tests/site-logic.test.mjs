@@ -43,7 +43,7 @@ for (const [text, who, truth, value] of [
   ['Brunson is top 5 in points', 'Jalen Brunson', true, '#4'],
   ['Shai is 2nd in scoring', 'Shai Gilgeous-Alexander', false, '#3'],
 ]) test('claim: ' + text, () => { const r = claim(text); assert.deepEqual([r.who, r.truth, r.value], [who, truth, value], JSON.stringify(r)); });
-for (const text of ['', 'Michael Jordan averages 30 points', 'Johnson averages 20 points', 'Luka is him', 'Luka averages points', 'Luka averaged 33.9 points last season', 'Luka scored 40 in 3 straight games', 'Luka averages 36 points and 8 assists', 'Luka career average is 29 points'])
+for (const text of ['', 'Michael Jordan averages 30 points', 'Johnson averages 20 points', 'Luka is him', 'Luka averages points', 'Luka averaged 33.9 points last season', 'Luka averages 36 and 8', 'Luka career average is 29 points'])
   test('claim it should not judge: ' + (text || '(empty)'), () => assert.ok(claim(text).problem, JSON.stringify(claim(text))));
 
 test('splits use totals, and last 5 means the last 5 played', () => {
@@ -155,7 +155,7 @@ test('highlight graphics leave out bad numbers, and nothing mentions a February 
 });
 
 /* Added after the ten-critic review */
-for (const text of ['Luka is not averaging 30 points', "Luka doesn't average 30 points", 'Luka has never scored 50', 'Luka scored 40 points last night', 'Luka has 36 points', 'Luka is averaging nearly 36 points', 'Luka leads the west in scoring', 'Luka averaged 33 points in december'])
+for (const text of ['Luka is not averaging 30 points', "Luka doesn't average 30 points", 'Luka has never scored 50', 'Luka scored 40 points last night', 'Luka has 36 points', 'Luka is averaging nearly 36 points', 'Luka leads the guards in scoring', 'Luka averaged 33 points in december'])
   test('claim it should not guess at: ' + text, () => assert.ok(claim(text).problem, JSON.stringify(claim(text))));
 test('one big game is enough, at most means at most, and low guesses say it is more', () => {
   assert.equal(claim('Luka has a 45 point game').truth, true); assert.equal(claim('Luka had a 50-point game').truth, false);
@@ -222,4 +222,27 @@ test('nobody is ahead of 100% of a group he is in, and rookies need half the gam
     const r = { top: savPercent(men[1], { key: 'ppg' }).pct, rookies: rookieRows('ppg').map(p => p.id), short: rookiesShort('ppg'), all: (SAV.sort = 'ppg', savFiltered()[0].id) };
     [SAV.data, SAV.year, SAV.currentData, LEAGUE, state.standings] = old; return r; })()`));
   assert.equal(out.top, 99); assert.deepEqual(out.rookies, ['m1', 'm2', 'm3', 'm4', 'm5']); assert.match(out.short, /Man 0 \(9 of 10 games\)/); assert.equal(out.all, 'm2');
+});
+
+/* More ways fans say it. The answer has to be right, or admit it can't tell. */
+const fan = (t, pool = 'players') => plain(run(`(()=>{const c=readClaim(${JSON.stringify(t)},players,CLAIM_NICKS);if(c.problem)return c;const v=checkClaim(c,{rows,pool:${pool}});return v.problem?v:[claimWord(v),v.value]})()`));
+test('stat check reads lines, comparisons, totals, highs, streaks and triple doubles', () => {
+  ctx.players[0] = { ...ctx.players[0], pts: 837, threeM: 90, threeA: 250, tpg: 3.9 }; ctx.players[1] = { ...ctx.players[1], pts: 900, threeA: 200 };
+  const wide = [['2026-12-28', 31, 11, 12], ['2026-12-27', 12, 10, 4]]; ctx.rows10 = wide.map(([date, pts, reb, ast]) => game(date, pts, { reb, ast }));
+  for (const [t, want] of [
+    ['Luka averages 36 points and 8 assists', ['True', '36.4 / 7.8']], ['Luka is averaging 36/7/9', ['Nope', '36.4 / 6.7 / 7.8']], ['Luka is averaging a triple double', ['Nope', '36.4 / 6.7 / 7.8']],
+    ['Luka averages more points than Shai', ['True', '36.4']], ['Shai averages more points than Luka', ['Nope', '30.9']], ['Luka averages fewer points than SGA', ['Nope', '36.4']], ['nobody averages more points than Luka', ['True', '#1']], ['Luka scores more points than anyone', ['True', '#1']],
+    ['Luka has scored 800 points this season', ["It's more", '837']], ['Luka has made 90 threes', ['True', '90']], ['Luka averages 4 threes a game', ['True', '3.9']],
+    ['Luka has a season high of 45 points', ['True', '45']], ['Luka scored 40 in 2 straight games', ['True', '2']], ['Luka scored 40 in 3 straight games', ['Nope', '2']], ['Luka has scored 9 in every game', ['True', '8 of 8']],
+    ['Luka scored 42 in his last game', ['True', '42']], ['Shai is third in the league in scoring', ['True', '#3']], ['Luka is the third leading scorer in the league', ['Nope', '#1']], ['Luka is putting up 36 a night', ['True', '36.4']],
+  ]) assert.deepEqual(fan(t), want, t);
+  assert.deepEqual(plain(run("rows10.map(tensIn)")), [3, 2]);
+});
+test('stat check says so when it cannot tell', () => {
+  for (const [t, why] of [
+    ['Luka has more points than Shai', /Per game or in total/], ['Luka is the only player averaging 35 points', /only one/], ['Shai was the first player in the league to 900 points', /firsts/], ['Luka averages 40 points against the Celtics', /split it/], ['Luka has missed 10 threes in a game', /misses/],
+    ['Luka is washed', /opinion/], ['Luka is better than Shai', /opinion/], ['The Lakers average 120 points', /not teams/], ['Luka averages 36 and 8', /what each number/], ['Luka shoots 45%', /Which shots/], ['Luka had 40 points last night', /no game/], ['Michael Jordan averaged 37 points in 1987', /this regular season/],
+  ]) assert.match(fan(t).problem || '', why, t);
+  ctx.crowd = [...ctx.players, P('DeAndre Jordan', 3.2), P('Michael Porter Jr.', 18), P('Jordan Poole', 15)];
+  assert.match(run("readClaim('Michael Jordan averages 3 points', crowd, CLAIM_NICKS).problem"), /couldn't find|Which one/); assert.match(run("readClaim('Jordan averages 3 points', crowd, CLAIM_NICKS).problem"), /DeAndre Jordan, Jordan Poole/);
 });

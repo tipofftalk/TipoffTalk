@@ -5,7 +5,7 @@
    would win. We don't work that out. */
 const FULL_SEASON = 82, OF_GAMES = { games: .7 };
 const NBA_MINIMUMS = {
-  ppg: OF_GAMES, rpg: OF_GAMES, apg: OF_GAMES, spg: OF_GAMES, bpg: OF_GAMES, mpg: OF_GAMES,
+  ppg: OF_GAMES, rpg: OF_GAMES, apg: OF_GAMES, spg: OF_GAMES, bpg: OF_GAMES, mpg: OF_GAMES, tpg: OF_GAMES, topg: OF_GAMES,
   fgPct: { full: 300, what: 'made field goals', has: p => p.fgm }, threePct: { full: 82, what: 'made threes', has: p => p.threeM }, ftPct: { full: 125, what: 'made free throws', has: p => p.ftm },
   astto: { full: 200, what: 'assists', has: p => p.ast },
   // The NBA sets no minimum for these two. Basketball Reference's: https://www.basketball-reference.com/about/rate_stat_req.html

@@ -26,7 +26,7 @@ function savDerive(p){
    const complete=(...a)=>a.every(Number.isFinite);
    p.ts=complete(p.pts,p.fga,p.fta)&&p.fga+.44*p.fta>0?100*p.pts/(2*(p.fga+.44*p.fta)):null;
    p.efg=complete(p.fgm,p.threeM,p.fga)&&p.fga>0?100*(p.fgm+.5*p.threeM)/p.fga:null;
-   p.pts36=savPer36(p.pts,p.mins);p.three36=savPer36(p.threeM,p.mins);p.ast36=savPer36(p.ast,p.mins);p.reb36=savPer36(p.reb,p.mins);p.stl36=savPer36(p.stl,p.mins);p.blk36=savPer36(p.blk,p.mins);p.astto=savRatio(p.ast,p.to);
+   p.pts36=savPer36(p.pts,p.mins);p.three36=savPer36(p.threeM,p.mins);p.ast36=savPer36(p.ast,p.mins);p.reb36=savPer36(p.reb,p.mins);p.stl36=savPer36(p.stl,p.mins);p.blk36=savPer36(p.blk,p.mins);p.astto=savRatio(p.ast,p.to);p.tpg=savRatio(p.threeM,p.gp);p.topg=savRatio(p.to,p.gp);
    p.threeRate=complete(p.threeA,p.fga)&&p.fga>0?100*p.threeA/p.fga:null;
    p.ftRate=complete(p.fta,p.fga)&&p.fga>0?p.fta/p.fga:null;
    p.twoPct=complete(p.fgm,p.threeM,p.fga,p.threeA)&&p.fga>p.threeA?100*(p.fgm-p.threeM)/(p.fga-p.threeA):null;
