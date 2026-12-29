@@ -49,7 +49,7 @@ async function compareReel(a, b, rows = compareRows(a, b), note = `Per game${a.a
   const [mark, ...art] = await Promise.all([loadPhoto(brandLogo()), ...men.map(p => Promise.all([facePhoto(p), p.oldTeam ? null : markOf(p.team)])), reelReady()]), { MID, ROOM } = CARD, open = 1.15, beat = .8, seconds = Math.min(7, open + list.length * beat + 1.6), end = open + list.length * beat;
   const back = reelLayer(k => {
     const lines = men.map(p => nameLines(p.name)), size = k.fit(lines.flat(), HALF, 122), step = size * (TALL_CAP + .12);
-    const spots = faceSpots(art.map(a => a[0]), [LEFT, RIGHT].map(center => ({ name: 872 - step * (Math.max(...lines.map(l => l.length)) - 1) - size * TALL_CAP, height: 500, center, roof: 275 })));
+    const spots = faceSpots(men.map((m, i) => art[i][0]), [LEFT, RIGHT].map(center => ({ name: 872 - step * (Math.max(...lines.map(l => l.length)) - 1) - size * TALL_CAP, height: 500, center, roof: 275 })));
     men.forEach((p, i) => {
       const left = i * 544, mid = i ? RIGHT : LEFT, base = cardColors(p.team)[0], [face, badge] = art[i];
       k.clip(left, 0, 536, STORY.H, () => { reelGround(k, p.team, left, 536, 560, .3); if (face) k.put(face, spots[i]); else if (badge) k.logo(badge, mid, 560, 260); else { const n = p.nick || p.name; k.tall(n, mid, 600, k.fit(n, HALF, 230), { align: 'center', color: cardColors(p.team)[1] }); } });
