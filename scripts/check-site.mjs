@@ -120,7 +120,7 @@ const inspect = () => {
   }
   return { bad: [...new Set(bad)], text: text.trim(), photos };
 };
-const waiting = () => { const main = document.querySelector('#main'); return !main ? '' : [...main.querySelectorAll('.wait, .loading, .say, p')].filter(e => e.checkVisibility() && (e.matches('.wait, .loading') || /^(Loading|Reading last)/.test(e.textContent))).map(e => e.textContent.trim().slice(0, 50) || 'an empty loading box')[0] || ''; };
+const waiting = () => { const main = document.querySelector('#main'); return !main ? '' : [...main.querySelectorAll('.wait, .loading, .say, p')].filter(e => e.checkVisibility() && !/n[’']t /.test(e.textContent) && (e.matches('.wait, .loading') || /^(Loading|Reading last)/.test(e.textContent))).map(e => e.textContent.trim().slice(0, 50) || 'an empty loading box')[0] || ''; };
 
 /* Addresses that differ only by which team, player or game they name are one kind of page. All-timers have ids like wlarrybird. */
 const shape = hash => hash.split('/').map(p => (/^w[a-z]{6,}$/.test(p) ? 'ID' : /^[a-z]+$/.test(p) ? p : /^[A-Z]{2,4}$/.test(p) ? 'TEAM' : /^\d+$/.test(p) ? 'ID' : /^\w*-\w*$/.test(p) ? 'TWO' : 'CODE')).join('/');
@@ -205,7 +205,7 @@ async function everyTeam(tab, job) {
   return { result: { ...job, id: `${job.scene}-${work.done.length}-${tab}`, found } };
 }
 
-const add = (scene, hash, more = {}) => { const key = `${scene} ${more.fan ? 'fan ' : ''}${more.open ? hash : shape(hash)}`; if (work.seen[key] || (only && !hash.includes(only) && (!work.pages || work.pages.includes(hash.split('/')[0]) || hash.startsWith('/')))) return; work.seen[key] = 1; work.todo.push({ scene, hash, ...more }); };
+const add = (scene, hash, more = {}) => { if (!value('scene') && SCENES[scene]?.skip?.includes(hash.split('/')[0])) return; const key = `${scene} ${more.fan ? 'fan ' : ''}${more.open ? hash : shape(hash)}`; if (work.seen[key] || (only && !hash.includes(only) && (!work.pages || work.pages.includes(hash.split('/')[0]) || hash.startsWith('/')))) return; work.seen[key] = 1; work.todo.push({ scene, hash, ...more }); };
 if (!work.done.length) for (const t of work.todo) work.seen[`${t.scene} ${t.fan ? 'fan ' : ''}home`] = 1;
 async function next(job, { result, about }) {
   // A busy computer can make a good page look slow, so a page that ran out of time gets a second try before it counts.

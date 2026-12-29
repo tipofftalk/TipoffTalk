@@ -7,6 +7,7 @@ const espn = 'https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/'
 test('saved feeds cover a game night, a day with no games and the off-season', () => {
   assert.deepEqual([...new Set(states('night', '20261228'))].sort(), ['in', 'post', 'pre']);
   assert.deepEqual(states('quiet', '20261224'), []);
+  assert.deepEqual([...new Set(states('quiet', '20261225'))], ['pre']);
   assert.deepEqual(states('summer', '20261228'), []);
 });
 test('no game is finished before it was played', () => {

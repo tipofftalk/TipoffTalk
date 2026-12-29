@@ -9,10 +9,11 @@ const HOME = fileURLToPath(new URL('../tests/fixtures/feeds/', import.meta.url))
 const SITE = fileURLToPath(new URL('../site/dist/', import.meta.url));
 const NIGHT = Date.parse('2026-12-28T22:12:00-05:00');
 
-/* The three kinds of day. `open` are pages worth opening whatever the links say. */
+/* The three kinds of day. `open` are pages worth opening whatever the links say.
+   `skip` are pages that don't care whether there's a game that day. The other two kinds of day still open them. */
 export const SCENES = {
   night: { name: 'Game night', clock: NIGHT, open: ['game/401910207', 'game/401910208', 'game/401910210'] },
-  quiet: { name: 'No games today', clock: Date.parse('2026-12-24T15:00:00-05:00'), open: [] },
+  quiet: { name: 'No games today', clock: Date.parse('2026-12-24T15:00:00-05:00'), open: [], skip: ['savant', 'alltime', 'versus', 'trade', 'swaps', 'check', 'freeagents', 'rookies', 'moves', 'saved', 'teams'] },
   summer: { name: 'Off-season', clock: Date.parse('2027-08-10T13:00:00-04:00'), open: ['game/401910207'] },
 };
 /* When a page needs an example, these are the ones with saved copies: Toronto, Scottie Barnes and Nikola Jokic. */
@@ -95,6 +96,7 @@ export function feedAnswer(address, scene) {
   }
   if (!saved.has(name)) return undefined;
   const d = read(name);
+  if (kind === 'scores') d.events = d.events.map(g => (Date.parse(g.date) < SCENES[scene].clock ? g : unplay(g)));
   if (kind === 'schedule') {
     const over = g => Date.parse(g.date) < SCENES[scene].clock;
     d.events = scene === 'summer' ? d.events.filter(g => g.competitions[0].status.type.state === 'post') : d.events.map(g => (over(g) ? g : unplay(g)));
