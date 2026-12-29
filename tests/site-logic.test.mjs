@@ -208,3 +208,10 @@ test("league leaders use the NBA's own minimums, scaled to games played", () => 
   assert.equal(says('Tidjane Salaun leads the league in three point percentage').word, 'True'); assert.equal(says('Bub Carrington is 2nd in three point percentage').word, 'True');
   delete ctx.state.standings;
 });
+test('a shooting trend needs enough shots, not just enough games', () => {
+  const g = (i, thm, tha) => ({ date: `2026-11-${String(30 - i).padStart(2, '0')}`, played: true, pts: 2, fga: 3, fgm: 1, tha, thm, ftm: 0, fta: 0, mins: 20 });
+  ctx.big = Array.from({ length: 30 }, (_, i) => g(i, i === 0 ? 1 : 0, i === 0 || i === 20 ? 1 : 0)).map((r, i) => ({ ...r, date: `2026-${i < 15 ? 12 : 11}-${String(28 - i % 15).padStart(2, '0')}` }));
+  for (const n of [5, 10, 15]) { const r = plain(run(`trendRead(big, 'three', ${n})`)); assert.equal(r.word, '', n); assert.match(r.few, new RegExp(`^Not enough threes to call it a trend\\. He took 1 in his last ${n} games and 1 in the ${30 - n} before\\.$`)); }
+  ctx.gunner = ctx.big.map((r, i) => ({ ...r, tha: 6, thm: i < 5 ? 4 : 2 })); assert.equal(run("trendRead(gunner, 'three', 5).word"), 'Trending up');
+  assert.match(run("trendRead(gunner, 'fg', 5).few"), /^Not enough shots .* He took 15 in his last 5 games\.$/);
+});
