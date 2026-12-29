@@ -24,17 +24,24 @@ const toolsPage = () => `<h1 class="sr">More</h1><section class="block first">${
 
 /* Rookies */
 const ROOKIE_STATS = [['ppg', 'Points'], ['rpg', 'Rebounds'], ['apg', 'Assists'], ['ts', 'True shooting'], ['mpg', 'Minutes']];
-function rookieRows() {
+function rookieList() {
   const names = new Set(Object.values(LEAGUE.teams).flatMap(t => t.players.filter(p => p.yos === 0).map(p => playerKey(p.name))));
-  return SAV.currentData.filter(p => names.has(playerKey(p.name)) && p.gp >= 5 && p.mpg >= 10 && Number.isFinite(p[TOOL.rookie])).sort((a, b) => b[TOOL.rookie] - a[TOOL.rookie]);
+  return SAV.currentData.filter(p => names.has(playerKey(p.name)));
+}
+/* Rookies who have played enough to be ranked, best first. The NBA asks half as much of rookies as of everyone else. */
+const rookieRows = (key = TOOL.rookie) => leagueLeaders(key, { list: rookieList(), share: .5 });
+/* Good rookies who aren't in the table yet, and why. */
+function rookiesShort(key) {
+  const out = rookieList().filter(p => p.ppg >= 10 && !qualifies(p, key, { share: .5 })).sort((a, b) => b.ppg - a.ppg).slice(0, 4);
+  return out.length ? `<p class="say">Not enough yet: ${out.map(p => { const m = minimumFor(p, key, { share: .5 }); return `${esc(p.name)} (${Math.floor(m.has)} of ${m.need} ${m.what})`; }).join(', ')}.</p>` : '';
 }
 function rookiesPage() {
   if (!LEAGUE || !SAV.currentData.length) return pageTop('Rookie race', statsWait('Loading rookies'));
   const rows = rookieRows(), k = TOOL.rookie, label = ROOKIE_STATS.find(x => x[0] === k)[1], top = rows[0];
-  if (!top) return pageTop('Rookie race') + empty('No rookies yet', 'Nobody has played 5 games.');
-  return `${statSlide(top, { kicker: `Leads all rookies in ${label.toLowerCase()}`, tag: 'h1' })}<section class="block"><h2 class="mid">Rookie race</h2><div class="pick scroll" data-keep="rookies" role="group" aria-label="Sort by">${ROOKIE_STATS.map(([v, l]) => `<button data-rookie="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div></section>
+  if (!top) return pageTop('Rookie race') + empty('No rookies yet', 'Nobody has played enough games.');
+  return `${statSlide(top, { kicker: `Leads all rookies in ${label.toLowerCase()}`, tag: 'h1' })}<section class="block"><h2 class="mid">Rookie race</h2><div class="pick scroll" data-keep="rookies" role="group" aria-label="Sort by">${ROOKIE_STATS.map(([v, l]) => `<button data-rookie="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div><p class="note">${minimumLine(k, .5)}</p></section>
 <ol class="ranks">${rows.slice(0, 20).map((p, i) => manRow({ n: i + 1, code: p.team, name: p.name, p, value: savFmt(p[k], k === 'ts'), small: `${teamShort(p.team)}, ${p.gp} games`, href: '#savant/' + p.id })).join('')}</ol>
-<div class="block"><p class="line">${makeButton('rookies', { key: k })}</p><p class="note">Players in their first NBA season, with at least 5 games and 10 minutes a game. Someone who sat out a first year hurt can still count as a rookie for the award, and isn't listed here. This is a stat table, not a prediction.</p></div>`;
+<div class="block">${rookiesShort(k)}<p class="line">${makeButton('rookies', { key: k })}</p><p class="note">Players in their first NBA season. Someone who sat out a first year hurt can still count as a rookie for the award, and isn't listed here. This is a stat table, not a prediction.</p></div>`;
 }
 
 /* 65-game watch */

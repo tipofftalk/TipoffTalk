@@ -215,3 +215,11 @@ test('a shooting trend needs enough shots, not just enough games', () => {
   ctx.gunner = ctx.big.map((r, i) => ({ ...r, tha: 6, thm: i < 5 ? 4 : 2 })); assert.equal(run("trendRead(gunner, 'three', 5).word"), 'Trending up');
   assert.match(run("trendRead(gunner, 'fg', 5).few"), /^Not enough shots .* He took 15 in his last 5 games\.$/);
 });
+test('nobody is ahead of 100% of a group he is in, and rookies need half the games', () => {
+  const out = plain(run(`(() => { const old = [SAV.data, SAV.year, SAV.currentData, LEAGUE, state.standings]; SAV.year = 2027;
+    const men = Array.from({ length: 300 }, (_, i) => ({ id: 'm' + i, name: 'Man ' + i, position: 'G', team: 'LAL', gp: i === 0 ? 9 : i === 1 ? 10 : 30, mpg: 30, ppg: 40 - i / 10 }));
+    SAV.data = SAV.currentData = men; state.standings = { LAL: { wins: 20, losses: 8 } }; LEAGUE = { teams: { LAL: { players: men.slice(0, 6).map(p => ({ name: p.name, yos: 0 })) } } };
+    const r = { top: savPercent(men[1], { key: 'ppg' }).pct, rookies: rookieRows('ppg').map(p => p.id), short: rookiesShort('ppg'), all: (SAV.sort = 'ppg', savFiltered()[0].id) };
+    [SAV.data, SAV.year, SAV.currentData, LEAGUE, state.standings] = old; return r; })()`));
+  assert.equal(out.top, 99); assert.deepEqual(out.rookies, ['m1', 'm2', 'm3', 'm4', 'm5']); assert.match(out.short, /Man 0 \(9 of 10 games\)/); assert.equal(out.all, 'm2');
+});

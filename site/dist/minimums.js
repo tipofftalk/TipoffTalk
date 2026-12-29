@@ -31,6 +31,11 @@ const leagueLeaders = (key, { list = SAV.currentData, ...options } = {}) => list
 /* The rule in one line, for the page the ranking is on. */
 function minimumLine(key, share = 1) {
   const m = NBA_MINIMUMS[key]; if (!m) return '';
-  const whose = m.ours ? "Basketball Reference's rule. The NBA doesn't have one for this stat" : `the NBA's own rule${share < 1 ? ' for rookies' : ''}`;
+  const whose = m.ours ? `${share < 1 ? 'half of ' : ''}Basketball Reference's rule. The NBA doesn't have one for this stat` : `the NBA's own rule${share < 1 ? ' for rookies' : ''}`;
   return `To be ranked, a player needs ${m.games ? `${Math.round(m.games * share * 100)}% of his team's games` : `${(m.full * share).toLocaleString('en-US')} ${m.what} over a full season, scaled to games played so far`}. That's ${whose}.`;
+}
+/* The same rule in a few words, for a graphic. */
+function minimumShort(key, share = 1) {
+  const m = NBA_MINIMUMS[key]; if (!m) return '';
+  return `Min. ${m.games ? `${Math.round(m.games * share * 100)}% of team games` : `on pace for ${(m.full * share).toLocaleString('en-US')} ${m.what}`}`;
 }
