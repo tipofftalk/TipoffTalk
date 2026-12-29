@@ -35,7 +35,7 @@ test('a current player against a retired one opens at the same age', () => { con
 test('no season at that age: closest one, and it says so', () => { const r = at('5041939-1035/age/20'); assert.deepEqual(r.lines, [2027, 1985]); assert.match(r.says[0], /Jordan has no NBA season at 20.*closest, at 21/); });
 test('chosen seasons', () => assert.deepEqual(at('5041939-110/season/2026-1997').lines, [2026, 1997]));
 test('an unknown player is never swapped for someone else', () => assert.deepEqual(at('5041939-999').lost, [false, true]));
-test('careers with no season list only offer career numbers', () => assert.equal(at('wjerrywest-110/season').blocked, 1));
+test('careers with no season list only offer career numbers', () => assert.equal(at('walexenglish-110/season').blocked, 1));
 test('stats nobody kept are blank, not zero', () => {
   const r = plain(run(`versusRows(${JSON.stringify(S(1962, 25, 50.4, { avgSteals: 0, avgBlocks: 0, threePointFieldGoalPct: 0 }))}, ${JSON.stringify(S(2000, 27, 29.7))}, ['Wilt', 'Shaq']).map(r => ({ label: r[0], left: r[1], up: [r[3], r[4]], note: r.note || '' }))`));
   const three = r.find(x => /3PT/.test(x.label)), steals = r.find(x => /Steals/.test(x.label));
