@@ -69,7 +69,8 @@ const FIX = {
   LAC: [
     // Oklahoma City keeps the two best of its own, LA's and Denver's. LA can swap what's left with Toronto. HR, PST, FAN
     [2027, 1, 'Least Favorable of (Own/OKC)/ Favorable of TOR', 'Favorable of TOR / (Least favorable of Own/OKC/DEN (6-30))'],
-    // Voided by the NBA on September 2, 2026: https://pr.nba.com/nba-investigation-clippers-kawhi-leonard/ and
+    // Voided by the NBA in September 2026. It doesn't go back to Indiana. PST,
+    // https://www.si.com/nba/pacers/onsi/pacers-won-t-get-2029-first-round-pick-returned-as-nba-punishes-clippers-01m1j0m6qhkd and
     // https://www.nbcsports.com/nba/news/steve-ballmer-suspended-one-year-clippers-to-lose-5-first-round-picks-in-kawhi-leonard-endorsement-scandal
     [2029, 1, 'IND (Unprotected)', null],
   ],
@@ -89,7 +90,7 @@ const FIX = {
     [2030, 1, 'Least Favorable of Own/MIL', 'Least favorable of Own/MIL/POR'], // PST, FAN
   ],
   MIL: [
-    // Taken away by the NBA on December 19, 2026: https://www.nba.com/news/nba-announces-penalties-milwaukee-bucks
+    // Taken away by the NBA on December 19, 2026: https://www.nba.com/news/nba-announces-penalties-milwaukee-bucks and https://thescore.com/nba/news/3688661
     [2031, 1, 'Own', null], [2032, 1, 'Own', null],
     // Portland can swap with them, then Washington can swap for what's left. PST, FAN
     [2028, 1, 'Least Favorable of Own/WAS/BKN/POR/PHI/PHO', 'Lesser of (Lesser of Own/POR) / (Favorable of WAS / (Least favorable of BKN/PHO/PHI (9-30)))', 'their own, after the Trail Blazers and then the Wizards can swap for it'],
@@ -149,7 +150,7 @@ const FIX = {
     [2027, 2, 'Favorable of Own/Lesser of OKC/HOU/IND/MIA', 'Favorable of Own / (Least favorable of OKC/HOU/IND/MIA)'],
     [2028, 1, 'Favorable of Own/SAS (Top-1 Protected)', 'Favorable of Own/BOS (2-30)'], // Typo: it's Boston. PST, FAN
     [2029, 2, 'MEM (Unprotected)', null], // Memphis to Phoenix to Brooklyn (Feb 2024). PST, FAN
-    [2030, 1, 'Favorable of Own/DAL/MIN', 'Favorable of Own/DAL/MIN (2-30)'], // FAN and https://www.hoopsrumors.com/2026/06/examining-the-pick-swaps-in-the-lamelo-ball-trade.html
+    [2030, 1, 'Favorable of Own/DAL/MIN', 'Favorable of Own/DAL/MIN (2-30)'], // FAN and https://www.hoopsrumors.com/2024/06/2024-nba-offseason-trades.html
   ],
   SAC: [
     [2027, 1, 'SAS (Top-16 Protected)', 'SAS (1-16)'], // Oklahoma City gets 17-30. HR, PST, FAN

@@ -356,7 +356,7 @@ test('whose money matches shows exactly what the trade machine allows', () => {
   }
 });
 test('the contract graphic never prints a total when a season is missing', () => {
-  vm.runInContext(`const NOW_YEAR = 2027, cardPlayer = a => ({ name: a.id }), needRows = l => { if (!l.length) throw Error('none'); return l; }, millions = v => '$' + (v / 1e6).toFixed(1) + 'M', playerSet = () => [], HEADS = { contract: (p, l) => ['through ' + (l.at(-1)[0] + 1)] }, pickHead = (a, l, plain) => ({ head: l[0] || plain }), playerCard = (p, x) => x;
+  vm.runInContext(`const NOW_YEAR = 2027, capYear = () => 2027, cardPlayer = a => ({ name: a.id }), needRows = l => { if (!l.length) throw Error('none'); return l; }, millions = v => '$' + (v / 1e6).toFixed(1) + 'M', playerSet = () => [], HEADS = { contract: (p, l) => ['through ' + (l.at(-1)[0] + 1)] }, pickHead = (a, l, plain) => ({ head: l[0] || plain }), playerCard = (p, x) => x;
     const CONTRACT = { ${read('../site/dist/graphics.js').match(/ {2}contract\(a\) \{[\s\S]+?\n {2}\},/)[0]} };`, swapBox);
   const card = n => { swapBox.who = n; return JSON.parse(vm.runInContext('JSON.stringify(CONTRACT.contract({ id: who }).paint)', swapBox)); };
   const wemby = card('Victor Wembanyama'); assert.doesNotMatch(JSON.stringify(wemby), /total|years|through/); assert.match(wemby.sub, /aren't listed/); assert.deepEqual(wemby.rows.flat().map(c => c[0]), ['$16.9M', '$43.5M', '$47.0M', '$50.5M', '$53.9M']);
