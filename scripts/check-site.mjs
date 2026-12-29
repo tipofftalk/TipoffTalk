@@ -135,7 +135,7 @@ async function visit(tab, job) {
   const over = r => { busy.delete(r); quietAt = Date.now(); };
   page.on('request', r => { busy.add(r); quietAt = Date.now(); }); page.on('requestfinished', over);
   page.on('requestfailed', r => { over(r); if (r.url().startsWith(site) && !/ABORTED/.test(r.failure()?.errorText)) say(`file didn't load: ${r.url().replace(site, '')}`); });
-  page.on('response', r => { const own = r.url().startsWith(site + '/'); if (r.status() < 400) return; if (own && !r.url().includes('/api/')) say(`missing file: ${r.url().replace(site, '')}`); else if (live && r.request().resourceType() === 'fetch') say(`feed answered ${r.status()}: ${r.url().replace(site, '').slice(0, 110)}`); });
+  page.on('response', r => { const own = r.url().startsWith(site + '/'); if (r.status() < 400) return; if (own && !r.url().includes('/api/')) say(`missing file: ${r.url().replace(site, '')}`); else if (live && r.request().resourceType() === 'fetch' && !r.url().includes('/api/instagram')) /* the site just hides those rows when Instagram isn't connected */ say(`feed answered ${r.status()}: ${r.url().replace(site, '').slice(0, 110)}`); });
   page.on('pageerror', e => say(`script error${now}: ${String(e.message || e).split('\n')[0]}${/\/([\w-]+\.js):(\d+)/.exec(e.stack || '') ? ` (${RegExp.$1} line ${RegExp.$2})` : ''}`));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) say(`error in the console${now}: ${m.text().split('\n')[0].slice(0, 160)}`); });
   page.on('crash', () => say('the browser tab crashed'));
@@ -175,7 +175,7 @@ async function visit(tab, job) {
     if (!path && !fan) {
       const tabs = await page.evaluate(() => { const count = new Map(); return [...document.querySelectorAll('#main .pick button[aria-pressed="false"]:not([disabled]), #main [role="tab"][aria-selected="false"]')].filter(b => b.checkVisibility()).flatMap(b => { const n = (count.get(b.parentElement) || 0) + 1; count.set(b.parentElement, n); const at = [...b.attributes].filter(a => a.name.startsWith('data-')).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join(''); return at && n <= 7 ? [{ at, label: b.textContent.trim() }] : []; }); });
       for (const t of tabs) {
-        const key = [scene, about.landed, t.at].join(' '); if (work.tapped[key]) continue; work.tapped[key] = 1; now = `, after tapping "${t.label}"`;
+        const key = [scene, about.landed, t.at].join(' '); if (work.tapped[key]) continue; work.tapped[key] = hash; now = `, after tapping "${t.label}"`;
         if (!await page.evaluate(at => { const b = document.querySelector('#main ' + at); b?.click(); return !!b; }, t.at)) continue;
         const stuck = await settle(live ? 12000 : 5000, 60); if (stuck) say(`still waiting${now}: ${stuck}`);
         if ((await look()).text.length < 15) say('the page is blank' + now);
@@ -205,13 +205,15 @@ async function everyTeam(tab, job) {
   return { result: { ...job, id: `${job.scene}-${work.done.length}-${tab}`, found } };
 }
 
-const add = (scene, hash, more = {}) => { const key = `${scene} ${more.fan ? 'fan ' : ''}${more.open ? hash : shape(hash)}`; if (work.seen[key] || (only && !hash.includes(only) && hash !== 'home')) return; work.seen[key] = 1; work.todo.push({ scene, hash, ...more }); };
+const add = (scene, hash, more = {}) => { const key = `${scene} ${more.fan ? 'fan ' : ''}${more.open ? hash : shape(hash)}`; if (work.seen[key] || (only && !hash.includes(only) && (!work.pages || work.pages.includes(hash.split('/')[0]) || hash.startsWith('/')))) return; work.seen[key] = 1; work.todo.push({ scene, hash, ...more }); };
 if (!work.done.length) for (const t of work.todo) work.seen[`${t.scene} ${t.fan ? 'fan ' : ''}home`] = 1;
 async function next(job, { result, about }) {
+  // A busy computer can make a good page look slow, so a page that ran out of time gets a second try before it counts.
+  if (!job.again && result.found.some(f => /^still waiting|didn't open/.test(f))) { work.todo.push({ ...job, again: true }); for (const k of Object.keys(work.tapped)) if (work.tapped[k] === job.hash) delete work.tapped[k]; return; }
   work.done.push(result);
   if (!about) return;
   if (job.hash === 'home' && !job.fan) {
-    if (!about.names) result.found.push("couldn't read the list of pages out of app.js, so most of the site wasn't checked");
+    if (about.names) work.pages = about.names; else result.found.push("couldn't read the list of pages out of app.js, so most of the site wasn't checked");
     for (const n of about.names || []) if (!['game', 'team'].includes(n)) add(job.scene, n);
     for (const h of SCENES[job.scene]?.open || []) add(job.scene, h, { open: true });
     for (const h of ['saved', 'teams', 'play/picks', 'play']) add(job.scene, h, { fan: true });
@@ -264,8 +266,8 @@ const groups = Map.groupBy(lines, l => l.text), names = l => { const n = [...new
 for (const [text, l] of [...groups].sort((a, b) => b[1].length - a[1].length)) console.log(`BROKEN  ${names(l)}: ${text}`);
 if (missing.size) console.log(`Note: no saved copy of ${[...missing].slice(0, 6).join(', ')}${missing.size > 6 ? ` and ${missing.size - 6} more` : ''}. Those parts were checked as if the feed was down. Add --save to keep copies.`);
 if (hidden.size) console.log(`Note: ${[...hidden.values()].reduce((a, b) => a + b, 0)} photos didn't load and were hidden, on ${[...hidden.keys()].slice(0, 5).map(h => '#' + h).join(', ')}${hidden.size > 5 ? ` and ${hidden.size - 5} more` : ''}.`);
-const count = `${work.done.length} pages checked in ${Math.round((Date.now() - began) / 1000)} seconds this part`;
+const count = `${work.done.length} pages checked so far, this part took ${Math.round((Date.now() - began) / 1000)} seconds`;
 if (work.todo.length) console.log(`Not finished: ${count}, at least ${work.todo.length} to go. Run: npm run check-site -- --more ${words.filter(w => w !== '--more').join(' ')}`.trim());
-else console.log(`Finished: ${count}. ${groups.size ? `${groups.size} problem${groups.size > 1 ? 's' : ''}. Don't send the link yet.` : 'Nothing broken. Safe to send.'}`);
+else console.log(`Finished: ${count}. ${groups.size ? `${groups.size} problem${groups.size > 1 ? 's' : ''}. Don't send the link yet.` : only || flag('scene') ? 'Nothing broken in the part you asked for.' : 'Nothing broken. Safe to send.'}`);
 console.log(`Picture: ${sheet}`);
 process.exit(work.todo.length ? 2 : groups.size ? 1 : 0);
