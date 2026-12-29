@@ -174,46 +174,48 @@ async function copyTradeLink() {
 async function drawTradeGraphic(result) {
   const codes = Object.keys(result.teams), n = codes.length, W = 1080, H = 1440, gap = 8, w = (W - gap * (n - 1)) / n;
   const best = codes.map(c => [...result.teams[c].ins].sort((a, b) => b.salary - a.salary)[0]);
-  const [logos, faces, mark] = await Promise.all([Promise.all(codes.map(c => loadPhoto(logo(c)))), Promise.all(best.map(p => (p?.nba ? loadPhoto(`/api/headshot?id=${p.nba}`) : null))), loadPhoto(brandLogo()),
+  const [logos, faces, mark] = await Promise.all([Promise.all(codes.map(c => markOf(c))), Promise.all(best.map(p => (p?.nba ? loadPhoto(`/api/headshot?id=${p.nba}`) : null))), loadPhoto(brandLogo()),
     document.fonts.load('italic 900 104px "Tipoff Stamp"'), document.fonts.load('56px "Tipoff Label"')]);
   const canvas = document.createElement('canvas'); canvas.width = 1500; canvas.height = 2000;
   const x = canvas.getContext('2d'); x.scale(1500 / W, 2000 / H); x.imageSmoothingQuality = 'high';
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
   const box = (left, top, width, height, paint) => { x.save(); x.beginPath(); x.rect(left, top, width, height); x.clip(); paint(); x.restore(); };
-  const photoH = 740, bandY = photoH + gap, bandH = 156, panelY = bandY + bandH + gap, logoH = 176, panelH = H - logoH - gap - panelY;
-  const lists = codes.map(code => { const r = result.teams[code]; return [...r.ins.map(p => [p.name, p.twoWay ? '(two-way)' : `(${millions(p.salary)}${hurtOf(p.name)?.kind === 'out' ? ', hurt' : ''})`]), ...r.picksIn.map(p => { const [, name, note = ''] = pickLabel('', p).match(/^(.*?)(?: (\(.*\)))?$/); return [name, note]; }), ...r.swapsIn.map(p => [`${p.year} 1st swap`, `(with ${teamShort(p.with)})`])]; }); let SIZE = 0; // one text size for every team
+  const lists = codes.map(code => { const r = result.teams[code]; return [...r.ins.map(p => [n > 2 && p.name.length > 15 ? p.name.replace(/^(\S)\S* /, '$1. ') : p.name, p.twoWay ? '(two-way)' : `(${millions(p.salary)}${hurtOf(p.name)?.kind === 'out' ? ', hurt' : ''})`]), ...r.picksIn.map(p => { const [, name, note = ''] = pickLabel('', p).match(/^(.*?)(?: (\(.*\)))?$/); return [name, note]; }), ...r.swapsIn.map(p => [`${p.year} 1st swap`, `(with ${teamShort(p.with)})`])]; });
+  /* One text size for every team. A long pick note goes on its own lines. A long list of names takes some height from the photos instead of shrinking away. */
+  const pad = n > 2 ? 20 : 34, bandH = 156, logoH = 176, long = c => c.length > (n > 2 ? 0 : 14), note = (s, c) => Math.max(26, s * (long(c) ? .5 : .62)), font = s => { x.font = `${s}px "Tipoff Label"`; };
+  const wrap = (c, s) => { font(note(s, c)); const out = ['']; for (const word of c.toUpperCase().replace(/\//g, '/\u200b').split(/[ \u200b]/)) { const line = out.at(-1), next = line + (line && !line.endsWith('/') ? ' ' : '') + word; if (line && x.measureText(next).width > w - pad * 2 - s * .3) out.push(word); else out[out.length - 1] = next; } return out; };
+  const step = (r, s) => s * 1.14 + (long(r[1]) ? wrap(r[1], s).length * note(s, r[1]) * 1.08 + 4 : 0);
+  const wide = s => lists.every(list => list.every(([a, c]) => { font(s); const m = x.measureText('-' + a.toUpperCase() + ' ').width; font(note(s, c)); return (long(c) ? m : m + x.measureText(c.toUpperCase()).width) <= w - pad * 2; })), high = s => Math.max(...lists.map(list => list.reduce((t, r) => t + step(r, s), 0))) + 110;
+  let size = 58, photoH = 740; const panel = () => H - logoH - gap - (photoH + gap + bandH + gap); while (size > 15 && !wide(size)) size -= .5;
+  while (high(size) > panel()) { if (size > 34) size -= .5; else if (photoH > 420) photoH -= 10; else if (size > 15) size -= .5; else break; }
+  const bandY = photoH + gap, panelY = bandY + bandH + gap, panelH = panel();
   codes.forEach((code, i) => {
     const left = i * (w + gap), [base, trim] = TEAM_COLORS[code], r = result.teams[code], center = left + w / 2;
     const mark2 = (size, y, alpha) => { if (logos[i]) { x.globalAlpha = alpha; x.drawImage(logos[i], center - size / 2, y - size / 2, size, size); x.globalAlpha = 1; } };
     box(left, 0, w, photoH, () => {
       x.fillStyle = base; x.fillRect(left, 0, w, photoH);
       const f = faces[i];
-      if (f) { const h = Math.max(560, Math.min(680, w * 1.15)), fw = h * f.width / f.height; x.drawImage(f, center - fw / 2, photoH - h, fw, h); }
-      const g = x.createLinearGradient(0, photoH - 190, 0, photoH); g.addColorStop(0, base + '00'); g.addColorStop(1, base); x.fillStyle = g; x.fillRect(left, photoH - 190, w, 190);
+      if (f) { const h = Math.min(photoH - 40, Math.max(560, Math.min(680, w * 1.15))), fw = h * f.width / f.height; x.drawImage(f, center - fw / 2, photoH - h, fw, h); }
+      else mark2(Math.min(380, w - 50), photoH / 2 + (n > 2 ? 40 : 0), 1); // only picks coming back
+      if (!f) return; const g = x.createLinearGradient(0, photoH - 190, 0, photoH); g.addColorStop(0, base + '00'); g.addColorStop(1, base); x.fillStyle = g; x.fillRect(left, photoH - 190, w, 190);
     });
     box(left, panelY, w, panelH, () => {
       x.fillStyle = base; x.fillRect(left, panelY, w, panelH);
       const rows = lists[i];
-      const pad = n > 2 ? 20 : 34, long = c => c.length > 14; // a long pick note goes on its own line, so it doesn't shrink everything else
-      const font = (s, k = 1) => { x.font = `${s * k}px "Tipoff Label"`; }, step = (r, s) => s * (long(r[1]) ? 1.66 : 1.14);
-      const size = SIZE ||= (() => {
-        const fits = s => lists.every(list => list.reduce((h, r) => h + step(r, s), 0) <= panelH - 110 && list.every(([a, c]) => { font(s); const m = x.measureText('-' + a.toUpperCase() + ' ').width; font(s, long(c) ? .5 : .62); const q = x.measureText(c.toUpperCase()).width; return (long(c) ? Math.max(m, q + s * .3) : m + q) <= w - pad * 2; }));
-        let s = 58; while (s > 15 && !fits(s)) s -= .5; return s;
-      })();
       const top = panelY + (panelH - rows.reduce((h, r) => h + step(r, size), 0) - 44) / 2; let y0 = top + 44;
       x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.fillStyle = trim; font(30); x.letterSpacing = '3px'; x.fillText(`${teamNick(code).toUpperCase()} GET`, left + pad, top + 26, w - pad * 2); x.letterSpacing = '0px';
       rows.forEach(row => {
         const [a, c] = row, y = y0 + size * 1.14 * .86, main = '-' + a.toUpperCase() + ' '; y0 += step(row, size);
         font(size); const m = x.measureText(main).width;
         x.fillStyle = 'rgba(0,0,0,.4)'; x.fillText(main, left + pad + 3, y + 4); x.fillStyle = '#fff'; x.fillText(main, left + pad, y);
-        font(size, long(c) ? .5 : .62); x.fillStyle = 'rgba(255,255,255,.82)'; if (long(c)) x.fillText(c.toUpperCase(), left + pad + size * .3, y + size * .56); else x.fillText(c.toUpperCase(), left + pad + m, y);
+        font(note(size, c)); x.fillStyle = 'rgba(255,255,255,.82)'; if (long(c)) { const lines = wrap(c, size), q = note(size, c); lines.forEach((t, j) => x.fillText(t, left + pad + size * .3, y + q * (1 + j * 1.08) + 2)); } else x.fillText(c.toUpperCase(), left + pad + m, y);
       });
     });
     box(left, H - logoH, w, logoH, () => { x.fillStyle = base; x.fillRect(left, H - logoH, w, logoH); mark2(Math.min(w * 1.02, 520), H - logoH / 2, 1); });
   });
   x.fillStyle = '#050505'; x.fillRect(0, bandY, W, bandH);
   x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = 'italic 900 100px "Tipoff Stamp"'; x.fillText('MOCK TRADE*', W / 2, bandY + 98);
-  x.font = '23px "Tipoff Label"'; x.letterSpacing = '3px'; x.fillStyle = 'rgba(255,255,255,.72)';
+  x.font = '26px "Tipoff Label"'; x.letterSpacing = '3px'; x.fillStyle = 'rgba(255,255,255,.72)';
   x.fillText({ works: '*SALARIES AND RULES CHECKED', fails: `*NOT LEGAL ON ${TRADE_DAY(result.date).toUpperCase()}`, check: '*LEGAL WITH CONDITIONS' }[result.verdict] + '  ·  @TIPOFFTALK', W / 2, bandY + 134); x.letterSpacing = '0px';
   if (mark) { const h = 150; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 12; x.drawImage(mark, 40, 32, h * mark.width / mark.height, h); x.shadowBlur = 0; }
   return canvas;

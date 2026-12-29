@@ -54,9 +54,10 @@ function faceIn(i, [left, top, w, h]) {
   if (!n) return null; return [left + sum / n / 52 * w, top + (chin - tall * .36) / 38 * h, tall * .3 / 52 * w, tall * .36 / 38 * h];
 }
 
-/* What's wrong with a finished graphic. Returns [{ type, says }], empty when it's fine. */
-function checkCard(seen) {
-  const { W, H, L, R, BOTTOM, MIN } = CARD, out = [], say = (type, says) => { if (!out.some(p => p.says === says)) out.push({ type, says }); };
+/* What's wrong with a finished graphic. Returns [{ type, says }], empty when it's fine.
+   wide: trade designs run their columns to the edge, like Jay's own posts. */
+function checkCard(seen, wide) {
+  const { W, H, BOTTOM, MIN } = CARD, L = wide ? 20 : CARD.L, R = wide ? W - 20 : CARD.R, out = [], say = (type, says) => { if (!out.some(p => p.says === says)) out.push({ type, says }); };
   const cell = (a, x, y) => (x < a.l || y < a.t || x >= a.l + a.w || y >= a.t + a.h ? 0 : a.at[(y - a.t) * a.w + x - a.l]), quote = s => `"${s.trim()}"`, pct = n => Math.round(n * 100) + '%';
   /* How much of `a` sits under `list`, 0 to 1. Only cells at least `floor` strong count. */
   const under = (a, floor, list, strong) => { let n = 0, hit = 0; for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) if (a.at[y * a.w + x] >= floor) { n++; if (list.some(b => cell(b, a.l + x, a.t + y) >= strong)) hit++; } return n ? hit / n : 0; };
@@ -86,9 +87,9 @@ function checkCard(seen) {
       if (wide > 3 && high > 3 && !twin) say('overlap', `${quote(q.words)} and ${quote(o.words)} run into each other.`);
     }
   });
-  // Empty space: plain background and faded logos don't count as something to look at.
+  // Empty space: big plain backgrounds and faded logos don't count as something to look at.
   const cols = W / CELL, rows = H / CELL, full = new Uint8Array(cols * rows);
-  for (const o of seen) if (o.area.w && !(o.faded && o.what === 'logo') && !(o.what === 'block' && o.box[2] > W * .45 && o.box[3] > 40)) for (let y = 0; y < o.area.h; y++) for (let x = 0; x < o.area.w; x++) if (o.area.at[y * o.area.w + x] > 40) full[(o.area.t + y) * cols + o.area.l + x] = 1;
+  for (const o of seen) if (o.area.w && !(o.faded && o.what === 'logo') && !(o.what === 'block' && o.box[2] > W * .45 && o.box[3] > 260)) for (let y = 0; y < o.area.h; y++) for (let x = 0; x < o.area.w; x++) if (o.area.at[y * o.area.w + x] > 40) full[(o.area.t + y) * cols + o.area.l + x] = 1;
   const high = new Array(cols).fill(0); let big = [0];
   for (let y = 0; y < rows; y++) { const stack = []; for (let x = 0; x <= cols; x++) { if (x < cols) high[x] = full[y * cols + x] ? 0 : high[x] + 1; const now = x < cols ? high[x] : 0; let from = x; while (stack.length && stack.at(-1)[1] >= now) { const [s, h] = stack.pop(), size = h * (x - s); if (size > big[0]) big = [size, s, y - h + 1, x - s, h]; from = s; } stack.push([from, now]); } }
   if (big[0] > cols * rows / 4) say('empty', `${pct(big[0] / cols / rows)} of the page is one empty area, ${big[2] + big[4] / 2 < rows / 2 ? 'near the top' : 'near the bottom'}.`);
@@ -105,7 +106,7 @@ function smallerKit(k) {
 async function checkedCard(paint) {
   const draw = async smaller => {
     let list; const watched = k => { list = watchCard(k.x); return paint(smaller ? smallerKit(k) : k); }; watched.watched = true;
-    const canvas = await newCard(watched); let problems = []; try { problems = checkCard(list()); } catch (e) { console.warn('Graphic check failed', e); } return { canvas, problems };
+    const canvas = await newCard(watched); let problems = []; try { problems = checkCard(list(), paint.wide); } catch (e) { console.warn('Graphic check failed', e); } return { canvas, problems };
   };
   const bad = d => d.problems.filter(p => CANT_POST.includes(p.type)).length * 100 + d.problems.length;
   let best = await draw(false); CHECK.last = best.problems;

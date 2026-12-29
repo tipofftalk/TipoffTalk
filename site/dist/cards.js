@@ -57,6 +57,8 @@ function cardKit(x) {
     logo(i, center, middle, size) { if (i) x.drawImage(i, center - size / 2, middle - size / 2, size, size); },
     /* The team's logo beside ours, top left. */
     badge(i) { k.logo(i, 306, 112, 132); },
+    /* The photo and the small badge. With no photo, the logo takes the photo's place instead of leaving a hole. */
+    face(face, badge, center, bottom, h, fade, [logoX, logoY, logoSize]) { if (face) { k.photo(face, center, bottom, h, fade); k.badge(badge); } else k.logo(badge, logoX, logoY, logoSize); },
     /* A cutout that melts into whatever is behind it. `from` and `to` are how far down the photo the fade runs, 0 to 1. */
     photo(i, center, bottom, h, { from = .62, to = .97 } = {}) {
       if (!i) return;
@@ -113,17 +115,20 @@ const playerCard = (p, { word, title, sub, rows, note }) => async k => {
   const text = word || p.name, one = k.fit(text, ROOM, 190) >= 124 || !text.includes(' '), high = one ? k.fit(text, ROOM, 190) * TALL_CAP : k.fit(nameLines(text), ROOM, 150) * (TALL_CAP * 2 + .13);
   const nameTop = CARD.BOTTOM - heights.reduce((n, h) => n + h + 44, 0) - (sub ? 50 : 0) - k.fit(title, ROOM, 80) * TALL_CAP - 26 - high, h = Math.min(760, (nameTop - 44) / .655);
   const end = Math.min(.97, .655 + high / h);
-  k.photo(face, MID, nameTop + h * .345, h, { from: Math.min(.66, end - .14), to: end });
+  const room = nameTop - 60, big = Math.min(460, room - 50); k.face(face, badge, MID, nameTop + h * .345, h, { from: Math.min(.66, end - .14), to: end }, [MID, 50 + room / 2, big]);
   for (let i = rows.length - 1; i >= 0; i--) { spots.unshift(y); y = k.row(rows[i], y, i === 0 ? (rows.length > 1 ? 172 : 230) : 112, { trim }) - 44; }
   if (sub) { k.small(sub, MID, y, 34, { align: 'center', max: ROOM, color: SOFT }); y -= 50; }
   const line = k.tall(title, MID, y, 80, { align: 'center', max: ROOM, color: trim, shadow: base });
-  k.name(text, MID, line.top - 26, { shadow: base }); k.badge(badge); k.note(note);
+  // No photo and no logo, like an old ABA team: the name fills the space.
+  if (!face && !badge) { const words = nameLines(text), s = k.fit(words, ROOM, Math.min(330, (line.top - 26 - 230) / words.length / .92)); words.forEach((w, i) => k.tall(w, MID, line.top - 26 - s * .92 * (words.length - 1 - i), s, { align: 'center' })); }
+  else k.name(text, MID, line.top - 26, { shadow: base });
+  k.note(note);
 };
 
 /* The trend chart */
 const trendCard = (p, { head, line, read, season, key, n, note }) => async k => {
   const { L, R, BOTTOM, MIN } = CARD, [base, trim] = cardColors(p.team), [face, badge] = await Promise.all([facePhoto(p), markOf(p.team)]), [, words, pct] = TRENDS[key], f = v => savFmt(v, pct), x = k.x;
-  k.ground(p.team); k.photo(face, 800, 668, 620); k.badge(badge);
+  k.ground(p.team); k.face(face, badge, 800, 668, 620, {}, [814, 400, 340]);
   const [one, two] = twoLines(head || read.word || `Last ${n}`), size = k.fit([one, two || ''], 520, 184), step = size * (TALL_CAP + .11);
   const nameSize = k.fit(p.name, 520, 62), y2 = 640, y1 = y2 - step, at = y1 - size * TALL_CAP - 26;
   k.tall(p.name, L, at, nameSize, { shadow: base }); k.tall(one, L, y1, size, { shadow: base }); k.tall(two || '', L, y2, size, { color: trim, shadow: base });
@@ -145,7 +150,7 @@ const trendCard = (p, { head, line, read, season, key, n, note }) => async k => 
 /* Percentile bars. bars: [{ name, pct, value }] */
 const barsCard = (p, { title, cells, bars, note }) => async k => {
   const { L, R, BOTTOM, MIN } = CARD, [base, trim] = cardColors(p.team), [face, badge] = await Promise.all([facePhoto(p), p.oldTeam ? null : markOf(p.team)]), x = k.x;
-  k.ground(p.team); k.photo(face, 800, 520, 480, { from: .6 }); k.badge(badge);
+  k.ground(p.team); k.face(face, badge, 800, 520, 480, { from: .6 }, [835, 285, 290]);
   const lines = nameLines(p.name), size = k.fit(lines, 500, 126), step = size * (TALL_CAP + .12); lines.forEach((l, i) => k.tall(l, L, 426 - step * (lines.length - 1 - i), size, { shadow: base }));
   k.small(title, L, 484, 34, { color: trim, max: 640, }); k.row(cells, 676, 118, { trim, label: 32 });
   const top = 770, h = Math.min(84, (BOTTOM - top) / bars.length), text = 44, left = 372, width = 470;
@@ -161,8 +166,8 @@ const barsCard = (p, { title, cells, bars, note }) => async k => {
 /* Seasons side by side. cols: [{ label, value, peak }] */
 const seasonsCard = (p, { big, words, title, cols, digits = 1, note }) => async k => {
   const { L, R, BOTTOM, MIN } = CARD, [base, trim] = cardColors(p.team), [face, badge] = await Promise.all([facePhoto(p), p.oldTeam ? null : markOf(p.team)]);
-  k.ground(p.team); k.photo(face, 800, 668, 620); k.badge(badge);
-  const lines = nameLines(p.name), size = k.fit(lines, 510, 170), step = size * (TALL_CAP + .12); lines.forEach((l, i) => k.tall(l, L, 596 - step * (lines.length - 1 - i), size, { shadow: base }));
+  k.ground(p.team); k.face(face, badge, 800, 668, 620, {}, [814, 400, 340]);
+  const bare = !face && !badge, wide = bare && k.fit(p.name, CARD.ROOM, 330) >= 190, lines = wide ? [p.name] : nameLines(p.name), size = bare ? k.fit(lines, CARD.ROOM, wide ? 330 : 210) : k.fit(lines, 510, 170), step = size * (TALL_CAP + .12); lines.forEach((l, i) => k.tall(l, L, 596 - step * (lines.length - 1 - i), size, { shadow: base }));
   k.tall(title, L, 678, 70, { color: trim, max: 560, shadow: base });
   const n = k.tall(big, L, 846, 180, { max: 440 }); words.forEach((w, i) => k.small(w, L + n.width + 24, 846 - (words.length - 1 - i) * 42, 36));
   const top = 940, bottom = BOTTOM - 44, gap = cols.length > 14 ? 5 : 10, w = Math.min(cols.length < 4 ? 430 : 200, (R - L + gap) / cols.length - gap), max = Math.max(...cols.map(c => c.value)) || 1, x = k.x;
@@ -219,7 +224,7 @@ const versusCard = (a, b, title, rows, note) => async k => {
 /* Why one team would do the trade. star: the best player they get. lines: up to three true reasons, best first. */
 const whyCard = ({ team, star, reasons, note }) => async k => {
   const { L, ROOM } = CARD, [base, trim] = cardColors(team), [face, badge] = await Promise.all([star && facePhoto(star), markOf(team)]);
-  k.ground(team, 0, CARD.W, 520, .24); k.photo(face, 760, 640, 600, { from: .6, to: .96 }); k.badge(badge);
+  k.ground(team, 0, CARD.W, 520, .24); k.face(face, badge, 760, 640, 600, { from: .6, to: .96 }, [800, 300, 340]);
   const nick = teamNick(team); k.tall('Why the', L, 520, 108, { shadow: base }); k.tall(nick, L, 646, 150, { max: ROOM, color: trim, shadow: base }); k.tall('say yes', L, 754, 108, { shadow: base });
   const top = 830, room = CARD.BOTTOM - top, gap = 46; let size = [104, 82, 68][reasons.length - 1] || 60, all;
   for (; size > 40; size -= 2) { all = reasons.map(r => k.lines(r, ROOM - 44, size)); if (all.reduce((n, l) => n + l.length * size * 1.16, 0) + gap * (all.length - 1) <= room) break; }
@@ -228,19 +233,22 @@ const whyCard = ({ team, star, reasons, note }) => async k => {
   k.note(note);
 };
 /* The slide that asks for comments. sides: [{ team, star, gets }] */
-const askCard = ({ sides: men, title, hint, note }) => async k => {
-  const { MID, W } = CARD, n = men.length, w = (W - 8 * (n - 1)) / n, art = await Promise.all(men.map(m => Promise.all([m.star ? facePhoto(m.star) : null, markOf(m.team)])));
+const askCard = ({ sides: men, title, hint, note }) => Object.assign(async k => {
+  const { MID, W } = CARD, n = men.length, w = (W - 8 * (n - 1)) / n, tall = Math.min(560, w * 1.12), art = await Promise.all(men.map(m => Promise.all([m.star ? facePhoto(m.star) : null, markOf(m.team)])));
   men.forEach((m, i) => {
     const left = i * (w + 8), mid = left + w / 2, [base, trim] = cardColors(m.team);
-    k.clip(left, 0, w, 1440, () => { k.ground(m.team, left, w, 420, .3); k.photo(art[i][0], mid, 720, Math.min(560, w * 1.12), { from: .62, to: .96 }); });
+    k.clip(left, 0, w, 1440, () => { k.ground(m.team, left, w, 420, .3); k.photo(art[i][0], mid, 720, tall, { from: .62, to: .96 }); });
     k.tall(teamNick(m.team), mid, 1040, k.fit(men.map(q => teamNick(q.team)), w - 60, 130), { align: 'center' }); k.small('get', mid, 1088, 32, { align: 'center', color: trim });
-    const room = FOOT - 24 - 1100; let s = 50, l; for (; s > 22; s -= 1) { l = m.gets.flatMap(g => k.lines(g, w - 70, s)); if (l.length * s * 1.2 <= room) break; }
+    const room = FOOT - 24 - 1100; let s = 50, l; const fits = () => l.length * s * 1.2 <= room;
+    for (; s >= 28; s -= 1) { l = m.gets.flatMap(g => k.lines(g, w - 70, s)); if (fits()) break; }
+    // A long haul runs on as one sentence, and past that it says how many more
+    if (!fits()) for (let some = m.gets.length; some > 0; some -= 1) { s = CARD.MIN; l = k.lines(m.gets.slice(0, some).join(', ') + (some < m.gets.length ? ` and ${m.gets.length - some} more` : ''), w - 60, s); if (fits()) break; }
     l.forEach((t, j) => k.small(t, mid, 1100 + s * 1.2 * (j + 1), s, { align: 'center', max: w - 50 }));
-    k.logo(art[i][1], i ? left + 90 : left + w - 90, 112, 124);
+    if (art[i][0]) { if (n > 2) k.logo(art[i][1], mid, 720 - tall - 70, 150); else k.logo(art[i][1], i ? left + 90 : left + w - 90, 112, 124); } else k.logo(art[i][1], mid, 420, Math.min(360, w - 60));
   });
   k.fill('#050505', 0, 712, W, 208); k.tall(title, MID, 892, 200, { align: 'center', max: 940 });
   k.fill('#050505', 0, FOOT, W, 1440 - FOOT); k.note(note);
-};
+}, { wide: true });
 
 /* A list: top 10s, standings, injuries, salaries. rows: [{ n, code, name, value, small, p }]
    Three rows or fewer get big rows with the value under the name, so a short list still fills the page. */

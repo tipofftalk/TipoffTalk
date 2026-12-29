@@ -32,7 +32,7 @@ async function cases() {
   const own = ['Best two-way guard in the league tonight?', 'Unbelievableunstoppable', 'W', 'He is him', 'Wemby wants all the MVP awards'];
   hard.forEach((id, i) => { add('form', 'form', { id }); add('season', 'season', { id }); if (i % 2) add('bars', 'bars', { id }); add('trend', 'trend', { id, key: Object.keys(TRENDS)[i % Object.keys(TRENDS).length], n: [5, 10, 15][i % 3] }); if (i % 2 === 0) add('contract', 'contract', { id }); });
   own.forEach((head, i) => { const id = hard[i]; add('form', 'own words', { id, head, own: true }); add('trend', 'own words', { id, head, own: true }); add('career', 'own words', { id: by('LeBron James'), head, own: true }); add('top', 'own words', { head, own: true }); add('flow', 'own words', { id: '401910197', head, own: true }); add('game', 'own words', { id: '401910197', head, own: true }); });
-  add('form', 'no photo', { id: hard[0] }, { noPhoto: true }); add('trend', 'no photo', { id: hard[1] }, { noPhoto: true }); add('game', 'no photo', { id: '401910175' }, { noPhoto: true }); add('flow', 'no photo', { id: '401910175' }, { noPhoto: true });
+  add('form', 'no photo', { id: hard[0] }, { noPhoto: true }); add('trend', 'no photo', { id: hard[1] }, { noPhoto: true }); add('bars', 'no photo', { id: hard[2] }, { noPhoto: true }); add('career', 'no photo', { id: by('LeBron James') }, { noPhoto: true }); add('game', 'no photo', { id: '401910175' }, { noPhoto: true }); add('flow', 'no photo', { id: '401910175' }, { noPhoto: true });
   hard.slice(0, 7).forEach((id, i) => add('shots', 'shots', { id, n: [5, 82, 10][i % 3] }));
   ids(['LeBron James', 'Kevin Durant', 'James Harden', 'Victor Wembanyama', 'Nickeil Alexander-Walker', 'Shai Gilgeous-Alexander', 'Kentavious Caldwell-Pope', 'Al Horford']).forEach((id, i) => { add('career', 'career', { id, key: CAREER_STATS[i % CAREER_STATS.length][0] }); });
   const pair = (a, b) => ({ player: by(a), opponent: by(b) });
@@ -48,7 +48,19 @@ async function cases() {
   ['PHI', 'OKC', 'BKN', 'POR', 'MIN', 'HOU'].forEach(code => add('payroll', 'salaries', { code })); ['East', 'West'].forEach(conf => add('standings', 'standings', { conf }));
   ROOKIE_STATS.forEach(([key]) => add('rookies', 'rookies', { key })); add('awards', '65 games'); add('freeagents', 'free agents'); ['LAC', 'LAL', 'POR'].forEach(t => add('freeagents', 'free agents', {}, { free: t }));
   ['Nickeil Alexander-Walker averages 30 points a game this season', 'Luka averages 30 points', 'Shai Gilgeous-Alexander has 5 games with 35+ points', 'Kentavious Caldwell-Pope averages less than 12 points a game'].forEach(claim => add('claim', 'stat check', {}, { claim }));
-  [[['HOU', 'POR'], ['Durant', 'Lillard']], [['CLE', 'BKN'], ['Harden', '']], [['OKC', 'ATL'], ['Gilgeous', 'Alexander-Walker']], [['SA', 'MIN'], ['Wembanyama', 'Edwards']]].forEach(([t, who]) => add('trade', 'trade', {}, { trade: [t, who] }));
+  // Trades: [from, to, player's name] or [from, to, pick's place in the list]. Every slide of each one.
+  const deals = [[['HOU', 'POR', 'Durant'], ['POR', 'HOU', 'Lillard']], [['CLE', 'BKN', 'Harden'], ['BKN', 'CLE', 0]], [['OKC', 'ATL', 'Gilgeous'], ['ATL', 'OKC', 'Alexander-Walker'], ['ATL', 'OKC', 0], ['ATL', 'OKC', 1]],
+    [['OKC', 'ATL', 'Gilgeous'], ['ATL', 'MIA', 'Alexander-Walker'], ['MIA', 'OKC', 'Giannis'], ['ATL', 'OKC', 0], ['OKC', 'MIA', 0]], [['TOR', 'CHI', 'Murray-Boyles'], ['PHI', 'TOR', 'Maxey'], ['NY', 'PHI', 'Towns'], ['CHI', 'NY', 'Patrick Williams'], ['PHI', 'CHI', 'Edgecombe'], ['NY', 'TOR', 0]],
+    [['WSH', 'LAL', 0], ['WSH', 'LAL', 1], ['WSH', 'LAL', 2], ['WSH', 'LAL', 3], ['WSH', 'LAL', 4], ['WSH', 'LAL', 5], ['WSH', 'LAL', 'Anthony Davis'], ['LAL', 'WSH', 'Mamukelashvili']], [['WSH', 'OKC', 0], ['WSH', 'OKC', 1], ['OKC', 'MIN', 0], ['OKC', 'MIN', 1], ['MIN', 'WSH', 'Edwards'], ['SA', 'WSH', 'Wembanyama'], ['OKC', 'SA', 2]]];
+  // And two that pass every rule, found from today's salaries, so the "why they do it" slides have something to say
+  const paid = Object.entries(LEAGUE.teams).flatMap(([c, t]) => t.players.filter(p => p.salary > 15e6 && p.salary < 45e6).map(p => [c, p])); TR.date = gameDay(); let found = 0;
+  for (let i = 0; i < paid.length && found < 4; i += 7) for (const [c, q] of paid) { const [d, p] = paid[i]; if (c === d || Math.abs(p.salary - q.salary) > 5e5) continue; TR.teams = [d, c]; TR.moves = [{ player: p.id, from: d, to: c }, { player: q.id, from: c, to: d }]; let r; try { r = runTrade(); } catch {} if (r?.verdict === 'works') { deals.push([[d, c, p.name], [c, d, q.name]]); found++; break; } }
+  Object.assign(TR, { teams: [], moves: [] });
+  deals.forEach((trade, i) => { const t = [...new Set(trade.flatMap(m => m.slice(0, 2)))], name = `${t.length} teams`; add('trade', name, {}, { trade }); add('who', name, {}, { trade }); if (i > 6) t.forEach(code => add('why', 'real reasons', { code }, { trade })); });
+  const last = deals.at(-1); if (found) { add('why', 'long reasons', { code: last[0][0] }, { trade: last, reasons: 3 }); add('why', 'no photo', { code: last[0][0] }, { trade: last, noPhoto: true }); add('who', 'no photo', {}, { trade: last, noPhoto: true }); }
+  const old = { wilt: 'wwiltchamberlain', kareem: 'wkareemabduljabbar', issel: 'wdanissel', mj: '1035', bron: '1966', hakeem: '619' }, sga = by('Shai Gilgeous-Alexander'), naw = by('Nickeil Alexander-Walker');
+  [`${old.wilt}-${old.kareem}/career`, `${old.issel}-${old.bron}/career`, `${old.mj}-${old.bron}/age/23`, `${sga}-${naw}/age/22`, `${sga}-${old.mj}/age/28`, `${old.issel}-${old.kareem}/age/25`, `${old.hakeem}-${sga}/career`, `${old.bron}-${old.bron}/season/2027-2010`, `${old.wilt}-${by('Giannis Antetokounmpo')}/age/21`].forEach(arg => add('versus', 'any two', { arg }, { old: true })); add('versus', 'no photo', { arg: `${sga}-${old.mj}/age/24` }, { old: true, noPhoto: true });
+  add('board', 'streaks', { view: 'runs' }); add('board', 'chases', { view: 'chases' }); add('awards', "can't reach 65", { view: 'gone' });
   ['wwiltchamberlain', 'wkareemabduljabbar', 'wdanissel', '1035', '1966'].forEach(id => { add('season', 'all time', { id, y: 'all' }, { old: true }); add('career', 'all time', { id, y: 'all' }, { old: true }); }); add('compare', 'all time', {}, { old: true, sav: { player: 'wkareemabduljabbar', opponent: 'wwiltchamberlain' } });
   Object.keys(GRAPHICS).filter(k => !out.some(c => c.kind === k)).forEach(kind => add(kind, 'NO TEST CASE YET'));
   return out;
@@ -59,16 +71,19 @@ async function make({ kind, args, set }) {
   const nights = window.nights ||= {}; Object.assign(SAV, plain.SAV, { data: SAV.currentData, year: 2027, sort: 'ppg', direction: 'desc', team: 'all', query: '' }, set.sav); Object.assign(TR, plain.TR, { date: gameDay() }); Object.assign(state, { games: plain.games, date: plain.date }); PLAY.picks = plain.picks; TOOL.freeTeam = set.free || '';
   window.facePhoto = set.noPhoto ? async () => null : plain.facePhoto; window.savFiltered = set.rows ? () => plain.savFiltered().slice(0, set.rows) : plain.savFiltered;
   if (set.old) { for (let i = 0; !ALL_TIME.players && i < 100; i++) { loadAllTime(); await new Promise(ok => setTimeout(ok, 100)); } Object.assign(SAV, { data: ALL_TIME.players, year: 'all', season: 'Career', ...set.sav }); }
+  if (kind === 'board') for (let i = 0; i < 40; i++) { await loadBoard(); if (playerRuns().length) break; await new Promise(ok => setTimeout(ok, 250)); }
   if (set.age) { PLAYER.age = set.age; for (const id of [SAV.player, SAV.opponent]) if (!PLAYER.career[id]?.seasons) await loadCareer(id); }
   if (set.day) { const day = set.day === 'next' ? new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10).replaceAll('-', '') : set.day, list = nights[day] ||= (await fetchJSON(`${api}/scoreboard?dates=${day}`)).events; state.games = state.today = list.slice(0, set.n || 15); state.date = day.replace(/(....)(..)(..)/, '$1-$2-$3'); if (kind === 'mypicks') PLAY.picks = Object.fromEntries(state.today.map((g, i) => [g.id, { pick: sides(g)[i % 2].code }])); }
   if (set.claim) { const c = readClaim(set.claim, SAV.currentData, IG_PLAYER_NICKNAMES), rows = c.player && claimNeedsLog(c) ? await fetchLog(c.player.id, 2027, c.player.team) : []; TOOL.claim = set.claim; TOOL.verdict = { player: c.player, ...checkClaim(c, { rows, pool: claimPool(c.stat) }) }; }
-  if (set.trade) { const [t, who] = set.trade; TR.teams = t; TR.moves = who.map((n, i) => { const T = LEAGUE.teams[t[i]], p = n && T.players.find(p => p.name.includes(n)), to = t[1 - i]; return p ? { player: p.id, from: t[i], to } : { pick: T.picks.find(p => p.round === 1).id, from: t[i], to }; }); }
+  if (set.trade) { TR.teams = [...new Set(set.trade.flatMap(m => m.slice(0, 2)))]; TR.moves = set.trade.map(([from, to, what]) => { const T = LEAGUE.teams[from]; return typeof what === 'number' ? { pick: T.picks[what]?.id, from, to } : { player: T.players.find(p => p.name.includes(what))?.id, from, to }; }).filter(m => m.pick || m.player); }
+  plain.whyYes ||= window.whyYes; window.whyYes = set.reasons ? () => Object.fromEntries(TR.teams.map(c => [c, ['They get the best shooter in the deal and he is only 24 years old', 'Nickeil Alexander-Walker is signed through 2030 and Kentavious Caldwell-Pope is not', 'It takes $24.5M off next year\'s payroll and gets them under the second apron'].map(text => ({ text }))])) : plain.whyYes;
+  if (kind === 'versus') { const { ids } = readVersus(args.arg); for (const id of ids) if (!PLAYER.career[id]?.seasons) await loadCareer(id); }
   const small = c => { const d = document.createElement('canvas'); d.width = 330; d.height = 440; const q = d.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, 330, 440); return d.toDataURL('image/jpeg', .85); };
   try {
     const spec = await GRAPHICS[kind](args); let c, list, problems;
     if (spec.canvas) { // trades draw themselves, so watch the blank page they start from
       const P = HTMLCanvasElement.prototype, get = P.getContext; P.getContext = function (...a) { const x = get.apply(this, a); if (this.width === 1500 && !list) list = watchCard(Object.assign(x, x.scale(1500 / 1080, 2000 / 1440))), x.scale(1080 / 1500, 1440 / 2000); return x; };
-      try { c = await spec.canvas(); } finally { P.getContext = get; } problems = checkCard(list()).filter(p => ['logo', 'overlap', 'small', 'stretched'].includes(p.type)); /* Jay's own trade posts crop the logos and run the names wide */ return { name: spec.name, problems, held: false, pic: small(c) };
+      try { c = await spec.canvas(); } finally { P.getContext = get; } problems = checkCard(list(), true).filter(p => p.type !== 'cut' || !/logo/.test(p.says)); /* Jay's own trade posts crop the big logos at the bottom */ return { name: spec.name, problems, held: false, pic: small(c) };
     }
     CHECK.on = false; c = await newCard(spec.paint); problems = CHECK.last; CHECK.on = true; let held = false; if (problems.length) try { await newCard(spec.paint); } catch (e) { held = e.message; }
     return { name: spec.name, problems, held, pic: small(c) };
@@ -83,7 +98,7 @@ try {
   const from = Math.floor(list.length * (part - 1) / PARTS), mine = list.slice(from, Math.floor(list.length * part / PARTS)).map((c, i) => ({ ...c, n: from + i + 1 }));
   for (const c of mine) {
     if (Date.now() - started > 50000) { console.log(`Ran out of time, ${mine.length - done.length} left in part ${part}.`); break; }
-    const r = await Promise.race([page.evaluate(make, c), new Promise(ok => setTimeout(() => ok({ problems: [], error: 'took too long' }), 15000))]); done.push({ ...c, ...r });
+    const r = await Promise.race([page.evaluate(make, c), new Promise(ok => setTimeout(() => ok({ problems: [], error: 'took too long' }), 15000))]); done.push({ ...c, ...r, name: c.name, file: r.name });
     if (r.problems.length || r.error) console.log(`${c.n} ${c.kind}, ${c.name}${r.name ? ` (${r.name})` : ''}${r.held ? ' HELD' : ''}\n${r.error ? '   not made: ' + r.error : r.problems.map(p => `   [${p.type}] ${p.says}`).join('\n')}`);
   }
   const sheet = await browser.newPage({ viewport: { width: 1200, height: 400 } });
