@@ -234,6 +234,10 @@ function checkTrade(league, trade) {
     }
   }
 
+  // No salary, no answer. Counting it as zero would call an illegal trade legal.
+  const blank = [...new Set(Object.values(report).flatMap(r => r.outs).filter(p => !p.twoWay && !(p.salary > 0)).map(p => p.name))];
+  if (blank.length) return { ...result, verdict: 'unknown', blank };
+
   // League rule, not in the public CBA: in a trade with three or more teams, each one has to deal with at least two others.
   if (trade.teams.length > 2) for (const code of trade.teams) {
     const with_ = [...new Set(trade.moves.filter(m => m.from === code || m.to === code).map(m => (m.from === code ? m.to : m.from)))];

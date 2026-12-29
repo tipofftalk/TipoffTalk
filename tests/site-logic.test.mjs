@@ -128,7 +128,7 @@ test('the trend compares the latest games with the ones before them, using total
 });
 
 test('every "Make a graphic" button opens a graphic that exists', () => {
-  const files = ['app.js', 'game.js', 'player.js', 'form.js', 'savant.js', 'trade.js', 'tools.js', 'team.js', 'play.js', 'graphics.js'], used = new Set();
+  const files = ['app.js', 'game.js', 'player.js', 'form.js', 'savant.js', 'trade.js', 'tools.js', 'team.js', 'play.js', 'graphics.js', 'versus.js'], used = new Set();
   for (const f of files) for (const m of read(f).matchAll(/(?:makeButton\('|data-make="|make:\['|make = \['|\[\[?')([a-z]+)'?(?:"|'|\)|,)/g)) if (!/^\[/.test(m[0]) || f === 'graphics.js' && /^\[\[?'[a-z]+',$/.test(m[0]) && read(f).includes(`['${m[1]}', {`)) used.add(m[1]);
   vm.runInContext(read('cards.js') + read('graphics.js'), ctx);
   const made = new Set(plain(run('Object.keys(GRAPHICS)')));

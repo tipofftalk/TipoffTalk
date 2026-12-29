@@ -45,11 +45,11 @@ const pickLabel = (code, p) => `${p.year} ${p.round === 1 ? '1st' : '2nd'}${p.de
 function moneySection(code) {
   const t = LEAGUE?.teams[code], rules = LEAGUE?.rules;
   if (!t) return '';
-  const [title, text] = capPosition(t, rules), list = t.players.filter(p => !p.twoWay && p.salary).sort((a, b) => b.salary - a.salary), top = list[0].salary;
+  const [title, text] = capPosition(t, rules), list = t.players.filter(p => !p.twoWay && p.salary).sort((a, b) => b.salary - a.salary), top = list[0].salary, blank = t.players.filter(p => !p.twoWay && !p.salary).map(p => p.name);
   const option = p => ({ player: 'player option', team: 'team option', mutual: 'mutual option' }[p.options[1]]);
   return `<section class="block money">${headline(title, { lines: 2, max: 200 })}<p class="say">${esc(text)}${t.hardCap ? ` Hard capped at ${millions(t.hardCap === 1 ? rules.apron1 : rules.apron2)} this season.` : ''}</p>
 <div class="mega"><b>${millions(t.tax)}</b><small>Payroll<br>${esc(rules.season)}</small></div>
-<ul class="bars">${list.map(p => `<li style="--w:${(p.salary / top * 100).toFixed(1)}%"><b>${esc(p.name)}</b><span>${millions(p.salary)}</span><small>${esc(p.years[1] ? `Next season ${millions(p.years[1])}${option(p) ? `, ${option(p)}` : ''}` : 'Contract ends this summer')}</small></li>`).join('')}</ul>
+<ul class="bars">${list.map(p => `<li style="--w:${(p.salary / top * 100).toFixed(1)}%"><b>${esc(p.name)}</b><span>${millions(p.salary)}</span><small>${esc(p.years[1] ? `Next season ${millions(p.years[1])}${option(p) ? `, ${option(p)}` : ''}` : 'Contract ends this summer')}</small></li>`).join('')}</ul>${blank.length ? `<p class="say">${esc(noSalaryLine(blank))}</p>` : ''}
 <p class="line">${makeButton('payroll', { code })}<a href="#trade/${code}">Trade with the ${esc(teamNick(code))}</a></p>
 ${jjNote()}</section>`;
 }
@@ -93,12 +93,12 @@ ${page.ranks?.length ? `<section class="block"><h2 class="mid">Where they rank</
 ${scheduleSection(code, games)}`,
   roster: ({ code, roster }) => {
     const deal = deals().filter(x => x.codes.includes(code)).slice(0, 4);
-    return `${roster.length ? `<div class="roster" data-keep="roster">${[...roster].sort((a, b) => (b.stats?.ppg || 0) - (a.stats?.ppg || 0)).map(p => `<${p.stats ? `a href="#savant/${esc(p.stats.id)}"` : 'div'} class="man">${cutout({ ...p, head: p.stats?.head }, { tile: true })}<b>${esc(p.name)}</b><small>${hurtTag(p.name)}${esc([p.pos, p.twoWay ? 'two-way' : '', p.stats ? savFmt(p.stats.ppg) + ' points' : 'No stats yet'].filter(Boolean).join(' · '))}</small></${p.stats ? 'a' : 'div'}>`).join('')}</div>` : '<p class="wait">Loading the roster</p>'}
+    return `${roster.length ? `<div class="roster" data-keep="roster">${[...roster].sort((a, b) => (b.stats?.ppg || 0) - (a.stats?.ppg || 0)).map(p => `<${p.stats ? `a href="#savant/${esc(p.stats.id)}"` : 'div'} class="man">${cutout({ ...p, head: p.stats?.head }, { tile: true })}<b>${esc(p.name)}</b><small>${hurtTag(p.name)}${esc([p.pos, p.twoWay ? 'two-way' : '', p.stats ? savFmt(p.stats.ppg) + ' points' : 'No stats yet'].filter(Boolean).join(' · '))}</small></${p.stats ? 'a' : 'div'}>`).join('')}</div>` : leagueWait('Loading the roster')}
 ${depthSection(roster)}
 ${deal.length ? `<section class="block"><h2 class="mid">Latest moves</h2><ul class="moves">${deal.map(moveLine).join('')}</ul><p class="line"><a href="#moves">Around the league</a></p></section>` : ''}`;
   },
-  money: ({ code }) => moneySection(code) || '<p class="wait">Loading salaries</p>',
-  picks: ({ code }) => pickSection(code) || '<p class="wait">Loading picks</p>',
+  money: ({ code }) => moneySection(code) || leagueWait('Loading salaries'),
+  picks: ({ code }) => pickSection(code) || leagueWait('Loading picks'),
 };
 
 /* The answer to "are we any good?" in one line. Only what the standings say. */

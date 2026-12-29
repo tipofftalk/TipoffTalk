@@ -301,6 +301,7 @@ document.addEventListener('click', e => {
     return;
   }
   if (!b) return;
+  if (d.again !== undefined) { location.reload(); return; }
   if (b.id === 'make-last5') lastFivePick();
   else if (d.last5) openGraphic('form', { id: d.last5 });
   else if (d.save) {

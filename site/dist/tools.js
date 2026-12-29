@@ -35,7 +35,7 @@ function rookiesShort(key) {
   return out.length ? `<p class="say">Not enough yet: ${out.map(p => { const m = minimumFor(p, key, { share: .5 }); return `${esc(p.name)} (${Math.floor(m.has)} of ${m.need} ${m.what})`; }).join(', ')}.</p>` : '';
 }
 function rookiesPage() {
-  if (!LEAGUE || !SAV.currentData.length) return pageTop('Rookie race', statsWait('Loading rookies'));
+  if (!LEAGUE || !SAV.currentData.length) return pageTop('Rookie race', leagueDown ? leagueWait() : statsWait('Loading rookies'));
   const rows = rookieRows(), k = TOOL.rookie, label = ROOKIE_STATS.find(x => x[0] === k)[1], top = rows[0];
   if (!top) return pageTop('Rookie race') + empty('No rookies yet', 'Nobody has played enough games.');
   return `${statSlide(top, { kicker: `Leads all rookies in ${label.toLowerCase()}`, tag: 'h1' })}<section class="block"><h2 class="mid">Rookie race</h2><div class="pick scroll" data-keep="rookies" role="group" aria-label="Sort by">${ROOKIE_STATS.map(([v, l]) => `<button data-rookie="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div><p class="note">${minimumLine(k, .5)}</p></section>
@@ -93,7 +93,7 @@ function freeRows() {
 }
 const FREE_KINDS = { open: 'Contract is up', restricted: 'Restricted', player: 'Player option', team: 'Team option', mutual: 'Mutual option' };
 function freeAgentsPage() {
-  if (!LEAGUE) return pageTop('Free agents', '<p class="wait">Loading contracts</p>');
+  if (!LEAGUE) return pageTop('Free agents', leagueWait('Loading contracts'));
   const rows = freeRows(), books = Object.entries(LEAGUE.teams).map(([code, t]) => ({ code, v: t.players.reduce((n, p) => n + (p.years[1] || 0), 0) })).sort((a, b) => a.v - b.v), max = Math.max(...books.map(b => b.v));
   return `${pageTop('Free agents', `<p class="say">Summer 2027. Biggest salaries first.</p><div class="pick scroll" data-keep="free" role="group" aria-label="Type">${[['all', 'Everyone'], ...Object.entries(FREE_KINDS)].map(([v, l]) => `<button data-free="${v}" aria-pressed="${v === TOOL.free}">${l}</button>`).join('')}</div><label class="solo">Team <select id="free-team"><option value="">All teams</option>${teams.map(t => `<option value="${t[0]}" ${t[0] === TOOL.freeTeam ? 'selected' : ''}>${esc(t[1])}</option>`).join('')}</select></label>`)}
 ${rows.length ? `<ol class="ranks">${rows.slice(0, 40).map(p => { const s = statsOf(p.name); return manRow({ code: p.code, name: p.name, p: { ...p, head: s?.head }, value: millions(p.salary), small: `${FREE_KINDS[p.kind]}${p.kind !== 'open' && p.years[1] ? `, ${millions(p.years[1])}` : ''}${s ? `. ${savFmt(s.ppg)} points` : ''}`, href: s && '#savant/' + s.id }); }).join('')}</ol><div class="block"><p class="line">${makeButton('freeagents')}</p></div>${rows.length > 40 ? `<p class="note block">Showing the 40 biggest of ${rows.length}.</p>` : ''}` : empty('Nobody', 'No player fits that.')}
@@ -119,11 +119,12 @@ function swapSearch(name) {
   return { p, works: order(works), maybe: order(maybe) };
 }
 function swapsPage() {
-  if (!LEAGUE || !SAV.currentData.length) return pageTop('Whose money matches', statsWait('Loading players and salaries'));
+  if (!LEAGUE || !SAV.currentData.length) return pageTop('Whose money matches', leagueDown ? leagueWait() : statsWait('Loading players and salaries'));
   const mine = SAV.currentData.find(p => p.id === state.arg), find = `<div class="sav-searchbar"><input class="find" type="search" id="swap-search" autocomplete="off" placeholder="Find a player" aria-label="Find a player"><div id="swap-results" class="sav-suggestions" hidden></div></div>`;
   if (!mine) return pageTop('Whose money matches', `<p class="say">Pick a player. We check every one-for-one and two-for-one in the league against the trade rules.</p>${find}`, 2);
   const found = swapSearch(mine.name);
   if (!found) return pageTop('Whose money matches', `<p class="say">We don't have a contract for ${esc(mine.name)}.</p>${find}`);
+  if (!(found.p.salary > 0)) return pageTop('Whose money matches', `<p class="say">${esc(noSalaryLine([mine.name]))}</p>${find}`);
   const { p } = found, locked = p.until > localDate(), n = found.works.length + found.maybe.length;
   const row = (s, note) => { const best = [...s.back].sort((a, b) => b.salary - a.salary)[0], st = statsOf(best.name), id = x => String(x.id).replaceAll('-', '~'); return manRow({ code: s.to, name: s.back.map(q => q.name).join(' + '), p: { ...best, head: st?.head }, value: millions(s.back.reduce((k, q) => k + q.salary, 0)), small: `${teamShort(s.to)}, ${s.back.some(q => statsOf(q.name)) ? savFmt(s.points) + ' points' : 'no stats yet'}${note}`, href: `#trade/${p.team}-${s.to}/${[`${id(p)}.${p.team}.${s.to}`, ...s.back.map(q => `${id(q)}.${s.to}.${p.team}`)].join('_')}` }); };
   return `<section class="slide star" style="${teamStyle(p.team)}">${img(logo(p.team), 'crest')}${cutout(mine)}<i class="rise"></i><div class="copy"><p class="kicker">Whose money matches</p>${headline(esc(mine.name), { lines: 2, max: 170, tag: 'h1' })}<div class="mega"><b>${n}</b><small>${TOOL.two ? 'two-for-ones' : 'contracts'}<br>the rules allow</small></div><p class="line"><span>${millions(p.salary)} this season</span></p></div></section>

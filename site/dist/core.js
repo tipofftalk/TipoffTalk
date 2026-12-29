@@ -75,6 +75,9 @@ function findPeople(q, list) {
   return list.map(p => [rank(p), p]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0] || known(b[1]) - known(a[1])).map(x => x[1]);
 }
 const millions = n => '$' + (n / 1e6).toFixed(1) + 'M';
+/* A missing salary is never shown, or counted, as $0. */
+const payText = p => (p.salary > 0 ? millions(p.salary) : 'No salary listed');
+const noSalaryLine = names => (names.length > 1 ? `We don't have salaries for ${names.join(' and ')} right now.` : `We don't have ${names[0]}'s salary right now.`);
 
 function img(url, cls = '', alt = '', fallback = '') {
   return `<img class="${cls}" src="${esc(url)}" alt="${esc(alt)}" loading="lazy" decoding="async" data-fallback="${esc(fallback)}">`;
@@ -88,16 +91,25 @@ document.addEventListener('error', e => {
 
 /* Cap sheets, contracts and picks. Live copy first, then the dated copy saved with the site. */
 let LEAGUE = null, leagueByName = new Map();
+/* The server checks the salary file closely. This is the last look before the site trusts one. */
+function goodLeague(d) {
+  const list = Object.values(d?.teams || {}), money = v => Number.isFinite(v) && v > 9e7;
+  return list.length === 30 && list.every(t => t.players?.length >= 10 && money(t.apron) && money(t.tax) && Array.isArray(t.picks) && Array.isArray(t.tpes)) && list.flatMap(t => t.players).filter(p => !p.twoWay && !(p.salary > 0)).length <= 5
+    && /^\d{4}-\d\d-\d\d$/.test(d.asOf || '') && money(d.rules?.cap) && /^\d{4}-\d\d$/.test(d.rules.season || '');
+}
+let leagueDown = false;
+const leagueWait = text => (leagueDown ? '<p class="say">Salaries and picks are down right now.</p><p class="line"><button data-again>Try again</button></p>' : `<p class="wait">${text}</p>`);
 async function refreshLeague() {
   for (const url of ['/api/league', 'data/league.json']) {
     try {
       const d = await fetchJSON(url);
-      if (Object.keys(d.teams || {}).length !== 30) continue;
+      if (!goodLeague(d)) continue;
       LEAGUE = d;
       leagueByName = new Map(Object.entries(d.teams).flatMap(([code, t]) => t.players.map(p => [playerKey(p.name), { ...p, team: code }])));
-      return;
+      leagueDown = false; return;
     } catch {}
   }
+  leagueDown = !LEAGUE;
 }
 const leaguePlayer = name => leagueByName.get(playerKey(name));
 const bigPhoto = id => `/api/headshot?id=${id}`;
