@@ -23,7 +23,7 @@ There is nothing else to install and no build step.
 | `site/dist/core.js` | Team colours, headlines, photos, live feeds |
 | `site/dist/app.js`, `team.js`, `savant.js`, `trade.js` | The pages |
 | `site/dist/eras.js` | The team, name, colours and photo for any season, back to 1947 |
-| `site/dist/alltime.js`, `data/alltime.json` | All-timers: careers of 1,242 current and retired players |
+| `site/dist/alltime.js`, `data/alltime.json` | All-timers: careers of 1,373 current and retired players |
 | `site/dist/game.js`, `player.js` | Game pages, shot charts, splits, career arcs |
 | `site/dist/form.js` | Last 5, 10 and 15 games: the numbers, the trend chart, and a graphic of each |
 | `site/dist/partners/`, `server/portal.mjs` | The partner portal at `/partners`. Setup: `docs/PARTNER_PORTAL.md` |
@@ -39,7 +39,7 @@ There is nothing else to install and no build step.
 
 - Scores, stats, standings, injuries and news: ESPN's public feeds.
 - Salaries, contracts, exceptions and picks: [JJNBA](https://jjnba.com/) by Jeremiah Thomas, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The site must keep the visible credit and link. It refreshes every six hours. `npm run update-league` saves a new backup copy.
-- All-timers: career totals through 2025-26 from ESPN, with this season added live. 60 greats ESPN doesn't list come from Wikipedia, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The page must keep that credit. `scripts/alltime/` rebuilds the file once a year, after the season.
+- All-timers: career totals through 2025-26 from ESPN, with this season added live. 190 greats ESPN doesn't list come from Wikipedia, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The page must keep that credit. `scripts/alltime/` rebuilds the file once a year, after the season.
 - Trade rules: the 2023 [NBA collective bargaining agreement](https://nbpa.com/cba). The Stepien rule comes from the NBA By-Laws.
 
 If a feed is down, the page says so. Nothing is filled in with made-up numbers.

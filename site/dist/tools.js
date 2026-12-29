@@ -1,6 +1,6 @@
 /* Tools: playoff picture, award watch, rookies, free agents, picks, stat check, swaps, injuries, moves. */
 const TOOLS = [
-  ['alltime', 'All-timers', 'Jordan, Magic, Wilt and 1,200 more. Rank them, or put anyone head to head.'],
+  ['alltime', 'All-timers', 'Jordan, Magic, Wilt and 1,300 more. Rank them, or put anyone head to head.'],
   ['swaps', 'Whose money matches', 'Pick a player. See every contract the rules would let him be swapped for.'],
   ['check', 'Stat check', 'Paste a claim. Find out if it is true.'],
   ['awards', '65-game watch', 'How many games each star can still miss.'],
