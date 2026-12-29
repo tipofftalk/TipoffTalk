@@ -8,7 +8,7 @@
 .big-btn { background: #fff; color: #000; font: 24px var(--tipoff-label); text-transform: uppercase; min-height: 60px; padding: 0 28px; margin-top: 22px; }
 .big-btn:disabled { opacity: .5; }
 .asks { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: center; } .asks > button:not(.big-btn) { font: 20px var(--tipoff-label); text-transform: uppercase; min-height: 48px; margin-top: 22px; border-bottom: 3px solid var(--ink); }
-.who-hero { min-height: 0; } .who-hero .copy { padding-top: 150px; } .who-hero .rise { background: linear-gradient(to bottom, transparent, var(--team) 80%); }
+.who-hero { min-height: 0; } .who-hero .copy { padding-top: 194px; } .who-hero .crest { z-index: 0; } .who-hero .rise { background: linear-gradient(to bottom, transparent, var(--team) 80%); }
 .draft { margin-top: 44px; } .draft > img, .draft .pic { width: 100%; max-width: 640px; height: auto; }
 .draft h3 { font: 900 46px/.9 var(--tipoff-display); text-transform: uppercase; transform: scaleY(1.12); transform-origin: bottom; margin-top: 30px; }
 .draft .words { white-space: pre-wrap; margin-top: 14px; max-width: 38em; overflow-wrap: anywhere; }
@@ -32,4 +32,4 @@ a.big-btn { display: inline-flex; align-items: center; text-decoration: none; }
 /* "Save report as PDF" prints only the results, in ink that prints */
 @media print { .top, #toast, .no-print, #main section:not(#report) { display: none !important; } body, #report, #report * { background: #fff !important; color: #000 !important; text-shadow: none !important; } #report { padding: 0; } }
 /* TipoffTalk looking at a partner's page */
-.peek { position: fixed; z-index: 25; inset: auto 0 0; display: flex; justify-content: space-between; align-items: center; gap: 16px; background: #fff; color: #000; font: 17px/1.15 var(--tipoff-label); text-transform: uppercase; padding: 8px var(--side) calc(8px + env(safe-area-inset-bottom)); } .peek button { min-height: 48px; border-bottom: 3px solid #000; flex-shrink: 0; } main:has(.peek) { padding-bottom: 90px; }
+.peek { position: fixed; z-index: 25; inset: auto 0 0; display: flex; justify-content: space-between; align-items: center; gap: 16px; background: #fff; color: #000; font: 17px/1.15 var(--tipoff-label); text-transform: uppercase; padding: 8px var(--side) calc(8px + env(safe-area-inset-bottom)); } .peek button { text-transform: uppercase; min-height: 48px; border-bottom: 3px solid #000; flex-shrink: 0; } main:has(.peek) { padding-bottom: 90px; }

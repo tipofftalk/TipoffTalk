@@ -47,6 +47,13 @@ const cleanCode = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const TEAMS = new Set('ATL BOS BKN CHA CHI CLE DAL DEN DET GS HOU IND LAC LAL MEM MIA MIL MIN NO NY OKC ORL PHI PHX POR SAC SA TOR UTAH WSH'.split(' '));
 export const POST_NUMBERS = ['views', 'likes', 'comments', 'shares', 'saves', 'taps'];
 
+/* What Jay can type in about who follows TipoffTalk. Only these four, and only what he typed. */
+export const AUDIENCE = ['followers', 'reach', 'views', 'story'];
+const WANTS = ['', 'team', 'graphic', 'story', 'more'], ASKS_KEPT = 300, ASKS_HOUR = 5, ASKS_DAY = 100;
+const INSTEAD = 'Message @tipofftalk on Instagram instead.';
+/* Somewhere to write back to: an email, or an Instagram name (a pasted profile link counts). */
+const contact = v => { const s = text(v, 120, 'your email or Instagram', true).replace(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([\w.]{1,30})(?:[/?#].*)?$/i, '@$1'); if (!/^[^\s@<>"',;:?&]+@[^\s@<>"',;:?&]+\.[a-z]{2,}$/i.test(s) && !/^@?[\w.]{1,30}$/.test(s)) throw new Stop(400, 'Check your email or Instagram name, so we can write back.'); return s; };
+
 export const pairs = l => Object.fromEntries(Array.from({ length: (l || []).length / 2 }, (_, i) => [l[2 * i], l[2 * i + 1]]));
 const all = async (db, key) => Object.values(pairs(await db('HGETALL', key))).map(v => JSON.parse(v));
 export const partners = db => all(db, 'partners');
@@ -108,12 +115,30 @@ export function createPortal({ env = process.env, db = redisStore(env) } = {}) {
     return { ...open, ...(forAdmin && { hasCode: !!code, lastLogin: lastLogin || '' }), live: spotLive(p), posts: posts.sort((a, b) => (b.when || b.at).localeCompare(a.when || a.at)), taps: pairs(taps), seen: pairs(views) };
   }
   async function view(who) {
-    if (!who) return { ready, role: 'out' };
-    if (who.admin) return { ready, role: 'admin', partners: await Promise.all((await partners(db)).sort((a, b) => a.name.localeCompare(b.name)).map(p => partnerView(p, true))) };
+    const audience = async () => { const a = pairs(await db('HGETALL', 'audience')); return AUDIENCE.filter(k => a[k]).map(k => ({ k, ...JSON.parse(a[k]) })); };
+    if (!who) return { ready, role: 'out', audience: await audience() };
+    if (who.admin) return { ready, role: 'admin', audience: await audience(), asks: (await all(db, 'asks')).sort((a, b) => b.at.localeCompare(a.at)), partners: await Promise.all((await partners(db)).sort((a, b) => a.name.localeCompare(b.name)).map(p => partnerView(p, true))) };
     return { ready, role: 'partner', partner: await partnerView(await getPartner(who.id)) };
   }
 
+  /* A brand writing in. Anyone can send one, only TipoffTalk can read them, and nobody is told "sent" unless it's really saved. */
+  async function ask(req, b) {
+    if (b.website) throw new Stop(400, "That didn't send. " + INSTEAD); // a box people can't see. Bots fill it in.
+    const x = { name: text(b.name, 60, 'your name', true), brand: text(b.brand, 80, 'your brand', true), contact: contact(b.contact), want: WANTS.includes(b.want) ? b.want : '', team: TEAMS.has(b.team) ? b.team : '', note: text(b.note, 1000, 'a message', true) };
+    const ip = req.headers.get('x-real-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
+    for (const [key, most, secs] of [['asks:' + sha(ip), ASKS_HOUR, 3600], ['asks:' + today(), ASKS_DAY, 2 * DAY]]) { const n = await db('INCR', key); if (n === 1) await db('EXPIRE', key, secs); if (n > most) throw new Stop(429, 'Too many messages right now. ' + INSTEAD); }
+    if (Number(await db('HLEN', 'asks')) >= ASKS_KEPT) throw new Stop(503, 'The inbox is full. ' + INSTEAD);
+    const id = randomBytes(8).toString('hex'); await db('HSET', 'asks', id, JSON.stringify({ id, ...x, at: new Date().toISOString() }));
+    if (!await db('HGET', 'asks', id)) throw new Error('Not saved');
+  }
+
   const ownerOnly = {
+    async deleteAsk(b) { await db('HDEL', 'asks', String(b.id || '')); return {}; },
+    /* Each number carries the day it was typed. An empty box takes it off the public page. */
+    async saveAudience(b) {
+      const sent = AUDIENCE.filter(k => b[k] !== undefined).map(k => [k, count(b[k])]);
+      for (const [k, n] of sent) await (n === null ? db('HDEL', 'audience', k) : db('HSET', 'audience', k, JSON.stringify({ n, on: today() }))); return {};
+    },
     /* Only what was sent gets changed, so two phones editing different boxes both count. */
     async savePartner(b) {
       const id = b.id ? String(b.id) : randomBytes(8).toString('hex'), taken = async p => p.spot.on && (await partners(db)).some(x => x.id !== p.id && x.team === p.team && x.spot?.on);
@@ -121,7 +146,8 @@ export function createPortal({ env = process.env, db = redisStore(env) } = {}) {
         if (b.id && !old) throw new Stop(404, 'That partner is gone.');
         const v = (k, was) => (b[k] === undefined ? was : b[k]), spot = old?.spot || {};
         const team = String(v('team', old?.team) || ''); if (team && !TEAMS.has(team)) throw new Stop(400, 'Pick a team.');
-        const p = { id, code: old?.code || '', lastLogin: old?.lastLogin || '', name: text(v('name', old?.name), 60, 'a name', true), team, deal: text(v('deal', old?.deal), 80, 'the deal'), start: date(v('start', old?.start), 'the start date'), end: date(v('end', old?.end), 'the end date'), terms: text(v('terms', old?.terms), 600, 'the terms'), pay: link(v('pay', old?.pay), 'the payment link'), paid: !!v('paid', old?.paid), promised: count(v('promised', old?.promised)), spot: { on: !!v('spotOn', spot.on), button: text(v('spotButton', spot.button), 28, 'the button'), text: text(v('spotText', spot.text), 120, 'the line on the team page'), url: link(v('spotUrl', spot.url), 'the partner link') } };
+        const p = { id, code: old?.code || '', lastLogin: old?.lastLogin || '', name: text(v('name', old?.name), 60, 'a name', true), team, deal: text(v('deal', old?.deal), 80, 'the deal'), start: date(v('start', old?.start), 'the start date'), end: date(v('end', old?.end), 'the end date'), terms: text(v('terms', old?.terms), 600, 'the terms'), pay: link(v('pay', old?.pay), 'the payment link'), paid: !!v('paid', old?.paid), promised: count(v('promised', old?.promised)), spot: { on: !!v('spotOn', spot.on), button: text(v('spotButton', spot.button), 28, 'the button'), text: text(v('spotText', spot.text), 120, 'the line on the team page'), url: link(v('spotUrl', spot.url), 'the partner link'), offer: text(v('spotOffer', spot.offer), 80, 'the offer'), promo: text(v('spotPromo', spot.promo), 24, 'the offer code') } };
+        if (!/^[\w-]*$/.test(p.spot.promo)) throw new Stop(400, 'Use only letters, numbers and dashes in the offer code.');
         if (p.start && p.end && p.end < p.start) throw new Stop(400, 'The deal ends before it starts.');
         if (p.spot.on && !(team && p.spot.text && p.spot.url)) throw new Stop(400, 'To show them on a team page, pick a team and add a line and a link.');
         if (await taken(p)) throw new Stop(400, 'Another partner already has that team page. Switch theirs off first.');
@@ -194,15 +220,16 @@ export function createPortal({ env = process.env, db = redisStore(env) } = {}) {
   }
   async function POST(req) {
     try {
-      if (!ready) throw new Stop(503, "The portal isn't open yet.");
       // Only this site's own page may send changes.
       const from = req.headers.get('origin'), host = req.headers.get('x-forwarded-host') || req.headers.get('host');
       if (!from || new URL(from).host !== host || !/^application\/json/.test(req.headers.get('content-type') || '')) throw new Stop(403, 'Not allowed.');
       const raw = await req.text(); if (raw.length > MAX_IMAGE + 50_000) throw new Stop(413, 'That picture is too big.');
       let b; try { b = JSON.parse(raw); } catch {} if (!b || typeof b !== 'object') throw new Stop(400, 'Try that again.');
+      if (!ready) throw new Stop(503, b.do === 'ask' ? "This form can't send messages yet. " + INSTEAD : "The portal isn't open yet.");
+      if (b.do === 'ask') { await ask(req, b); return reply({ ready, sent: true }); }
       if (b.do === 'login') { const [who, set, preview] = await login(req, b, await whoIs(req)); return reply({ ...(await view(who)), ...(preview && { preview }) }, 200, set ? { 'Set-Cookie': set } : {}); }
       const who = await whoIs(req), token = tokenOf(req);
-      if (b.do === 'logout') { if (token) await db('DEL', 'login:' + sha(token)); return reply({ ready, role: 'out' }, 200, { 'Set-Cookie': cookie('', 0) }); }
+      if (b.do === 'logout') { if (token) await db('DEL', 'login:' + sha(token)); return reply(await view(null), 200, { 'Set-Cookie': cookie('', 0) }); }
       if (!who) throw new Stop(401, 'Log in again.');
       const jobs = who.admin ? ownerOnly : partnerOnly; if (!Object.hasOwn(jobs, b.do)) throw new Stop(403, 'Not allowed.');
       const done = await jobs[b.do](b, who);
@@ -227,7 +254,7 @@ export function createSpots({ env = process.env, db = redisStore(env) } = {}) {
   return {
     async GET() {
       let spots = {};
-      try { if (db) spots = Object.fromEntries((await live()).map(p => [p.team, { id: p.id, name: p.name, text: p.spot.text, button: p.spot.button || '', url: `/api/go?p=${p.id}` }])); } catch { return Response.json({ spots }, { status: 502, headers: { 'Cache-Control': 'no-store' } }); }
+      try { if (db) spots = Object.fromEntries((await live()).map(p => [p.team, { id: p.id, name: p.name, text: p.spot.text, button: p.spot.button || '', offer: p.spot.offer || '', promo: p.spot.promo || '', url: `/api/go?p=${p.id}` }])); } catch { return Response.json({ spots }, { status: 502, headers: { 'Cache-Control': 'no-store' } }); }
       return Response.json({ spots }, { headers: { 'Cache-Control': 'public, max-age=0, s-maxage=60' } });
     },
     async POST(req) {

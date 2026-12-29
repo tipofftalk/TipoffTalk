@@ -111,7 +111,7 @@ function howGood(s, signed) {
 /* Partners' spots, switched on and off in the portal at /partners. Each phone counts once a day: one "seen" and one tap.
    The phone TipoffTalk logs in to the portal with never counts. */
 let SPOTS = {};
-const spotBand = (code, p) => (p ? `<section class="sponsor" ${p.id ? `data-spot="${esc(p.id)}"` : ''}><small>Paid partnership</small>${headline(esc(p.name), { lines: 2, max: 150 })}<p class="say">${esc(p.text)}</p><a class="spot-btn" href="${esc(p.id ? p.url : safeUrl(p.url))}" target="_blank" rel="sponsored noopener">${esc(p.button || `Visit ${p.name}`)}</a></section>` : '');
+const spotBand = (code, p) => (p ? `<section class="sponsor" ${p.id ? `data-spot="${esc(p.id)}"` : ''}><small>Paid partnership</small>${headline(esc(p.name), { lines: 2, max: 150 })}<p class="say">${esc(p.text)}</p>${p.offer || p.promo ? `<p class="offer">${esc(p.offer || '')}${p.promo ? ` <span>Code <b>${esc(p.promo)}</b></span>` : ''}</p>` : ''}<a class="spot-btn" href="${esc(p.id ? p.url : safeUrl(p.url))}" target="_blank" rel="sponsored noopener">${esc(p.button || `Visit ${p.name}`)}</a></section>` : '');
 const spotsSeen = new Set();
 const countedToday = (kind, id) => {
   const key = `tt-${kind}-${id}`;

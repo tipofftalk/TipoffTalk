@@ -171,6 +171,7 @@ main:focus { outline: none; }
 .hl + .say { margin-top: 16px; }
 .sponsor { background: linear-gradient(to bottom, var(--team), #000); padding: 44px var(--side) 56px; margin-top: 72px; }
 .sponsor > small { display: block; font: 19px var(--tipoff-label); text-transform: uppercase; color: #fff; margin-bottom: 18px; }
+.offer { font: 30px/1.1 var(--tipoff-label); text-transform: uppercase; margin-top: 20px; overflow-wrap: anywhere; } .offer span { display: block; margin-top: 8px; } .offer b { font-weight: 400; color: var(--trim); -webkit-user-select: all; user-select: all; }
 .spot-btn { display: inline-flex; align-items: center; background: #fff; color: #000; font: 24px var(--tipoff-label); text-transform: uppercase; min-height: 60px; padding: 0 28px; margin-top: 24px; }
 
 /* Stories */

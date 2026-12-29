@@ -138,3 +138,39 @@ test("opening a partner's link keeps TipoffTalk logged in", async () => {
   // A partner opening another link still just switches, and is never handed the admin side.
   const p = person(portal); await p.send({ do: 'login', code: a.code }); const q = await p.send({ do: 'login', code: b.code }); assert.deepEqual([q.role, q.partner.name, q.preview], ['partner', 'Partner B', undefined]);
 });
+test('a brand can write in, only TipoffTalk can read it, and "sent" always means saved', async () => {
+  const { portal, jay, a, db } = await setup(), note = { do: 'ask', name: 'Sam', brand: 'Your brand', contact: 'sam@example.com', want: 'team', team: 'TOR', note: 'Hello <b>there</b>' }, s = person(portal, '6.6.6.6'), look = async () => (await jay.look()).body.asks;
+  const r = await s.send(note); assert.deepEqual([r.status, r.sent, r.set, r.role], [200, true, null, undefined]);
+  const [x] = await look(); assert.deepEqual([x.brand, x.contact, x.want, x.team, x.note], ['Your brand', 'sam@example.com', 'team', 'TOR', 'Hello <b>there</b>']);
+  const pa = person(portal); await pa.send({ do: 'login', code: a.code }); for (const p of [s, pa]) assert.ok(!JSON.stringify((await p.look()).body).includes('sam@')); for (const p of [s, pa]) assert.ok([401, 403].includes((await p.send({ do: 'deleteAsk', id: x.id })).status));
+  // Wrong or missing things are turned away out loud, and so is anything in the box people can't see.
+  for (const bad of [{ name: '' }, { brand: ' ' }, { note: '' }, { contact: '' }, { contact: 'not a contact' }, { contact: 'a@b.com?bcc=c@d.com' }, { note: 'x'.repeat(1001) }, { name: 'x'.repeat(61) }, { website: 'https://spam.test' }]) { const q = await s.send({ ...note, ...bad }); assert.equal(q.status, 400, JSON.stringify(bad)); assert.ok(q.error && !q.sent); }
+  assert.equal((await s.send(note, { origin: 'https://evil.test' })).status, 403); assert.equal((await look()).length, 1);
+  await s.send({ ...note, contact: 'https://www.instagram.com/some.brand/?hl=en', want: 'nope', team: 'XYZ' }); const y = (await look()).find(q => q.id !== x.id); assert.deepEqual([y.contact, y.want, y.team], ['@some.brand', '', '']);
+  // Five an hour from one place, then it says so.
+  for (let i = 0; i < 3; i++) assert.equal((await s.send(note)).status, 200); const no = await s.send(note); assert.equal(no.status, 429); assert.match(no.error, /Instagram/); assert.equal((await look()).length, 5); assert.equal((await person(portal, '6.6.6.7').send(note)).status, 200);
+  await jay.send({ do: 'deleteAsk', id: x.id }); assert.ok(!(await look()).some(q => q.id === x.id));
+  // No database, a broken one, or a full inbox never answers "sent".
+  const none = await person(createPortal({ env, db: null })).send(note); assert.equal(none.status, 503); assert.match(none.error, /can't send messages yet.*Instagram/);
+  const lost = await person(createPortal({ env, db: async (c, ...v) => (c === 'HSET' ? 1 : db(c, ...v)) }), '6.6.6.8').send(note); assert.ok(lost.status === 502 && !lost.sent);
+  for (let i = 0; i < 300; i++) await db('HSET', 'asks', 'f' + i, JSON.stringify({ at: '' })); const full = await person(portal, '6.6.6.9').send(note); assert.equal(full.status, 503); assert.match(full.error, /full/);
+});
+test('audience numbers are only what was typed, with the day it was typed', async () => {
+  const { portal, jay, a } = await setup(), s = person(portal), seen = async () => (await s.look()).body;
+  assert.deepEqual(await seen(), { ready: true, role: 'out', audience: [] }); // nothing about partners either
+  await jay.send({ do: 'saveAudience', followers: '12,345', story: '', price: '9' }); assert.deepEqual((await seen()).audience, [{ k: 'followers', n: 12345, on: today() }]);
+  assert.equal((await jay.send({ do: 'saveAudience', reach: 'lots' })).status, 400);
+  await Promise.all([jay.send({ do: 'saveAudience', views: '10' }), jay.send({ do: 'saveAudience', reach: '20' })]); assert.deepEqual((await seen()).audience.map(x => x.k), ['followers', 'reach', 'views']);
+  await jay.send({ do: 'saveAudience', followers: '' }); assert.deepEqual((await seen()).audience.map(x => x.k), ['reach', 'views']);
+  const pa = person(portal); await pa.send({ do: 'login', code: a.code }); assert.equal((await pa.send({ do: 'saveAudience', followers: 1 })).status, 403); assert.equal((await s.send({ do: 'saveAudience', followers: 1 })).status, 401);
+});
+test('a paid spot can carry an offer and a code', async () => {
+  const { db, jay, a } = await setup(), save = more => jay.send({ do: 'savePartner', id: a.id, ...more });
+  await save({ spotOffer: '15% off your first order', spotPromo: 'YOURCODE-15' }); assert.equal((await save({ spotPromo: 'two words' })).status, 400); assert.equal((await save({ spotOffer: 'x'.repeat(81) })).status, 400);
+  const { spots } = await (await createSpots({ env, db }).GET()).json(); assert.deepEqual([spots.TOR.offer, spots.TOR.promo, spots.PHX.offer], ['15% off your first order', 'YOURCODE-15', '']);
+});
+test('the public page never makes up a number, a price or a partner, and paid spots say so', async () => {
+  const { readFile } = await import('node:fs/promises'), read = f => readFile(new URL('../site/dist/' + f, import.meta.url), 'utf8'), sell = await read('partners/sell.js');
+  assert.ok(!/\$\s?\d|\d[\d,.]*\s?[KM]?\+?\s*(followers|views|fans|brands|partners)/i.test(sell)); assert.ok(!/partners\.map|ME\.partners/.test(sell));
+  assert.match((await read('team.js')).match(/const spotBand = .*/)[0], /Paid partnership/); assert.match(sell, /const paid = '<small>Paid partnership<\/small>'/);
+});
