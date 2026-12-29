@@ -348,3 +348,5 @@ setInterval(() => {
   if (state.page === 'scores' && (state.date === gameDay() || state.games?.some(g => phase(g) === 'in'))) refreshScores(state.date, true);
   if (state.page === 'game' && state.game.data && phase({ competitions: state.game.data.header?.competitions }) === 'in') loadGame(state.arg);
 }, 60000);
+/* "Skip to content" moves to the page you're on. As a plain link it would go home. */
+document.addEventListener('click', e => { if (e.target.closest('.skip')) { e.preventDefault(); $('#main').focus(); $('#main').scrollIntoView(); } });
