@@ -121,7 +121,7 @@ const GRAPHICS = {
   async flow(a) {
     const { id } = a, data = await cardGame(id), { comp, s, now, box, g } = gameParts(id, data), f = flowPoints(data); if (!f) throw miss('Not enough of the game has been played yet.');
     if (now !== 'post') throw miss('This one is made when the game ends.');
-    const w = s.find(x => x.won), l = s.find(x => !x.won), sign = w.home ? 1 : -1, story = typeof gameStory === 'function' ? gameStory(data) : null, list = [...(story?.head ? [story.head] : []), ...HEADS.lead(s, f)], h = pickHead(a, list.map(x => x.join(' ')), `${teamShort(w.code)} win`);
+    const w = s.find(x => x.won), l = s.find(x => !x.won), sign = w.home ? 1 : -1, told = gameStory(data), story = told && [told, ...told.others].find(x => x.chart), list = [...(story ? [story.head] : []), ...HEADS.lead(s, f)], h = pickHead(a, list.map(x => x.join(' ')), `${teamShort(w.code)} win`);
     return { name: `${s[0].code}-${s[1].code}-how-it-was-won`, set: gameSet(id, now), heads: h, paint: flowCard({ win: w.code, lose: l.code, head: list.find(x => x.join(' ') === h.head) || twoLines(h.head), score: `${teamShort(w.code)} ${w.score}, ${teamShort(l.code)} ${l.score}${/OT/.test(cardLabel(g)) ? ` in ${cardLabel(g).replace(/^Final\W*/, '')}` : ''}`, star: (box.find(t => t.code === w.code)?.rows || []).filter(p => !p.dnp).sort((x, y) => y.pts - x.pts)[0], points: f.points.map(([t, m]) => [t, m * sign]), end: f.end, run: story?.run || null, note: `${cardDay(comp.date)}. Play-by-play: ESPN  ·  @tipofftalk` }) };
   },
   scores() {

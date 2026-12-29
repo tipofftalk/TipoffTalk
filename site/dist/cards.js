@@ -277,7 +277,7 @@ const gameCard = ({ band, teams, decider, note }) => async k => {
 /* How a game was won: one headline, the winner's best player, and the lead with the winner always on top.
    points: [[seconds, winner's lead]]. run: { from, to, label, sub } or null, in game seconds. */
 const flowCard = ({ win, lose, head, score, star, points, end, run, note }) => async k => {
-  const { L, R, W } = CARD, x = k.x, [base, trim] = cardColors(win), [loseInk, winInk] = chartInks(lose, win), [face, ...logos] = await Promise.all([star ? facePhoto(star) : null, markOf(win), markOf(lose)]);
+  const { L, R, W } = CARD, x = k.x, [base, trim] = cardColors(win), [ink, winInk] = chartInks(lose, win), loseInk = ink === '#ffffff' ? '#8d8d8d' : ink, [face, ...logos] = await Promise.all([star ? facePhoto(star) : null, markOf(win), markOf(lose)]);
   const g = x.createLinearGradient(0, 300, 0, 830); g.addColorStop(0, base); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, W, 1440);
   k.photo(face, 800, 724, 690, { from: .6, to: .98 }); if (!face) k.logo(logos[0], 800, 400, 380);
   const size = k.fit(head, 610, 206), step = size * (TALL_CAP + .13); head.forEach((h, i) => k.tall(h, L, 694 - step * (head.length - 1 - i), size, { color: i ? trim : '#fff', shadow: 'rgba(0,0,0,.45)' }));

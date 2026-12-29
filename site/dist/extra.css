@@ -250,3 +250,4 @@ button.quick { width: min(46vw, 260px); padding: 0 0 0 2px; border-bottom: 3px s
 @media (max-width: 759px) { .slide.best > .cutout { right: -34vw; } .slide.best .mega b { font-size: 176px; } }
 @media (min-width: 1080px) { #menu { display: flex !important; align-items: center; font-size: 19px; padding-left: 26px; } #main-nav { margin-left: auto; } .menu-open #main-nav { margin: 0; padding-inline: max(var(--side), calc(50vw - 640px)); } .menu-open #main-nav .rest { grid-template-columns: repeat(5, 1fr); } .menu-open #main-nav .rest a { font-size: 24px; } }
 img[src*="/hou.png"]:not(.dim *) { filter: brightness(0) invert(1); }
+.menu-open #main-nav { padding-top: 124px; } @media (min-width: 1080px) { .menu-open #main-nav { padding-top: 140px; } }
