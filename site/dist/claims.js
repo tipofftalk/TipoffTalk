@@ -1,9 +1,9 @@
 /* Stat check: turns a plain sentence into something we can look up. Says so when it can't. */
 const CLAIM_STATS = [
-  { key: 'threePct', log: 'three', label: 'from three', pct: true, words: /\b(3p%|3pt%|3 point percentage|three point percentage|from (three|3|deep|downtown))\b|3p%|3pt%/ },
-  { key: 'ftPct', label: 'from the line', pct: true, words: /\b(ft percentage|free throws? percentage|from the (free throw )?line)\b|ft%/ },
+  { key: 'threePct', log: 'three', label: 'from three', name: 'three-point percentage', pct: true, words: /\b(3p%|3pt%|3 point percentage|three point percentage|from (three|3|deep|downtown))\b|3p%|3pt%/ },
+  { key: 'ftPct', label: 'from the line', name: 'free throw percentage', pct: true, words: /\b(ft percentage|free throws? percentage|from the (free throw )?line)\b|ft%/ },
   { key: 'ts', log: 'ts', label: 'true shooting', pct: true, words: /\btrue shooting\b|\bts\b|ts%/ },
-  { key: 'fgPct', log: 'fg', label: 'from the field', pct: true, words: /\b(from the field|field goal percentage)\b|fg%/ },
+  { key: 'fgPct', log: 'fg', label: 'from the field', name: 'field goal percentage', pct: true, words: /\b(from the field|field goal percentage)\b|fg%/ },
   { key: 'ppg', log: 'pts', label: 'points', words: /\b(points?|pts|ppg|scor(es|ed|ing|er))\b/ },
   { key: 'rpg', log: 'reb', label: 'rebounds', words: /\b(rebounds?|rebs?|boards|rpg|rebounding)\b/ },
   { key: 'apg', log: 'ast', label: 'assists', words: /\b(assists?|asts?|dimes|apg)\b/ },
@@ -70,9 +70,12 @@ function checkClaim(c, { rows, pool = [] } = {}) {
   if (c.type === 'rank') {
     if (c.last || c.where) return { problem: 'We can only rank full-season averages.' };
     const list = pool.filter(p => Number.isFinite(p[stat.key])).sort((a, b) => b[stat.key] - a[stat.key]), mine = player[stat.key];
-    if (!list.includes(player)) return { problem: `${player.name} hasn't played enough to be ranked. You need 10 games, 15 minutes a game and enough attempts.` };
+    if (!list.length) return { problem: 'Nobody has played enough to be ranked yet.' };
+    const top = `${list[0].name} leads at ${f(list[0][stat.key])}.`;
+    // Too few games or makes to be ranked. Moritz Wagner's 23 threes don't make him the league's best shooter.
+    if (!list.includes(player)) { const m = minimumFor(player, stat.key); return { truth: false, short: true, value: String(Math.floor(m.has)), label: m.what, detail: `He needs ${m.need} by now to be ranked. ${top}`, rule: minimumLine(stat.key) }; }
     const place = 1 + list.filter(p => p[stat.key] > mine + 1e-9).length;
-    return { truth: c.exact ? place === c.n : place <= c.n, value: '#' + place, label: `in ${stat.label === 'from three' ? 'three-point shooting' : stat.label}`, detail: place === 1 ? `Leads the league at ${f(mine)}.` : `${f(mine)}. ${list[0].name} leads at ${f(list[0][stat.key])}.` };
+    return { truth: c.exact ? place === c.n : place <= c.n, value: '#' + place, label: `in ${stat.name || stat.label}`, detail: place === 1 ? `Leads the league at ${f(mine)}.` : `${f(mine)}. ${top}`, rule: minimumLine(stat.key) };
   }
   let games = rows;
   if (claimNeedsLog(c)) {
@@ -93,3 +96,5 @@ function checkClaim(c, { rows, pool = [] } = {}) {
   const same = Number(v.toFixed(c.digits)) === c.n, truth = c.over === '=' ? same : c.over === '>' ? v > c.n : c.over === '>=' ? v >= c.n : c.over === '<=' ? v <= c.n : v < c.n;
   return { truth, more: !truth && c.over === '=' && v > c.n, value: f(v), label: `${stat.label}${stat.pct ? '' : ' a game'}`, detail: `${span[0].toUpperCase() + span.slice(1)}, ${claimNeedsLog(c) ? games.length : player.gp} games.` };
 }
+/* The one word on top of an answer. */
+const claimWord = v => (v.truth ? 'True' : v.short ? 'Not yet' : v.more ? "It's more" : 'Nope');

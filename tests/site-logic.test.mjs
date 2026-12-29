@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const read = f => readFileSync(new URL('../site/dist/' + f, import.meta.url), 'utf8');
 const noop = () => {};
 const ctx = vm.createContext({ document: { addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], fonts: { ready: { then: noop } } }, addEventListener: noop, requestAnimationFrame: noop, localStorage: { getItem: () => null, setItem: noop }, Intl, URL, console, state: { page: '' }, location: {} });
-for (const f of ['core.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'game.js', 'player.js', 'form.js', 'claims.js', 'tools.js', 'team.js', 'play.js']) vm.runInContext(read(f), ctx);
+for (const f of ['core.js', 'minimums.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'game.js', 'player.js', 'form.js', 'claims.js', 'tools.js', 'team.js', 'play.js']) vm.runInContext(read(f), ctx);
 const run = code => vm.runInContext(code, ctx);
 const plain = x => JSON.parse(JSON.stringify(x));
 
@@ -195,4 +195,16 @@ test('compare names both players and never picks a winner', () => {
   const html = run(`(()=>{const old=[SAV.data,SAV.player,SAV.opponent,SAV.year];SAV.year=2027;SAV.data=[{...players[0],id:'a1',position:'G',fga:500,fta:200,threeA:200},{...players[3],id:'a2',position:'G',fga:500,fta:200,threeA:200}];SAV.player='a1';SAV.opponent='a2';const h=savCompare();[SAV.data,SAV.player,SAV.opponent,SAV.year]=old;return h})()`);
   assert.match(html, /<h1[^>]*>Luka<br>vs Brunson<\/h1>/); assert.doesNotMatch(html, /\bleads?\b|\bwon\b|dead even/i);
   assert.match(html, /class="more"><i[^>]*><\/i><b>36\.4/); assert.match(read('extra.css'), /\.face-off \.more b::after/);
+});
+test("league leaders use the NBA's own minimums, scaled to games played", () => {
+  const need = (games, key, share = 1) => { ctx.state.standings = { LAL: { wins: String(games), losses: '0' } }; return run(`minimumFor({ team: 'LAL' , gp: 0 }, '${key}', { share: ${share} }).need`); };
+  // Rows copied from the chart on nba.com/stats/help/statminimums: team games, games, field goals, free throws, threes
+  for (const [g, ...row] of [[1, 1, 4, 2, 1], [10, 7, 37, 16, 10], [30, 21, 110, 46, 30], [32, 23, 118, 49, 32], [41, 29, 150, 63, 41], [82, 58, 300, 125, 82]]) assert.deepEqual(['ppg', 'fgPct', 'ftPct', 'threePct'].map(k => need(g, k)), row, `${g} games`);
+  assert.equal(need(32, 'ppg', .5), 12); assert.equal(run("teamGames('LAL', 2026)"), 82);
+  ctx.state.standings = { LAL: { wins: '20', losses: '12' } };
+  ctx.shooters = [{ name: 'Moritz Wagner', team: 'LAL', gp: 25, threePct: 52.3, threeM: 23 }, { name: 'Tidjane Salaun', team: 'LAL', gp: 30, threePct: 47.3, threeM: 70 }, { name: 'Bub Carrington', team: 'LAL', gp: 30, threePct: 46.7, threeM: 80 }];
+  const says = t => plain(run(`(() => { const c = readClaim('${t}', shooters, {}), v = checkClaim(c, { pool: leagueLeaders(c.stat.key, { list: shooters }) }); return { word: claimWord(v), ...v }; })()`));
+  const mo = says('Moritz Wagner leads the league in three point percentage'); assert.equal(mo.truth, false); assert.equal(mo.word, 'Not yet'); assert.equal(mo.value, '23'); assert.match(mo.detail, /needs 32 by now.*Tidjane Salaun leads at 47\.3%/);
+  assert.equal(says('Tidjane Salaun leads the league in three point percentage').word, 'True'); assert.equal(says('Bub Carrington is 2nd in three point percentage').word, 'True');
+  delete ctx.state.standings;
 });

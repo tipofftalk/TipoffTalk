@@ -128,16 +128,15 @@ function swapsPage() {
 
 /* Stat check */
 function checkPage() {
-  const v = TOOL.verdict, word = v && !v.problem ? (v.truth ? 'True' : v.more ? "It's more" : 'Nope') : '';
+  const v = TOOL.verdict, word = v && !v.problem && !v.wait ? claimWord(v) : '';
   return `${pageTop('Stat check', `<form id="claim-form"><textarea id="claim" class="find" rows="2" aria-label="The claim" placeholder="Paste a claim">${esc(TOOL.claim)}</textarea><p class="line"><button>Check it</button></p></form>`)}
-<div id="claim-answer" aria-live="polite">${!v ? '' : v.wait ? '<p class="wait">Checking</p>' : v.problem ? `<section class="block"><p class="say">${esc(v.problem)}</p></section>` : `<section class="slide star" style="${teamStyle(v.player.team)}">${img(logo(v.player.team), 'ghost')}${cutout(v.player)}<i class="rise"></i><div class="copy"><p class="kicker">${esc(v.player.name)}</p>${headline(word, { lines: 1, max: 260 })}<div class="mega"><b>${esc(v.value)}</b><small>${esc(v.label)}</small></div><p class="say">${esc(v.detail)}</p><p class="line">${makeButton('claim')}<a href="#savant/${esc(v.player.id)}">Player page</a></p></div></section>`}</div>
-<section class="block"><h2 class="mid">Try one</h2><ul class="tries">${claimIdeas().map(c => `<li><button data-claim="${esc(c)}">${esc(c)}</button></li>`).join('')}</ul><p class="note">Checks this regular season only, using ESPN's numbers. We round, so 30.4 counts as 30. Rankings need 10 games, 15 minutes a game and enough attempts.</p></section>`;
+<div id="claim-answer" aria-live="polite">${!v ? '' : v.wait ? '<p class="wait">Checking</p>' : v.problem ? `<section class="block"><p class="say">${esc(v.problem)}</p></section>` : `<section class="slide star" style="${teamStyle(v.player.team)}">${img(logo(v.player.team), 'ghost')}${cutout(v.player)}<i class="rise"></i><div class="copy"><p class="kicker">${esc(v.player.name)}</p>${headline(word, { lines: 1, max: 260 })}<div class="mega"><b>${esc(v.value)}</b><small>${esc(v.label)}</small></div><p class="say">${esc(v.detail)}</p><p class="line">${makeButton('claim')}<a href="#savant/${esc(v.player.id)}">Player page</a></p></div></section>${v.rule ? `<p class="note block">${esc(v.rule)}</p>` : ''}`}</div>
+<section class="block"><h2 class="mid">Try one</h2><ul class="tries">${claimIdeas().map(c => `<li><button data-claim="${esc(c)}">${esc(c)}</button></li>`).join('')}</ul><p class="note">Checks this regular season only, using ESPN's numbers. We round, so 30.4 counts as 30. Rankings use the NBA's own minimums, scaled to games played so far.</p></section>`;
 }
 function claimIdeas() {
-  const [a, b, c] = regulars().sort((x, y) => y.ppg - x.ppg);
+  const [a, b, c] = leagueLeaders('ppg');
   return a ? [`${a.name} leads the league in scoring`, `${b.name} averages 30 points at home`, `${c.name} has 5 games with 35+ points`, `${a.name} shoots 40% from three in the last 10 games`] : [];
 }
-const claimPool = stat => regulars().filter(p => { const m = SAV_METRICS.find(x => x.key === stat.key); return stat.key === 'fgPct' ? p.fga >= 50 : !m?.min || m.min(p); });
 async function runClaim(text) {
   TOOL.claim = text;
   const c = readClaim(text, SAV.currentData, IG_PLAYER_NICKNAMES);
@@ -145,7 +144,7 @@ async function runClaim(text) {
   else {
     let rows;
     if (claimNeedsLog(c)) { TOOL.verdict = { wait: true }; render(); try { rows = await fetchLog(c.player.id, 2027, c.player.team); } catch {} }
-    TOOL.verdict = { player: c.player, ...checkClaim(c, { rows, pool: claimPool(c.stat) }) };
+    TOOL.verdict = { player: c.player, ...checkClaim(c, { rows, pool: leagueLeaders(c.stat.key) }) };
   }
   if (state.page === 'check') { render(); $('#claim-answer').scrollIntoView({ behavior: 'smooth' }); }
 }
