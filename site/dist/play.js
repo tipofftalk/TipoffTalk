@@ -1,12 +1,13 @@
 /* Games: guess the player, higher or lower, pick the winners. Everything is saved on this device only. */
 const PLAY = { guess: null, duel: null, picks: Object.fromEntries(Object.entries(load('tt-picks', {})).filter(([, p]) => p && typeof p.pick === 'string' && typeof p.date === 'string')), grading: false };
 const saveLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
-const PLAY_LINKS = [['play/who', 'Who is that?', 'A mystery player and six guesses. Then get another.'], ['play/picks', 'Call it', 'Pick tonight\'s winners and keep your record.'], ['play/duel', 'Who has more?', 'Two players, one stat. How long can you last?']];
+const PLAY_LINKS = [['play/who', 'Who is that?', 'A mystery player and six guesses. Then get another.'], ['play/picks', 'Call it', 'Pick tonight\'s winners and keep your record.'], ['play/duel', 'Who has more?', 'Two players, one stat. How long can you last?'], ['play/five', 'Did you watch?', 'Five questions on last night.'], ['play/last', 'Your calls', 'How your picks did.']];
 function playPage() {
   if (state.arg === 'who') return whoPage();
   if (state.arg === 'duel') return duelPage();
   if (state.arg === 'picks') return picksGame();
-  return `<h1 class="sr">Play</h1><section class="block first">${toolLinks(PLAY_LINKS)}<p class="note">Your scores stay on this phone or computer. No accounts, no money, just bragging rights.</p></section>`;
+  if (Object.hasOwn(HABIT_PAGES, state.arg)) return HABIT_PAGES[state.arg]();
+  return habitHub();
 }
 /* Same number for everyone on the same day. */
 const dayHash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ (h >>> 13)) >>> 0; };
@@ -32,7 +33,7 @@ const menReady = () => { if (!ALL_TIME.players && !ALL_TIME.failed) loadAllTime(
 /* Guess the player */
 const whoPool = () => (menReady() ? playMen().filter(p => p.ppg >= 12 && p.age) : []);
 function whoGame() {
-  const day = localDate(), pool = whoPool();
+  const day = gameDay(), pool = whoPool(); // the same 4 a.m. turnover as the rest of the daily games
   if (!pool.length || (PLAY.guess?.day === day && pool.some(p => p.id === PLAY.guess.answer))) return PLAY.guess;
   const saved = load('tt-who', {}), same = saved.day === day && pool.some(p => p.id === saved.answer);
   const answer = same ? saved.answer : pool.reduce((a, b) => (dayHash(day + b.id) < dayHash(day + a.id) ? b : a)).id;
@@ -57,7 +58,7 @@ function whoPage() {
   const clue = (ok, text) => `<span class="${ok ? 'yes' : ''}">${text}</span>`, arrow = (v, t, f = x => x) => clue(f(v) === f(t), `${f(v)}${f(v) === f(t) ? '' : Number(f(t)) > Number(f(v)) ? ' ↑' : ' ↓'}`);
   const rows = g.tries.map(id => all.find(p => p.id === id)).filter(Boolean).map(p => `<li><b>${esc(p.name)}</b><div class="clues">${clue(p.team === a.team, esc(teamShort(p.team)))}${clue(teamData(p.team)?.[2] === teamData(a.team)[2], teamData(p.team)?.[2] || '')}${clue(posGroup(p) === posGroup(a), posGroup(p))}${arrow(p.age, a.age)}${arrow(p.ppg, a.ppg, v => v.toFixed(0)).replace(/>(\d+)/, p.career ? '>$1*' : '>$1')}</div></li>`).join('');
   return `<section class="slide star who ${over ? '' : 'hidden-man'}" style="${over ? teamStyle(a.team) : '--team:#d0112b;--trim:#fff'}">${over ? img(logo(a.team), 'ghost') : ''}${over ? cutout(a) : img(bigPhoto(leaguePlayer(a.name)?.nba || 0), 'cutout', 'Mystery player', a.head)}<i class="rise"></i><div class="copy">${headline(over ? esc(a.name) : 'Who is that?', { lines: over ? 2 : 1, max: 190, tag: 'h1' })}${over ? `<p class="say">${won ? `Got it in ${g.tries.length}. ${g.streak} in a row${g.streak > 1 && g.streak >= g.best ? ', your best' : ''}.` : g.shown ? 'Streak over. Get the next one.' : 'Out of guesses. Get the next one.'}</p><p class="line"><button class="btn" id="who-next">Next player</button><button id="who-share">Share your score</button><a href="#savant/${esc(a.id)}">Player page</a></p><p id="who-say" role="status"></p>` : `<p class="say">Guess ${g.tries.length + 1} of 6${g.streak ? `. ${g.streak} in a row` : ''}</p>`}</div></section>
-<section class="block">${over ? '' : `<div class="sav-searchbar"><input class="find" type="search" id="who-search" autocomplete="off" placeholder="Your guess" aria-label="Your guess"><div id="who-results" class="sav-suggestions" hidden></div></div><p class="line"><button id="who-show">Give up</button></p>`}${rows ? `<ul class="guesses">${rows}</ul><p class="note">Clues: team, conference, position, age, points a game. Green is a match. Arrows point to the answer. ${g.tries.some(id => all.find(p => p.id === id)?.career) ? ' *Career average, because he has played under 10 games this season.' : ''}</p>` : '<p class="note">Any player averaging 12 points or more, hurt stars included. Clues are team, conference, position, age and points a game. Under 10 games this season, we use his career average.</p>'}</section>`;
+<section class="block">${over ? '' : `<div class="sav-searchbar"><input class="find" type="search" id="who-search" autocomplete="off" placeholder="Your guess" aria-label="Your guess"><div id="who-results" class="sav-suggestions" hidden></div></div><p class="line"><button id="who-show">Give up</button></p>`}${rows ? `<ul class="guesses">${rows}</ul><p class="note">Clues: team, conference, position, age, points a game. Green is a match. Arrows point to the answer. ${g.tries.some(id => all.find(p => p.id === id)?.career) ? ' *Career average, because he has played under 10 games this season.' : ''}</p>` : '<p class="note">Any player averaging 12 points or more, hurt stars included. Clues are team, conference, position, age and points a game. Under 10 games this season, we use his career average.</p>'}</section>${over && g.round === 1 ? habitAfter('who') : ''}`;
 }
 function guessWho(id) {
   const g = whoGame();

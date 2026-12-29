@@ -162,7 +162,7 @@ function home() {
   const mine = myTeam(), list = (state.news || []).slice(0, 4), order = [...teams].sort((a, b) => state.fav.includes(b[0]) - state.fav.includes(a[0]));
   const pickTeam = `<section class="block">${headline(mine ? 'All 30' : 'Pick your team', { lines: 1, max: 260 })}${mine ? '' : '<p class="say">Scores, stats, trades and graphics, all about your team. Follow one and it opens this page every day.</p>'}</section><div class="team-row" data-keep="teams">${order.map(teamPanel).join('')}</div>`;
   return `<h1 class="sr">TipoffTalk</h1>
-${mine}${leadSlide()}
+${habitHome(mine || leadSlide())}${mine ? leadSlide() : ''}
 ${tonight()}
 ${mine ? '' : pickTeam}
 ${igSection()}
