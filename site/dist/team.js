@@ -4,11 +4,11 @@ async function loadTeam(code) {
   const t = teamData(code), page = (TEAM_PAGES[code] ||= {});
   if (page.at && Date.now() - page.at < 300000) return;
   page.at = Date.now();
-  const get = async (key, url, pick) => { try { page[key] = pick(await fetchJSON(url)); } catch { page[key] ??= null; page[key + 'Down'] = true; } };
+  const get = async (key, url, pick, ok) => { try { page[key] = pick(await fetchJSON(url, ok)); page[key + 'Down'] = false; } catch { page[key] ??= null; page[key + 'Down'] = true; page.at = Date.now() - 240000; } }; // a feed that's down gets another try in a minute
   await Promise.all([
-    get('games', `${api}/teams/${t[3]}/schedule?season=${SEASON}&seasontype=2`, d => (d.events || []).filter(g => !calledOff(g))),
+    get('games', `${api}/teams/${t[3]}/schedule?season=${SEASON}&seasontype=2`, d => d.events.filter(g => gameOk(g) && !calledOff(g)), FEED_OK.schedule),
     get('ranks', `https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byteam?season=${SEASON}&seasontype=2&limit=30`, d => teamRanks(d)[t[3]] || []),
-    get('news', `${api}/news?team=${t[3]}&limit=30`, d => teamStories(d, t[3])),
+    get('news', `${api}/news?team=${t[3]}&limit=30`, d => teamStories(d, t[3]), FEED_OK.news),
   ]);
   if ((state.page === 'team' && state.arg === code) || (state.page === 'home' && state.fav[0] === code)) render();
 }
@@ -83,7 +83,7 @@ const TEAM_VIEWS = {
     return `${howGood(s, signed)}${next ? `<section class="block">${headline(phase(next) === 'in' ? 'On right now' : `Next: <em style="color:${TEAM_COLORS[them(next).code]?.[2] || '#fff'}">${esc(teamShort(them(next).code))}</em>`, { lines: 2, max: 190 })}${versus(next, true)}<p class="line"><span>${esc(gameDate(next.date, { weekday: 'long', month: 'long', day: 'numeric' }))}, ${me(next).home ? 'at home' : 'away'}</span></p></section>` : ''}
 ${spotBand(code, sponsor)}
 ${star ? statSlide({ ...star.stats, team: code, nba: star.nba }, { kicker: `${nick.endsWith('s') ? nick + "'" : nick + "'s"} ${star === top ? 'leading scorer' : 'top healthy scorer'}` }) : ''}
-${done.length ? `<section class="block"><h2 class="mid">Last five</h2><ul class="results">${done.slice(-5).reverse().map(g => { const a = me(g), b = them(g); return `<li class="${a.won ? 'won' : ''}"><a href="#game/${esc(g.id)}"><i>${a.won ? 'W' : 'L'}</i><b>${a.score}-${b.score}</b><span>${a.home ? 'vs' : 'at'} ${esc(teamNick(b.code))}</span><small>${esc(gameDate(g.date))}</small></a></li>`; }).join('')}</ul><p class="line">${makeButton('lastfive', { code })}</p></section>` : ''}
+${done.length ? `<section class="block"><h2 class="mid">Last five</h2><ul class="results">${done.slice(-5).reverse().map(g => { const a = me(g), b = them(g); return `<li class="${a.won ? 'won' : ''}"><a href="#game/${esc(g.id)}"><i>${a.won ? 'W' : 'L'}</i><b>${a.score}-${b.score}</b><span>${a.home ? 'vs' : 'at'} ${esc(teamNick(b.code))}</span><small>${esc(gameDate(g.date))}</small></a></li>`; }).join('')}</ul><p class="line">${makeButton('lastfive', { code })}</p></section>` : page.gamesDown ? empty('Scores are down', "ESPN's schedule isn't answering. Try again in a minute.") : ''}
 <section class="block"><h2 class="mid">Injuries</h2>${hurt.length ? hurtList(hurt) + `<p class="note">From ESPN's injury report. Dates are when each note was written.</p><p class="line">${makeButton('hurt', { code })}</p>` : TOOL.injuries ? '<p class="say">Nobody on ESPN\'s injury report.</p>' : `<p class="note">${TOOL.hurtError ? "ESPN's injury report isn't answering right now." : 'Loading the injury report.'}</p>`}</section>
 ${igSection({ team: code, limit: 6, title: 'Our posts' })}
 ${page.news?.some(a => a.type !== 'Recap') ? `<section class="block"><h2 class="mid">${esc(nick)} news</h2>${page.news.filter(a => a.type !== 'Recap').slice(0, 3).map(storyLine).join('')}</section>` : ''}`;

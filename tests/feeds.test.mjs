@@ -103,3 +103,42 @@ test('the My Picks graphic is dated by its games, even after midnight', () => {
   assert.equal(s.run('GRAPHICS.mypicks({}).name'), 'my-picks-2026-12-28');
   assert.equal(s.run('shortDate(Date.now())'), 'Dec 29');
 });
+
+/* 2. ESPN's feeds, whole and broken */
+const NIGHT = '2026-12-29T01:30:00Z', calendar = [{ calendar: ['2026-12-27T08:00Z', '2026-12-28T08:00Z'] }];
+const board = (events, more = {}) => ({ leagues: calendar, events, ...more });
+const tick = async () => { for (let i = 0; i < 40; i++) await new Promise(done => setImmediate(done)); };
+const tonight = [game('g1', '2026-12-29T00:30Z', 28, 13, 'in', [88, 80]), game('g2', '2026-12-29T03:00Z', 2, 9)];
+const without = (g, path) => { const c = plain(g), keys = path.split('.'), last = keys.pop(); delete keys.reduce((o, k) => o[k], c)[last]; return c; };
+const BROKEN = {
+  'the site is down': undefined, 'an empty object': {}, 'null': null, 'no events at all': { leagues: calendar }, 'an empty night that ESPN lists games for': board([]), 'an empty night with no calendar': { events: [] },
+  'games with no teams': board([without(tonight[0], 'competitions.0.competitors')]), 'live games with no score': board([without(without(tonight[0], 'competitions.0.competitors.0.score'), 'competitions.0.competitors.1.score')]),
+  'games with no status': board([without(without(tonight[0], 'competitions.0.status'), 'status')]), 'a final that is 0-0': board([game('g1', '2026-12-29T00:30Z', 28, 13, 'post', [0, 0])]), 'another night': board([game('g1', '2026-12-27T00:30Z', 28, 13)]),
+};
+for (const [what, answer] of Object.entries(BROKEN)) test('scores feed broken, ' + what + ': says scores are down', async () => {
+  const s = openSite({ now: NIGHT, hash: '#scores', feed: url => (url.includes('/scoreboard') ? answer : undefined) }); await tick();
+  assert.match(s.page(), /Scores are down/); assert.doesNotMatch(s.page(), /No games|Nobody plays|0-0/);
+  assert.match(s.run('tonight()'), /Scores are down/); assert.match(s.run('picksGame()'), /Scores are down/);
+});
+test('a real night off still says so', async () => {
+  const s = openSite({ now: '2026-12-25T01:30:00Z', hash: '#scores', feed: url => (url.includes('/scoreboard') ? board([]) : undefined) }); await tick();
+  assert.match(s.page(), /No games/);
+});
+test('when a refresh fails, the last good scores stay up with their time, and never past the night', async () => {
+  let answer = board(tonight); const s = openSite({ now: NIGHT, hash: '#scores', feed: url => (url.includes('/scoreboard') ? answer : undefined) }); await tick();
+  assert.doesNotMatch(s.page(), /isn't answering/); assert.match(s.page(), />88</);
+  answer = {}; await s.run('refreshScores(state.date, true)'); await s.run('refreshToday()');
+  assert.match(s.page(), />88</); assert.match(s.page(), /ESPN isn't answering. This is from \d/); assert.match(s.run('tonight()'), /This is from/);
+  s.run("state.todayFor = '2026-12-27'"); await s.run('refreshToday()'); assert.match(s.run('tonight()'), /Scores are down/);
+});
+test('the other feeds: broken answers count as down', async () => {
+  const down = async (url, bad, page, words, never) => { for (const answer of bad) { const s = openSite({ now: NIGHT, hash: page, feed: u => (u.includes(url) ? answer : undefined) }); await tick(); assert.match(s.page(), words, page + JSON.stringify(answer)); if (never) assert.doesNotMatch(s.page(), never, page + JSON.stringify(answer)); } };
+  await down('/injuries', [{}, { injuries: [] }, { injuries: [{ id: '28', injuries: [{ athlete: {}, status: 'Out' }] }] }, { injuries: [{ id: '28', injuries: [{ athlete: { displayName: 'A B' } }] }] }], '#injuries', /isn't answering/, /Day-to-day/);
+  await down('/injuries', [{ injuries: [] }], '#team/TOR', /isn't answering/, /Nobody on ESPN/);
+  await down('/standings', [{}, { children: [{ standings: { entries: Array.from({ length: 30 }, (_, i) => ({ team: { id: i + 1 }, stats: [{ name: 'wins', value: 0 }, { name: 'losses', value: 0 }, { name: 'playoffSeed', value: 1 }, { name: 'overall', displayValue: '0-0' }] })) } }] }], '#standings', /Standings are down/, /0-0/);
+  await down('/transactions', [{}, { transactions: [] }, { transactions: [{ text: 'x' }] }], '#moves', /isn't answering/);
+  await down('/news', [{}, { articles: [] }, { articles: [{ title: 'x' }] }], '#news', /News is down/);
+  await down('/schedule', [{}, { events: [] }, { events: [{ id: '1' }] }], '#team/TOR', /Scores are down/);
+  await down('/summary', [{}, { header: { competitions: [{}] } }], '#game/1', /Game not available/, /0/);
+  await down('/byathlete', [{}, { requestedSeason: { year: 2027 }, categories: [{ name: 'general', names: ['games'] }], athletes: [{ athlete: { id: 1, displayName: 'A' }, categories: [{ name: 'general', values: [3] }] }] }], '#savant', /down|isn't answering/i);
+});

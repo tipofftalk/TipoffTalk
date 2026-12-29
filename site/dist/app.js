@@ -5,10 +5,12 @@ const state = {
 };
 
 /* Live feeds */
-const scoreboard = date => fetchJSON(`${api}/scoreboard?dates=${date.replaceAll('-', '')}&limit=100`).then(d => d.events || []);
+const scoreboard = date => fetchJSON(`${api}/scoreboard?dates=${date.replaceAll('-', '')}&limit=100`, d => FEED_OK.scores(d, date)).then(d => d.events);
 async function refreshToday() {
   const finals = l => (l || []).filter(g => phase(g) === 'post').length, before = finals(state.today), had = !!state.today;
-  try { state.today = await scoreboard(gameDay()); state.todayError = false; } catch { state.today ??= []; state.todayError = true; }
+  const day = gameDay();
+  try { state.today = await scoreboard(day); Object.assign(state, { todayError: false, todayAt: Date.now(), todayFor: day }); }
+  catch { if (state.todayFor !== day) { state.today = []; state.todayAt = 0; } state.todayError = true; } // last night's games never pass for tonight's
   if (had && finals(state.today) !== before) refreshBest();
   if (state.page === 'home') state.fav.length ? render() : swap('tonight', tonight());
   if (state.page === 'team' && state.today.some(g => sides(g).some(s => s.code === state.arg))) render();
@@ -32,7 +34,7 @@ async function refreshBest() {
 async function refreshScores(date = state.date, quiet) {
   state.date = date; state.scoreError = false;
   if (!quiet) { state.games = null; if (state.page === 'scores') render(); }
-  try { const games = await scoreboard(date); if (state.date !== date) return; state.games = games; }
+  try { const games = await scoreboard(date); if (state.date !== date) return; state.games = games; state.gamesAt = Date.now(); }
   catch { if (state.date !== date) return; state.scoreError = true; state.games ??= []; }
   if (state.page === 'scores') render();
 }
@@ -53,15 +55,15 @@ const cleanStories = d => (d.articles || []).filter(a => a.headline && !['Media'
 /* League-wide stories are tagged with every team. A team page only wants stories about that team. */
 const teamStories = (d, id) => cleanStories({ articles: (d.articles || []).filter(a => { const ids = (a.categories || []).filter(c => c.type === 'team').map(c => c.teamId); return ids.length <= 3 && ids.includes(id); }) });
 async function refreshNews() {
-  try { state.news = cleanStories(await fetchJSON(`${api}/news?limit=40`)); state.newsError = false; } catch { state.news ??= []; state.newsError = true; }
+  try { state.news = cleanStories(await fetchJSON(`${api}/news?limit=40`, FEED_OK.news)); state.newsError = false; } catch { state.news ??= []; state.newsError = true; }
   if (['home', 'news'].includes(state.page)) render();
 }
 async function refreshStandings() {
   try {
     const d = await fetchJSON('https://site.web.api.espn.com/apis/v2/sports/basketball/nba/standings');
     const rows = (d.children || []).flatMap(c => (c.standings?.entries || []).map(e => ({ code: teamById(e.team?.id)?.[0], ...record(e.stats) }))).filter(r => r.code);
-    if (rows.length !== 30) throw new Error();
-    state.standings = Object.fromEntries(rows.map(r => [r.code, r])); state.standingError = false;
+    if (!FEED_OK.standings(rows)) throw new Error('Feed changed shape');
+    state.standings = Object.fromEntries(rows.map(r => [r.code, r])); state.standingError = false; state.standingsAt = Date.now();
   } catch { state.standings ??= {}; state.standingError = true; }
   if (['home', 'standings', 'teams', 'team', 'awards', 'playoffs'].includes(state.page)) render();
 }
@@ -83,7 +85,7 @@ const storyLine = a => `<article class="headline-row" style="${teamStyle(a.team)
 const isSaved = id => state.savedStories.some(a => a.id === id);
 
 /* Games */
-const sides = g => [...(g.competitions?.[0]?.competitors || [])].sort(a => (a.homeAway === 'away' ? -1 : 1)).map(c => ({ code: teamById(c.team?.id)?.[0] || c.team?.abbreviation, score: Number(c.score?.displayValue ?? c.score) || 0, won: c.winner, record: c.records?.find(r => r.type === 'total' || r.name === 'overall')?.summary || '', home: c.homeAway === 'home' }));
+const sides = g => [...(g.competitions?.[0]?.competitors || [])].sort(a => (a.homeAway === 'away' ? -1 : 1)).map((c, i, all) => ({ code: teamById(c.team?.id)?.[0] || c.team?.abbreviation, score: pointsOf(c), won: c.winner ?? (phase(g) === 'post' && all.every(x => x === c || pointsOf(c) > pointsOf(x))), record: c.records?.find(r => r.type === 'total' || r.name === 'overall')?.summary || '', home: c.homeAway === 'home' }));
 /* ESPN marks a postponed game as finished, 0-0. It isn't. */
 const calledOff = g => /postponed|canceled|cancelled/i.test((g.competitions?.[0]?.status || g.status)?.type?.description || '');
 const phase = g => { const t = (g.competitions?.[0]?.status || g.status)?.type || {}; return calledOff(g) ? 'pre' : t.state || 'pre'; };
@@ -115,7 +117,7 @@ function tonight() {
   if (!state.today) return `<section class="block" id="tonight"><p class="wait">Loading tonight's games</p></section>`;
   if (!state.today.length) return `<section class="block" id="tonight">${headline(state.todayError ? 'Scores are down' : 'No games today', { lines: 1, max: 220 })}<p class="line"><a href="#scores">See other days</a></p></section>`;
   const own = g => (sides(g).some(s => s.code === state.fav[0]) ? 0 : 1), games = [...state.today].sort((a, b) => own(a) - own(b) || ['in', 'pre', 'post'].indexOf(phase(a)) - ['in', 'pre', 'post'].indexOf(phase(b)) || a.date.localeCompare(b.date)), open = games.some(g => phase(g) === 'pre' && canPick(g)), r = picksRecord(), called = games.filter(g => PLAY.picks[g.id]).length;
-  return `<section class="block tonight" id="tonight"><header>${headline(games.every(g => phase(g) === 'post') ? 'Final' : 'Tonight', { lines: 1, max: 150 })}<p>${open ? 'Tap who wins' : r.w + r.l ? `Your calls: ${r.w}-${r.l}` : ''}</p></header><ol class="slims">${games.map(slimGame).join('')}</ol>${called ? `<p class="line"><a href="#play/picks">You called ${called} of ${games.length}${r.w + r.l ? `. You're ${r.w}-${r.l}` : ''}</a></p>` : ''}</section>`;
+  return `<section class="block tonight" id="tonight"><header>${headline(games.every(g => phase(g) === 'post') ? 'Final' : 'Tonight', { lines: 1, max: 150 })}<p>${open ? 'Tap who wins' : r.w + r.l ? `Your calls: ${r.w}-${r.l}` : ''}</p></header><ol class="slims">${games.map(slimGame).join('')}</ol>${state.todayError ? staleNote(state.todayAt) : ''}${called ? `<p class="line"><a href="#play/picks">You called ${called} of ${games.length}${r.w + r.l ? `. You're ${r.w}-${r.l}` : ''}</a></p>` : ''}</section>`;
 }
 /* Straight to the graphics people make most. */
 const makeSomething = () => `<section class="block">${headline('Make something', { lines: 2, max: 150 })}<ul class="makes"><li><button id="make-last5"><b>His last 5</b><small>Pick a player</small></button></li><li><a href="#versus"><b>Player vs player</b><small>Any two, any era, any age</small></a></li><li><a href="#trade"><b>A trade</b><small>Type a name. We check the rules.</small></a></li></ul></section>`;
@@ -181,14 +183,14 @@ function scorePage() {
   const title = state.date === gameDay() ? 'Today' : state.date === gameDay(new Date(Date.now() - 864e5)) ? 'Yesterday' : dayName(state.date);
   const games = state.games && [...state.games].sort((a, b) => ['in', 'pre', 'post'].indexOf(phase(a)) - ['in', 'pre', 'post'].indexOf(phase(b)));
   return `<section class="block first">${headline(title, { lines: 1, max: 260, tag: 'h1' })}<div class="day"><button data-day="${shift(-1)}">${dayName(shift(-1), { weekday: 'short' })}</button><label><span>${dayName(state.date, { month: 'long', day: 'numeric' })}</span><input type="date" id="gamedate" value="${state.date}" aria-label="Pick a date"></label><button data-day="${shift(1)}">${dayName(shift(1), { weekday: 'short' })}</button></div></section>
-${!games ? '<p class="wait">Loading games</p>' : games.length ? `<div class="games">${games.map(g => versus(g)).join('')}</div><section class="block"><p class="line">${makeButton('scores')}${shareButton()}</p></section>` : state.scoreError ? empty('Scores are down', "ESPN's score feed isn't answering. Try again in a minute.") : empty('No games', 'Nobody plays this day. Try another one.')}`;
+${!games ? '<p class="wait">Loading games</p>' : games.length ? `<div class="games">${games.map(g => versus(g)).join('')}</div><section class="block">${state.scoreError ? staleNote(state.gamesAt) : ''}<p class="line">${makeButton('scores')}${shareButton()}</p></section>` : state.scoreError ? empty('Scores are down', "ESPN's score feed isn't answering. Try again in a minute.") : empty('No games', 'Nobody plays this day. Try another one.')}`;
 }
 
 const standingsViews = on => `<div class="pick views">${[['standings', 'Table'], ['playoffs', 'If it ended today']].map(([p, l]) => `<a href="#${p}" ${p === on ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</div>`;
 function standingsPage() {
   const rows = Object.values(state.standings || {}).filter(r => teamData(r.code)[2] === state.conf).sort((a, b) => a.playoffSeed - b.playoffSeed);
   return `<section class="block first">${headline(`The ${state.conf}`, { lines: 1, max: 260, tag: 'h1' })}<div class="pick" role="group" aria-label="Conference">${['East', 'West'].map(c => `<button data-conf="${c}" aria-pressed="${c === state.conf}">${c}</button>`).join('')}</div>${standingsViews('standings')}</section>
-${rows.length ? `<ol class="ranks">${rows.map((r, i) => `<li style="${teamStyle(r.code)}">${i === 6 ? '<p>Play-in</p>' : i === 10 ? '<p>Outside looking in</p>' : ''}<a href="#team/${r.code}"><i>${esc(r.playoffSeed)}</i>${img(logo(r.code), 'mark')}<b>${esc(teamNick(r.code))}</b><span>${esc(r.wins)}-${esc(r.losses)}</span><small>${esc(r.streak)}</small><small class="back">${r.gamesBehind === '-' || !r.gamesBehind ? 'First' : esc(r.gamesBehind) + ' back'}</small></a></li>`).join('')}</ol><section class="block"><p class="line">${makeButton('standings', { conf: state.conf })}</p></section>` : state.standingError ? empty('Standings are down', "ESPN's feed isn't answering. Try again in a minute.") : '<p class="wait">Loading standings</p>'}`;
+${rows.length ? `<ol class="ranks">${rows.map((r, i) => `<li style="${teamStyle(r.code)}">${i === 6 ? '<p>Play-in</p>' : i === 10 ? '<p>Outside looking in</p>' : ''}<a href="#team/${r.code}"><i>${esc(r.playoffSeed)}</i>${img(logo(r.code), 'mark')}<b>${esc(teamNick(r.code))}</b><span>${esc(r.wins)}-${esc(r.losses)}</span><small>${esc(r.streak)}</small><small class="back">${r.gamesBehind === '-' || !r.gamesBehind ? 'First' : esc(r.gamesBehind) + ' back'}</small></a></li>`).join('')}</ol><section class="block">${state.standingError ? staleNote(state.standingsAt) : ''}<p class="line">${makeButton('standings', { conf: state.conf })}</p></section>` : state.standingError ? empty('Standings are down', "ESPN's feed isn't answering. Try again in a minute.") : '<p class="wait">Loading standings</p>'}`;
 }
 
 const filteredTeams = () => teams.filter(t => t.join(' ').toLowerCase().includes(state.teamQuery.trim().toLowerCase())).sort((a, b) => state.fav.includes(b[0]) - state.fav.includes(a[0]));
@@ -348,6 +350,7 @@ setInterval(() => {
   if (document.hidden) return;
   refreshToday();
   if (Date.now() - TOOL.injuriesAt > 600000) loadInjuries();
+  if (Date.now() - (state.standingsAt || 0) > 18e5) refreshStandings();
   if (state.page === 'scores' && (state.date === gameDay() || state.games?.some(g => phase(g) === 'in'))) refreshScores(state.date, true);
   if (state.page === 'game' && state.game.data && phase({ competitions: state.game.data.header?.competitions }) === 'in') loadGame(state.arg);
 }, 60000);

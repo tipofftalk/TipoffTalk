@@ -18,7 +18,7 @@ async function cardLog(p, year = NOW_YEAR) {
 const gameCache = {};
 async function cardGame(id) {
   if (state.game.id === id && state.game.data) return state.game.data;
-  if (!gameCache[id]) { try { gameCache[id] = await fetchJSON(`${api}/summary?event=${encodeURIComponent(id)}`); } catch { throw miss("ESPN's page for that game isn't answering. Try again in a minute."); } }
+  if (!gameCache[id]) { try { gameCache[id] = await fetchJSON(`${api}/summary?event=${encodeURIComponent(id)}`, FEED_OK.game); } catch { throw miss("ESPN's page for that game isn't answering. Try again in a minute."); } }
   return gameCache[id];
 }
 function gameParts(id, data) {
@@ -143,7 +143,7 @@ const GRAPHICS = {
 
   /* One team */
   async lastfive(a) {
-    const { code } = a; await loadTeam(code); const games = needRows((TEAM_PAGES[code]?.games || []).filter(g => phase(g) === 'post').slice(-5).reverse(), 'No finished games to show.'), me = g => sides(g).find(x => x.code === code), them = g => sides(g).find(x => x.code !== code), h = pickHead(a, HEADS.five(games.map(g => !!me(g).won)), `Last ${games.length}`);
+    const { code } = a; await loadTeam(code); const games = needRows((TEAM_PAGES[code]?.games || []).filter(g => phase(g) === 'post').slice(-5).reverse(), TEAM_PAGES[code]?.gamesDown ? "ESPN's schedule isn't answering. Try again in a minute." : 'No finished games to show.'), me = g => sides(g).find(x => x.code === code), them = g => sides(g).find(x => x.code !== code), h = pickHead(a, HEADS.five(games.map(g => !!me(g).won)), `Last ${games.length}`);
     return { name: `${teamNick(code)}-last-${games.length}`, set: teamSet(code), heads: h, paint: listCard({ title: h.head, sub: `${teamNick(code)}, last ${games.length} games`, rows: games.map(g => ({ code: them(g).code, name: signedPlace(me(g), them(g)), value: `${me(g).won ? 'W' : 'L'} ${me(g).score}-${them(g).score}`, small: cardDay(g.date) })), note: 'Scores: ESPN  ·  @tipofftalk' }) };
   },
   hurt(a) {

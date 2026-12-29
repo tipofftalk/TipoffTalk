@@ -165,7 +165,7 @@ function readInjury(i, code) {
 }
 async function loadInjuries() {
   try {
-    TOOL.injuries = (await fetchJSON(`${api}/injuries`)).injuries.flatMap(t => t.injuries.map(i => readInjury(i, teamById(t.id)?.[0]))).filter(i => i.code && i.name);
+    TOOL.injuries = (await fetchJSON(`${api}/injuries`, FEED_OK.injuries)).injuries.flatMap(t => t.injuries.map(i => readInjury(i, teamById(t.id)?.[0]))).filter(i => i.code && i.name);
     TOOL.hurt = new Map(TOOL.injuries.map(i => [playerKey(i.name), i])); TOOL.injuriesAt = Date.now(); TOOL.hurtError = false;
   } catch { TOOL.hurtError = true; }
   if (['home', 'team', 'savant', 'awards', 'injuries', 'trade', 'rookies', 'swaps', 'freeagents'].includes(state.page)) render();
@@ -178,7 +178,7 @@ const hurtList = (list, league) => `<ul class="hurt">${list.map(r => { const s =
 function injuriesPage() {
   const rows = [...(TOOL.injuries || [])].map(i => ({ ...i, s: statsOf(i.name) })).sort((a, b) => (b.s?.ppg || 0) - (a.s?.ppg || 0));
   if (!rows.length) return pageTop('Who is hurt', `<p class="wait">${TOOL.hurtError ? "ESPN's injury report isn't answering." : 'Loading the injury report'}</p>`);
-  return `${pageTop('Who is hurt', `<div class="stats">${bigStat(rows.filter(r => r.kind === 'out').length, 'Out')}${bigStat(rows.filter(r => r.kind !== 'out').length, 'Day-to-day')}</div><p class="line">${makeButton('hurt')}</p>`)}<section class="block">${hurtList(rows.slice(0, 25), true)}<p class="note">From ESPN's injury report. The date is when each note was written, so an old "two more weeks" may nearly be up. Biggest scorers first${rows.length > 25 ? ', top 25 shown' : ''}. Every team page has its full list.</p></section>`;
+  return `${pageTop('Who is hurt', `<div class="stats">${bigStat(rows.filter(r => r.kind === 'out').length, 'Out')}${bigStat(rows.filter(r => r.kind !== 'out').length, 'Day-to-day')}</div><p class="line">${makeButton('hurt')}</p>`)}<section class="block">${hurtList(rows.slice(0, 25), true)}<p class="note">From ESPN's injury report. The date is when each note was written, so an old "two more weeks" may nearly be up. Biggest scorers first${rows.length > 25 ? ', top 25 shown' : ''}. Every team page has its full list.</p>${TOOL.hurtError ? staleNote(TOOL.injuriesAt) : ''}</section>`;
 }
 
 /* Trades and signings that matter. Both teams announce the same trade, so each deal is shown once. */
@@ -196,7 +196,7 @@ function oneEach(list, names) {
 }
 const deals = () => oneEach(TOOL.moves || [], [...new Set([...Object.values(LEAGUE?.teams || {}).flatMap(t => t.players), ...SAV.currentData].map(p => plainName(p.name)))]);
 async function loadMoves() {
-  try { TOOL.moves = tidyMoves((await fetchJSON(`${api}/transactions?limit=100`)).transactions); TOOL.movesError = false; } catch { TOOL.movesError = true; }
+  try { TOOL.moves = tidyMoves((await fetchJSON(`${api}/transactions?limit=100`, FEED_OK.moves)).transactions); TOOL.movesError = false; } catch { TOOL.movesError = true; }
   if (['moves', 'team'].includes(state.page)) render();
 }
 const moveLine = x => `<li style="${teamStyle(x.code)}">${img(logo(x.code), 'mark')}<p>${esc(x.text)}</p><small>${esc(new Date(x.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}</small></li>`;

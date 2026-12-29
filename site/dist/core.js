@@ -25,14 +25,41 @@ const teamShort = code => ({ MIN: 'Wolves', POR: 'Blazers', CLE: 'Cavs', DAL: 'M
 const logo = code => `https://a.espncdn.com/i/teamlogos/nba/500-dark/${String(code).toLowerCase()}.png`;
 
 const api = 'https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba';
-async function fetchJSON(url) {
+async function fetchJSON(url, ok) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
   try {
     const r = await fetch(url, { signal: ctl.signal });
     if (!r.ok) throw new Error('Feed unavailable');
-    return await r.json();
+    const d = await r.json();
+    if (ok && !ok(d)) throw new Error('Feed changed shape');
+    return d;
   } finally { clearTimeout(timer); }
 }
+const pointsOf = c => Number(c.score?.displayValue ?? c.score) || 0;
+/* Does each ESPN answer look the way it should? One that doesn't counts as down, so the site never says "No games" or 0-0 when it just can't tell. */
+const listOf = (l, ok, share = 1) => Array.isArray(l) && l.length > 0 && l.filter(ok).length >= l.length * share;
+function gameOk(g) {
+  const c = g?.competitions?.[0], s = c?.status || g?.status, t = s?.type, two = c?.competitors;
+  if (!Array.isArray(two) || two.length !== 2 || !two.every(x => x.team?.id && x.homeAway) || !['pre', 'in', 'post'].includes(t?.state) || !Date.parse(g.date || c.date)) return false;
+  if (t.state === 'pre' || calledOff(g)) return true;
+  const pts = two.map(x => parseFloat(x.score?.displayValue ?? x.score));
+  return pts.every(Number.isFinite) && (t.state === 'post' ? pts[0] !== pts[1] : pts[0] + pts[1] > 0 || !(s.period > 1));
+}
+const FEED_OK = {
+  // ESPN lists every date with a game. An empty night only counts when that date isn't on the list.
+  scores: (d, date) => (d.events?.length ? d.events.every(gameOk) && d.events.some(g => localDate(new Date(g.date)) === date)
+    : Array.isArray(d.events) && listOf(d.leagues?.[0]?.calendar, x => /^\d{4}-\d\d-\d\d/.test(x)) && !d.leagues[0].calendar.some(x => x.startsWith(date))),
+  game: d => gameOk(d.header),
+  schedule: d => listOf(d.events, gameOk, .9),
+  news: d => listOf(d.articles, a => a.headline && a.links, .5),
+  injuries: d => listOf(d.injuries, t => t.id && Array.isArray(t.injuries)) && listOf(d.injuries.flatMap(t => t.injuries), i => i.athlete?.displayName && i.status, .9),
+  moves: d => listOf(d.transactions, x => x.date && x.description && x.team, .5),
+  standings: r => r.length === 30 && r.every(x => [x.wins, x.losses, x.playoffSeed].every(v => v !== undefined && v !== '' && Number.isFinite(Number(v))) && x.overall) && (r.some(x => Number(x.wins)) || /^(0[89]|10)/.test(localDate().slice(5))), // everyone at 0-0 is only true before the season
+  stats: l => listOf(l, p => [p.ppg, p.mpg, p.pts, p.fga].every(Number.isFinite), .8),
+  log: d => Array.isArray(d.names) && ['minutes', 'points', 'totalRebounds', 'assists'].every(k => d.names.includes(k)),
+};
+/* Under numbers we couldn't refresh: what time they're from. */
+const staleNote = at => (at ? `<p class="note warn">ESPN isn't answering. This is from ${localDate(new Date(at)) === localDate() ? '' : gameDate(at) + ', '}${tipTime(at)}.</p>` : '');
 function safeUrl(u) { try { return /^https?:$/.test(new URL(u).protocol) ? u : '#'; } catch { return '#'; } }
 /* Saved things that got damaged count as empty, so a bad save can never blank the site. */
 function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined || typeof v !== typeof d || Array.isArray(v) !== Array.isArray(d) ? d : v; } catch { return d; } }
