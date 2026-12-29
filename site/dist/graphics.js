@@ -34,6 +34,15 @@ const gameSet = (id, now) => [['game', { id }, now === 'pre' ? 'Matchup' : 'Scor
 const teamSet = code => [['lastfive', { code }, 'Last five'], ['hurt', { code }, "Who's out"], ['payroll', { code }, 'Salaries']];
 
 const CARD_BARS = [['ppg', 'Scoring'], ['ts', 'Shooting'], ['threePct', 'Threes'], ['ast36', 'Passing'], ['reb36', 'Rebounds'], ['stl36', 'Steals'], ['blk36', 'Blocks']];
+/* Every slide of the trade on screen. A deal that breaks a rule, or gives a team nothing, only gets fixed, not posted. */
+async function tradeSlides() {
+  const r = runTrade(); if (!r || r.verdict === 'empty') throw miss('Finish the trade first.');
+  const bare = TR.teams.find(c => { const t = r.teams[c]; return !t.ins.length && !t.picksIn.length && !t.swapsIn.length; });
+  if (bare) throw miss(`The ${teamNick(bare)} get nothing. Give them something first.`);
+  await loadTradeRanks(); const yes = r.verdict === 'fails' ? {} : whyYes(r, LEAGUE, tradeStoryStats()), told = TR.teams.filter(c => yes[c]?.length);
+  const star = c => [...r.teams[c].ins].sort((a, b) => (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0) || b.salary - a.salary)[0];
+  return { r, yes, star, set: r.verdict === 'fails' ? null : [['trade', {}, 'The trade'], ...told.map(c => ['why', { code: c }, `Why the ${teamNick(c)} do it`]), ['who', {}, 'Who says no?']] };
+}
 const GRAPHICS = {
   async form(a) {
     const { id, y, pick } = a, p = cardPlayer({ id, y }), rows = await cardLog(p, y), list = needRows(splitList(rows), 'He has no games this season yet.'), on = list.find(x => x[0] === pick) || list[0], s = sumGames(on[2]), all = sumGames(rows), games = on[2], h = pickHead(a, HEADS.form(p, on, s), splitTitle(on));
@@ -104,7 +113,15 @@ const GRAPHICS = {
     const h = pickHead(g, HEADS.top(rows, SAV.sort, SAV.direction === 'desc'), name);
     return { name: `top-10-${name}`, heads: h, paint: listCard({ title: h.head, sub: `${h.head === name ? '' : name + ', '}${who || (SAV.year === 'all' ? 'All-time' : 'League')} ${SAV.direction === 'desc' ? 'leaders' : 'lowest'}${SAV.year === 'all' ? '' : ', ' + SAV.season}`, rows, note: `${SAV.year === 'all' ? 'Min. 400 games' : savLeaders() ? minimumShort(SAV.sort) : SAV.min === 'rotation' ? 'Min. 10 games, 15 minutes' : 'Min. 5 games, 5 minutes'}${limits ? ', ' + limits : ''}. ${SAV.year === 'all' ? 'ESPN and Wikipedia (CC BY-SA)' : `ESPN, ${shortDate(Date.now())}`}  ·  @tipofftalk` }) };
   },
-  trade: () => ({ name: `mock-trade-${TR.teams.join('-')}`, canvas: () => drawTradeGraphic(runTrade()) }),
+  async trade() { const t = await tradeSlides(); return { name: `mock-trade-${TR.teams.join('-')}`, set: t.set, canvas: () => drawTradeGraphic(t.r) }; },
+  async why({ code }) {
+    const t = await tradeSlides(), reasons = needRows((t.yes[code] || []).map(x => x.text), `We don't have a good reason for the ${teamNick(code)} yet.`);
+    return { name: `why-the-${teamNick(code)}-say-yes`, set: t.set, paint: whyCard({ team: code, star: t.star(code), reasons, note: `Mock trade. ${ESPN_LINE}` }) };
+  },
+  async who() {
+    const t = await tradeSlides(), get = r => [...r.ins].sort((a, b) => b.salary - a.salary).map(p => p.name).concat(r.picksIn.map(p => pickLabel('', p).replace(/ \(.*/, '')), r.swapsIn.map(p => `${p.year} 1st swap`));
+    return { name: 'who-says-no', set: t.set, paint: askCard({ sides: TR.teams.map(c => ({ team: c, star: t.star(c), gets: get(t.r.teams[c]) })), title: 'Who says no?', note: 'Mock trade  ·  @tipofftalk' }) };
+  },
 
   /* One game */
   async game(a) {
