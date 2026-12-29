@@ -86,7 +86,7 @@ function careerTeam(p) {
   const stints = (PLAYER.career[p.id]?.seasons || []).flatMap(s => (s.teams || []).map(([team, games]) => ({ team, games, look: eraLook(team, s.year) })));
   if (stints.length) { const team = total(stints, x => x.team), mine = stints.filter(x => x.team === team), best = total(mine, x => x.look.nick + x.look.colors); return mine.filter(x => x.look.nick + x.look.colors === best).at(-1).look; }
   const r = p.all && ALL_TIME.raw?.players.find(x => x.id === p.id);
-  if (!r) return eraLook(p.team, 2027);
+  if (!r) return eraLook(p.team, SEASON);
   const years = Array.from({ length: r.last - r.first + 1 }, (_, i) => r.first + i), named = years.filter(y => { const n = eraLook(r.team, y).nick; return n && (r.tn ? n === r.tn : n === teamShort(r.team)); });
   return eraLook(r.team, BEST_SEASON[r.id] || named[named.length >> 1] || r.last);
 }
@@ -105,7 +105,7 @@ function seasonPhoto(nbaId, team, year) {
    Hand the result to a graphic instead of the player: `team` is the colour, `oldTeam` leaves the logo off, `photo` is the only photo to use. */
 function eraPlayer(p, season) {
   const look = season ? eraLook(season.team, season.year) : careerTeam(p);
-  const nba = p.nba || leaguePlayer(p.name)?.nba, photo = season ? seasonPhoto(nba, look.team, look.year) : p.photo || (nba ? bigPhoto(nba) : p.head || '');
+  const nba = p.nba || leaguePlayer(p.name)?.nba, photo = season && season.year === SEASON && p.team === look.team && nba ? bigPhoto(nba) : season ? seasonPhoto(nba, look.team, look.year) : p.photo || (nba ? bigPhoto(nba) : p.head || '');
   return { ...p, team: look.colors, oldTeam: !look.logo, nick: look.nick, teamName: look.name, photo, look };
 }
 

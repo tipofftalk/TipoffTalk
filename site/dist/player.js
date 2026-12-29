@@ -29,14 +29,16 @@ function splitSection(p) {
 <p class="note">${s.n} ${s.n === 1 ? 'game' : 'games'} played. ${last}Games missed aren't counted.${s.n < 5 ? ' That is a small sample.' : ''}</p></section>`;
 }
 
+/* The NBA Cup final is left out of season stats but counts here (CBA Article XX, Section 4(c)). */
+const awardLog = rows => [...rows.filter(r => r.played), ...(rows.cupFinal ? [{ mins: rows.cupFinal }] : [])];
 /* CBA Article XXIX, Section 6: a game counts at 20 minutes, plus up to two games of 15 to 20 minutes. */
-function awardGames(rows) { const g = rows.filter(r => r.played); return g.filter(r => r.mins >= 20).length + Math.min(2, g.filter(r => r.mins >= 15 && r.mins < 20).length); }
+function awardGames(rows) { const g = awardLog(rows); return g.filter(r => r.mins >= 20).length + Math.min(2, g.filter(r => r.mins >= 15 && r.mins < 20).length); }
 function gamesLeft(code) { const s = state.standings?.[code]; return s ? 82 - Number(s.wins) - Number(s.losses) : null; }
 function awardLine(p) {
-  const rows = SAV.year === 2027 && currentLog(p.id), left = gamesLeft(p.team);
-  if (!rows || left === null || p.mpg < 15) return '';
+  const rows = SAV.year === SEASON && currentLog(p.id), left = gamesLeft(p.team);
+  if (!rows || left === null || !candidateWhy(p.name)) return '';
   const counted = awardGames(rows), spare = counted + left - 65;
-  return `<section class="block"><h2 class="mid">The 65-game rule</h2><div class="mega"><b>${spare < 0 ? 'Out' : spare}</b><small>${spare < 0 ? 'of the running<br>for awards' : `more ${spare === 1 ? 'miss' : 'misses'}<br>allowed`}</small></div><p class="note">${counted} of ${rows.filter(r => r.played).length} games count so far. MVP and All-NBA need 65 games of 20 minutes or more, and two games of 15 to 20 minutes can count. Season-ending injuries have a separate rule at 62 games. <a href="#awards">See everyone</a></p></section>`;
+  return `<section class="block"><h2 class="mid">The 65-game rule</h2><div class="mega"><b>${spare < 0 ? 'Out' : spare}</b><small>${spare < 0 ? 'of the running<br>for awards' : `more ${spare === 1 ? 'miss' : 'misses'}<br>allowed`}</small></div><p class="note">${counted} of ${awardLog(rows).length} games count so far. MVP and All-NBA need 65 games of 20 minutes or more, and two games of 15 to 20 minutes can count. Season-ending injuries have a separate rule at 62 games. <a href="#awards">See everyone</a></p></section>`;
 }
 
 /* Season shot chart, put together from each game's play-by-play. Only loads when asked. */
@@ -87,11 +89,17 @@ function careerSeasons(d, dob) {
   const played = c ? teamsByYear(c.statistics || [], c.names) : {};
   return [...by.values()].sort((a, b) => a.season.year - b.season.year).map(s => ({ year: s.season.year, label: `${s.season.year - 1}-${String(s.season.year).slice(-2)}`, team: played[s.season.year]?.[0][0] || '', teams: played[s.season.year] || [], age: seasonAge(dob, s.season.year), ...Object.fromEntries(c.names.map((n, i) => [n, /-/.test(s.stats[i]) ? s.stats[i] : Number(s.stats[i])])) }));
 }
-/* A best season needs 40 games, and 80 tries for threes, so a five-game cameo can't be a career high. Short careers fall back to every season. */
+/* A best season needs 40 games, and 80 tries for threes, so a five-game cameo can't be a career high. This season counts from
+   game 20 and always says "so far". Short careers fall back to every season. */
+const seasonThrees = s => Number(String(s['avgThreePointFieldGoalsMade-avgThreePointFieldGoalsAttempted'] || '').split('-')[1]) * s.gamesPlayed;
+const seasonCounts = (s, k) => s.gamesPlayed >= (s.year === NOW_YEAR ? 20 : 40) && (k !== 'threePointFieldGoalPct' || !(seasonThrees(s) < 80));
 function careerBest(list, k) {
-  const tries = s => Number(String(s['avgThreePointFieldGoalsMade-avgThreePointFieldGoalsAttempted'] || '').split('-')[1]) * s.gamesPlayed, full = list.filter(s => s.gamesPlayed >= 40 && (k !== 'threePointFieldGoalPct' || !(tries(s) < 80)));
+  const full = list.filter(s => seasonCounts(s, k));
   return (full.length ? full : list).reduce((a, b) => (!a || b[k] > a[k] ? b : a), null);
 }
+const bestWord = best => (best.year === NOW_YEAR ? 'Career best so far' : 'Career best');
+/* A taller bar that isn't his best has to say why, like "2026-27: only 4 games." */
+const careerShort = (list, best, k) => list.filter(s => s[k] > best[k] && !seasonCounts(s, k)).slice(-2).map(s => `${s.label}: only ${s.gamesPlayed >= (s.year === NOW_YEAR ? 20 : 40) ? `${Math.round(seasonThrees(s))} threes taken` : `${s.gamesPlayed} ${s.gamesPlayed === 1 ? 'game' : 'games'}`}. `).join('');
 function careerSection(p) {
   const c = PLAYER.career[p.id];
   if (!c) { queueMicrotask(() => loadCareer(p.id)); return ''; }
@@ -99,9 +107,9 @@ function careerSection(p) {
   const k = PLAYER.careerStat, label = CAREER_STATS.find(x => x[0] === k)[1], list = c.seasons.filter(s => Number.isFinite(s[k])), max = Math.max(...list.map(s => s[k])) || 1, best = careerBest(list, k);
   if (!best) return `<section class="block"><h2 class="mid">Career arc</h2><div class="pick scroll" data-keep="career" role="group" aria-label="Stat">${CAREER_STATS.map(([v, l]) => `<button data-career="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div><p class="note">Not counted in his day.</p></section>`;
   return `<section class="block"><h2 class="mid">Career arc</h2><div class="pick scroll" data-keep="career" role="group" aria-label="Stat">${CAREER_STATS.map(([v, l]) => `<button data-career="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>
-<div class="mega"><b>${best[k].toFixed(1)}</b><small>Career best${best.year === NOW_YEAR ? ' so far' : ''}<br>${esc(best.label)}</small></div>${stintLine(list)}
+<div class="mega"><b>${best[k].toFixed(1)}</b><small>${bestWord(best)}<br>${esc(best.label)}</small></div>${stintLine(list)}
 <div class="arc" style="--n:${list.length}" role="img" aria-label="${esc(label)} by season: ${list.map(s => `${s.label} ${s[k]}`).join(', ')}">${list.map(s => `<div class="${s === best ? 'peak' : ''}"><b>${s[k].toFixed(1)}</b><i style="background:${TEAM_COLORS[eraLook(s.team, s.year).colors][2]};height:calc((100% - 28px) * ${(s[k] / max).toFixed(4)})"></i><small>'${String(s.year).slice(-2)}</small></div>`).join('')}</div>
-<p class="line">${makeButton('career', { id: p.id, y: SAV.year, key: k }, 'Make a career graphic')}</p><p class="note">${esc(label)}${/Pct/.test(k) ? '' : ' a game'}, regular season. Labels show the year each season ends. ${c.draft ? `Drafted ${esc(c.draft)}.` : ''}</p></section>`;
+<p class="line">${makeButton('career', { id: p.id, y: SAV.year, key: k }, 'Make a career graphic')}</p><p class="note">${careerShort(list, best, k)}${esc(label)}${/Pct/.test(k) ? '' : ' a game'}, regular season. Labels show the year each season ends. ${c.draft ? `Drafted ${esc(c.draft)}.` : ''}</p></section>`;
 }
 
 /* Two players in the season they were the same age. */

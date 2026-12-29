@@ -34,13 +34,18 @@ async function deskPosts() {
 
   // 3. Someone whose last five games really are better than the rest of his season.
   const seen = new Set([nights[0]?.p.id]), men = nights.map(x => SAV.currentData.find(p => p.id === String(x.p.id))).filter(p => p && p.gp >= 12 && p.mpg >= 20 && !seen.has(p.id) && seen.add(p.id)).slice(0, 14), hot = [];
-  await Promise.all(men.map(async p => { try { const rows = await fetchLog(p.id, 2027, p.team); for (const key of ['ts', 'pts', 'three']) { const r = trendRead(rows, key, 5); if (r.word === 'Trending up' && (key === 'ts' || key === 'three' ? r.now >= (key === 'ts' ? 60 : 38) : r.now >= 18)) hot.push({ p, key, r, size: r.d / TRENDS[key][3] }); } } catch {} }));
+  await Promise.all(men.map(async p => { try { const rows = await fetchLog(p.id, SEASON, p.team); for (const key of ['ts', 'pts', 'three']) { const r = trendRead(rows, key, 5); if (r.word === 'Trending up' && (key === 'ts' || key === 'three' ? r.now >= (key === 'ts' ? 60 : 38) : r.now >= 18)) hot.push({ p, key, r, size: r.d / TRENDS[key][3] }); } } catch {} }));
   const up = hot.sort((a, b) => b.size - a.size)[0];
-  if (up) out.push({ why: 'Trending up', kind: 'trend', args: { id: up.p.id, y: 2027, key: up.key, n: 5 }, caption: `${up.p.name}, ${TRENDS[up.key][1]}: ${signedDiff(up.r.now, up.r.before, TRENDS[up.key][2])} over his last 5.\n\nReal, or a hot week?` });
+  if (up) out.push({ why: 'Trending up', kind: 'trend', args: { id: up.p.id, y: SEASON, key: up.key, n: 5 }, caption: `${up.p.name}, ${TRENDS[up.key][1]}: ${signedDiff(up.r.now, up.r.before, TRENDS[up.key][2])} over his last 5.\n\nReal, or a hot week?` });
 
   // 4. Tonight's best game, if there is one still to play.
   const next = (state.today || []).filter(g => phase(g) === 'pre'), wins = g => sides(g).reduce((n, s) => n + (Number(String(s.record || '').split('-')[0]) || 0), 0), big = next.sort((a, b) => wins(b) - wins(a))[0];
   if (big) { const [a, h] = sides(big), out2 = [a, h].flatMap(s => hurtOn(s.code).filter(r => r.kind === 'out' && (statsOf(r.name)?.ppg || 0) >= 15).map(r => r.name)); out.push({ why: 'Tonight', kind: 'game', args: { id: big.id }, caption: `${teamShort(a.code)} at ${teamShort(h.code)}, ${cardLabel(big)}.\n\n${out2.length ? `Out: ${out2.join(', ')}.\n\n` : ''}Who you got?` }); }
+
+  // Someone who should pass a name or a round number tonight.
+  if (!ALL_TIME.players && !ALL_TIME.failed) await loadAllTime();
+  const due = boardChases().find(c => c.games === 1 && !['out'].includes(hurtOf(c.p.name)?.kind) && next.some(g => sides(g).some(s => s.code === c.p.team)));
+  if (due) out.push({ why: 'Could happen tonight', kind: 'board', args: { view: 'chases' }, caption: `${due.p.name} needs ${due.need} ${due.need === 1 ? due.word.replace(/s$/, '') : due.word} ${chaseLine(due)}.\n\nHe has ${due.total.toLocaleString('en-US')}.` });
 
   // 5. A second game story, when last night had two good ones.
   if (told[1]?.tell.strength >= 60) { const r = told[1]; out.push({ why: 'Another one from last night', kind: 'flow', args: { id: r.g.id }, caption: `${r.tell.head.join(' ')}\n\n${r.tell.line}` }); }

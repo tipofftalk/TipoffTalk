@@ -1,6 +1,6 @@
 /* Games: guess the player, higher or lower, pick the winners. Everything is saved on this device only. */
-const PLAY = { guess: null, duel: null, picks: Object.fromEntries(Object.entries(load('tt-picks', {})).filter(([, p]) => p && typeof p.pick === 'string' && typeof p.date === 'string')), grading: false };
-const saveLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const goodPicks = all => Object.fromEntries(Object.entries(all).filter(([, p]) => p && typeof p.pick === 'string' && typeof p.date === 'string'));
+const PLAY = { guess: null, duel: null, picks: goodPicks(load('tt-picks', {})), grading: false };
 const PLAY_LINKS = [['play/who', 'Who is that?', 'A mystery player and six guesses. Then get another.'], ['play/picks', 'Call it', 'Pick tonight\'s winners and keep your record.'], ['play/duel', 'Who has more?', 'Two players, one stat. How long can you last?'], ['play/five', 'Did you watch?', 'Five questions on last night.'], ['play/last', 'Your calls', 'How your picks did.']];
 function playPage() {
   if (state.arg === 'who') return whoPage();
@@ -58,7 +58,7 @@ function whoPage() {
   const clue = (ok, text) => `<span class="${ok ? 'yes' : ''}">${text}</span>`, arrow = (v, t, f = x => x) => clue(f(v) === f(t), `${f(v)}${f(v) === f(t) ? '' : Number(f(t)) > Number(f(v)) ? ' ↑' : ' ↓'}`);
   const rows = g.tries.map(id => all.find(p => p.id === id)).filter(Boolean).map(p => `<li><b>${esc(p.name)}</b><div class="clues">${clue(p.team === a.team, esc(teamShort(p.team)))}${clue(teamData(p.team)?.[2] === teamData(a.team)[2], teamData(p.team)?.[2] || '')}${clue(posGroup(p) === posGroup(a), posGroup(p))}${arrow(p.age, a.age)}${arrow(p.ppg, a.ppg, v => v.toFixed(0)).replace(/>(\d+)/, p.career ? '>$1*' : '>$1')}</div></li>`).join('');
   return `<section class="slide star who ${over ? '' : 'hidden-man'}" style="${over ? teamStyle(a.team) : '--team:#d0112b;--trim:#fff'}">${over ? img(logo(a.team), 'crest') : ''}${over ? cutout(a) : img(bigPhoto(leaguePlayer(a.name)?.nba || 0), 'cutout', 'Mystery player', a.head)}<i class="rise"></i><div class="copy">${headline(over ? esc(a.name) : 'Who is that?', { lines: over ? 2 : 1, max: 190, tag: 'h1' })}${over ? `<p class="say">${won ? `Got it in ${g.tries.length}. ${g.streak} in a row${g.streak > 1 && g.streak >= g.best ? ', your best' : ''}.` : g.shown ? 'Streak over. Get the next one.' : 'Out of guesses. Get the next one.'}</p><p class="line"><button class="btn" id="who-next">Next player</button><button id="who-share">Share your score</button><a href="#savant/${esc(a.id)}">Player page</a></p><p id="who-say" role="status"></p>` : `<p class="say">Guess ${g.tries.length + 1} of 6${g.streak ? `. ${g.streak} in a row` : ''}</p>`}</div></section>
-<section class="block">${over ? '' : `<div class="sav-searchbar"><input class="find" type="search" id="who-search" autocomplete="off" placeholder="Your guess" aria-label="Your guess"><div id="who-results" class="sav-suggestions" hidden></div></div><p class="line"><button id="who-show">Give up</button></p>`}${rows ? `<ul class="guesses">${rows}</ul><p class="note">Clues: team, conference, position, age, points a game. Green is a match. Arrows point to the answer. ${g.tries.some(id => all.find(p => p.id === id)?.career) ? ' *Career average, because he has played under 10 games this season.' : ''}</p>` : '<p class="note">Any player averaging 12 points or more, hurt stars included. Clues are team, conference, position, age and points a game. Under 10 games this season, we use his career average.</p>'}</section>${over && g.round === 1 ? habitAfter('who') : ''}`;
+<section class="block">${over ? '' : `<div class="sav-searchbar"><input class="find" type="search" id="who-search" autocomplete="off" placeholder="Your guess" aria-label="Your guess"><div id="who-results" class="sav-suggestions" hidden></div></div><p class="line"><button id="who-show">Give up</button></p>`}${rows ? `<ul class="guesses">${rows}</ul><p class="note">Clues: team, conference, position, age, points a game. Green is a match. Arrows point to the answer. ${g.tries.some(id => all.find(p => p.id === id)?.career) ? ' *Career average, because he has played under 10 games this season.' : ''}</p>` : '<p class="note">Any player averaging 12 points or more, including stars who have been out. Clues are team, conference, position, age and points a game. Under 10 games this season, we use his career average.</p>'}</section>${over && g.round === 1 ? habitAfter('who') : ''}`;
 }
 function guessWho(id) {
   const g = whoGame();
@@ -105,13 +105,15 @@ function pickDuel(id) {
   render();
 }
 
-/* Pick the winners. picks[gameId] = { date, pick, away, home, won } */
+/* Pick the winners. picks[gameId] = { date, pick, away, home, won }. The date is the game's own Eastern date, so the result can be found later. */
+const changePicks = edit => { PLAY.picks = changeSaved('tt-picks', PLAY.picks, saved => { const all = goodPicks(saved); edit(all); return all; }); };
 const picksRecord = () => { const done = Object.values(PLAY.picks).filter(p => p.won); return { w: done.filter(p => p.won === p.pick).length, l: done.filter(p => p.won !== p.pick).length }; };
 function gradeWith(games) {
-  let changed = false;
-  for (const g of games || []) { const p = PLAY.picks[g.id]; if (p && !p.won && phase(g) === 'post') { const w = sides(g).find(s => s.won)?.code; if (w) { p.won = w; changed = true; } } }
-  if (changed) saveLocal('tt-picks', PLAY.picks);
-  return changed;
+  const won = {};
+  for (const g of games || []) { const p = PLAY.picks[g.id]; if (p && !p.won && phase(g) === 'post') { const w = sides(g).find(s => s.won)?.code; if (w) won[g.id] = w; } }
+  if (!Object.keys(won).length) return false;
+  changePicks(all => { for (const id in won) if (all[id]) all[id].won = won[id]; });
+  return true;
 }
 async function gradePicks() {
   if (PLAY.grading) return;
@@ -139,7 +141,7 @@ document.addEventListener('click', e => {
   if (!b) return;
   if (d.guess) guessWho(d.guess);
   else if (d.duel) pickDuel(d.duel);
-  else if (d.game) { const g = state.today.find(x => x.id === d.game); if (g && canPick(g)) { const [a, h] = sides(g); if (PLAY.picks[g.id]?.pick === d.side) delete PLAY.picks[g.id]; else PLAY.picks[g.id] = { date: localDate(), pick: d.side, away: a.code, home: h.code }; saveLocal('tt-picks', PLAY.picks); } render(); }
+  else if (d.game) { const g = state.today.find(x => x.id === d.game); if (g && canPick(g)) { const [a, h] = sides(g); const drop = PLAY.picks[g.id]?.pick === d.side; changePicks(all => { if (drop) delete all[g.id]; else all[g.id] = { date: localDate(new Date(g.date)), pick: d.side, away: a.code, home: h.code }; }); } render(); }
   else if (b.id === 'duel-next') { PLAY.duel = newDuel(PLAY.duel.next); render(); scrollTo({ top: 0 }); }
   else if (b.id === 'who-share') shareWho();
   else if (b.id === 'who-next') nextWho();
