@@ -10,6 +10,7 @@ const api = Object.fromEntries(await Promise.all(['instagram', 'league', 'headsh
 // The partner portal. Without a database it uses this computer's memory, so everything is gone when you stop the server.
 const { createPortal, createSpots, memoryStore, redisStore } = await import('./server/portal.mjs'), db = redisStore() || memoryStore(), portal = createPortal({ db }), spots = createSpots({ db });
 Object.assign(api, { '/api/portal': portal.GET, 'POST /api/portal': portal.POST, '/api/spots': spots.GET, 'POST /api/spots': spots.POST, '/api/go': spots.go });
+const growth = (await import('./api/growth.js')).GET; // locked page: GROWTH_PASSWORD
 const root = fileURLToPath(new URL('./site/dist', import.meta.url));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpeg': 'image/jpeg', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
 // The same safety headers the real site gets, so anything they block shows up here first.
@@ -19,6 +20,11 @@ const port = Number(process.env.PORT) || 8080;
 createServer(async (req, res) => {
   try {
     const { pathname, href } = new URL(req.url, 'http://localhost');
+    if (/^\/growth(\/|$)/.test(pathname)) {
+      const answer = await growth(new Request(`http://localhost/api/growth?file=${pathname.slice(8)}`, { headers: req.headers }));
+      res.writeHead(answer.status, { ...safety, ...Object.fromEntries(answer.headers) });
+      return res.end(Buffer.from(await answer.arrayBuffer()));
+    }
     const run = api[(req.method === 'POST' ? 'POST ' : '') + pathname];
     if (run) {
       const parts = []; for await (const c of req) parts.push(c);

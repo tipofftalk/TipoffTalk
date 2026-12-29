@@ -4,6 +4,12 @@
   "installCommand": "",
   "buildCommand": "",
   "outputDirectory": "site/dist",
+  "functions": { "api/growth.js": { "includeFiles": "server/growth/**" } },
+  "rewrites": [
+    { "source": "/growth", "destination": "/api/growth" },
+    { "source": "/growth/", "destination": "/api/growth" },
+    { "source": "/growth/:file", "destination": "/api/growth?file=:file" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
