@@ -128,12 +128,6 @@ function statSlide(p, { kicker, href = `#savant/${p.id}`, tag = 'h2', make = ['f
 <div class="mega"><b>${savFmt(p.ppg)}</b><small>Points<br>a game</small></div><div class="stats">${bigStat(savFmt(p.rpg), 'Rebounds')}${bigStat(savFmt(p.apg), 'Assists')}${Number.isFinite(p.ts) || !p.all ? bigStat(savFmt(p.ts, true), 'True shooting') : bigStat(savFmt(p.fgPct, true), 'Field goals')}</div>${make ? `<p class="line">${makeButton(...make)}${more}${more ? shareButton() : ''}</p>` : ''}</div></section>`;
 }
 
-function featuredTrade() {
-  const t = FEATURED_TRADE;
-  const age = t && (Date.now() - Date.parse(t.date)) / 864e5;
-  if (!t || age > 30) return '';
-  return `<section class="block trade-story">${tradePoster({ band: age < 3 ? t.band : 'BIG TRADE', credit: t.date, photos: t.photos, gets: t.gets })}<p class="line"><a href="#trade">Make your own trade</a><a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">Source: ${esc(t.source)}</a></p></section>`;
-}
 function bestSlide() {
   const p = state.best;
   if (!p) return '';

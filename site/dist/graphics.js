@@ -71,7 +71,7 @@ const GRAPHICS = {
     const c = PLAYER.career[id], all = needRows(c?.seasons, "ESPN's career numbers for him aren't answering."), stat = CAREER_STATS.find(s => s[0] === key) || CAREER_STATS[0], list = needRows(all.filter(s => Number.isFinite(s[stat[0]])), 'Nobody counted that in his day.'), best = careerBest(list, stat[0]);
     if (all.length < 2) throw miss('This is his first season, so there is nothing to compare yet.');
     const plain = stat[1] + (/Pct/.test(stat[0]) ? '' : ' a game'), h = pickHead(a, HEADS.career(list, best, stat[0]), plain);
-    return { name: `${p.name}-career-${stat[1]}`, heads: h, set: playerSet({ id, y }), options: [['key', stat[0], CAREER_STATS]], paint: seasonsCard(p, { big: savFmt(best[stat[0]], /Pct/.test(stat[0])), words: [h.head === plain ? (best.year === NOW_YEAR ? 'career best so far' : 'career best') : plain, best.label], title: h.head, cols: list.map(s => ({ label: `'${String(s.year).slice(-2)}`, value: s[stat[0]], peak: s === best })), note: ESPN_LINE }) };
+    return { name: `${p.name}-career-${stat[1]}`, heads: h, set: playerSet({ id, y }), options: [['key', stat[0], CAREER_STATS]], paint: seasonsCard(p, { big: savFmt(best[stat[0]], /Pct/.test(stat[0])), words: [h.head === plain ? bestWord(best).toLowerCase() : plain, best.label], title: h.head, cols: list.map(s => ({ label: `'${String(s.year).slice(-2)}`, value: s[stat[0]], peak: s === best })), note: careerShort(list, best, stat[0]) + ESPN_LINE }) };
   },
   contract(a) {
     const { id, y } = a, p = cardPlayer({ id, y }), c = leaguePlayer(p.name), list = needRows((c?.years || []).map((v, i) => [NOW_YEAR - 1 + i, v, c.options[i]]).filter(r => r[1]), "We don't have a contract for him.").slice(0, 5);
@@ -156,9 +156,10 @@ const GRAPHICS = {
     const old = TOOL.rookie; TOOL.rookie = key; const rows = needRows(rookieRows().slice(0, 10), 'Nobody has played enough yet.'); TOOL.rookie = old;
     return { name: `rookies-${key}`, options: [['key', key, ROOKIE_STATS]], paint: listCard({ title: 'Rookie race', sub: ROOKIE_STATS.find(x => x[0] === key)[1] + (['ts', 'mpg'].includes(key) ? '' : ' a game'), rows: rows.map((p, i) => ({ n: i + 1, code: p.team, name: p.name, p, value: savFmt(p[key], key === 'ts') })), note: `Min. 5 games, 10 minutes. ESPN, ${shortDate(Date.now())}  ·  @tipofftalk` }) };
   },
-  awards() {
-    const rows = needRows(awardRows().filter(r => r.spare <= 12).sort((a, b) => a.spare - b.spare).slice(0, 10), 'Games played are still loading.');
-    return { name: '65-game-watch', paint: listCard({ title: '65-game watch', sub: 'Misses left for MVP and All-NBA', rows: rows.map(r => ({ code: r.p.team, name: r.p.name, p: r.p, value: r.spare < 0 ? 'Out' : r.spare, small: `${savFmt(r.p.ppg)} points, ${r.p.gp} games played` })), note: `Top 40 scorers. ESPN, ${shortDate(Date.now())}  ·  @tipofftalk` }) };
+  async awards(a) {
+    if (!await loadCounted()) throw miss("ESPN hasn't sent everyone's games yet. Give it a few seconds and try again.");
+    const all = awardRows(), left = all.filter(r => r.spare >= 0).slice(0, 10), gone = all.filter(r => r.spare < 0).slice(0, 10), view = a.view === 'gone' && gone.length ? 'gone' : 'left', rows = view === 'gone' ? gone : left, h = pickHead(a, view === 'gone' ? ['No MVP. No All-NBA.'] : awardHeads(left), view === 'gone' ? "Can't reach 65" : '65-game watch');
+    return { name: `65-game-watch-${view}`, heads: h, options: gone.length ? [['view', view, [['left', 'Misses left'], ['gone', "Can't reach 65"]]]] : [], paint: listCard({ title: h.head, sub: view === 'gone' ? "Can't reach 65 games anymore" : 'Misses left for MVP and All-NBA', rows: rows.map(r => ({ code: r.p.team, name: r.p.name, p: r.p, value: view === 'gone' ? `${r.played} ${r.played === 1 ? 'game' : 'games'}` : r.spare, small: r.why })), note: `ESPN, ${shortDate(Date.now())}. MVP Ladder: NBA.com, ${dayName(CANDIDATES.ladder.date, { month: 'short', day: 'numeric' })}  ·  @tipofftalk` }) };
   },
   freeagents() {
     const rows = needRows(freeRows().slice(0, 10), 'No player fits that.');

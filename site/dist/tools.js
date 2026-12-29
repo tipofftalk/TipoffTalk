@@ -36,27 +36,37 @@ function rookiesPage() {
 <div class="block"><p class="line">${makeButton('rookies', { key: k })}</p><p class="note">Players in their first NBA season, with at least 5 games and 10 minutes a game. Someone who sat out a first year hurt can still count as a rookie for the award, and isn't listed here. This is a stat table, not a prediction.</p></div>`;
 }
 
-/* 65-game watch */
-function awardRows() {
-  return SAV.currentData.filter(p => teamData(p.team) && p.mpg >= 15 && Number.isFinite(p.ppg) && (p.gp >= 10 || leaguePlayer(p.name)?.salary >= 15e6)).map(p => { const left = gamesLeft(p.team), games = TOOL.counted?.[p.id] ?? p.gp; return left === null ? null : { p, left, games, spare: games + left - 65 }; }).filter(Boolean).sort((a, b) => b.p.ppg - a.p.ppg).slice(0, 40).sort((a, b) => a.spare - b.spare || b.p.ppg - a.p.ppg);
+/* 65-game watch. Only the players in candidates.js, and only once every game log is in, because a six-minute game doesn't count. */
+const AWARD_FRESH = 5 * 6e4;
+/* His row, or null while his log or the standings are missing. Counted games and games left are read at the same moment. */
+function awardRow(p) { const c = TOOL.counted?.[p.id]; return c ? { p, left: c.left, games: c.games, played: c.played, spare: c.games + c.left - 65, why: candidateWhy(p.name) } : null; }
+const awardPool = () => SAV.currentData.filter(p => teamData(p.team) && candidateWhy(p.name));
+const awardRows = () => awardPool().map(awardRow).filter(Boolean).sort((a, b) => a.spare - b.spare || b.p.ppg - a.p.ppg);
+async function countAwards() {
+  const got = {}, list = awardPool();
+  for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(async p => {
+    for (let go = 0; go < 2 && !got[p.id]; go++) try { const log = await fetchLog(p.id, 2027, p.team), left = gamesLeft(p.team); if (left !== null && log.filter(r => r.played).length >= p.gp) got[p.id] = { games: awardGames(log), played: awardLog(log).length, left }; } catch {}
+  }));
+  if (list.length) Object.assign(TOOL, { counted: got, countedAt: Date.now() });
 }
-/* Which of their games were long enough to count. Loads each shown player's game log once. */
+/* Resolves to true when everyone's games are counted. */
 async function loadCounted() {
-  if (TOOL.counting) return; TOOL.counting = true;
-  const got = {}, list = awardRows().map(r => r.p);
-  for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(async p => { try { got[p.id] = awardGames(await fetchLog(p.id, 2027, p.team)); } catch {} }));
-  TOOL.counted = got; if (state.page === 'awards') render();
+  if (!awardPool().length || !Object.keys(state.standings || {}).length) return false;
+  const whole = () => !!TOOL.counted && awardPool().every(p => TOOL.counted[p.id]);
+  if (!whole() && Date.now() - (TOOL.countedAt || 0) > 2e4 || Date.now() - (TOOL.countedAt || 0) > AWARD_FRESH) { TOOL.counting ||= countAwards().finally(() => { TOOL.counting = null; if (state.page === 'awards') render(); }); await TOOL.counting; }
+  return whole();
 }
 function awardsPage() {
-  const rows = awardRows();
-  if (rows.length && !TOOL.counting) queueMicrotask(loadCounted);
-  if (!rows.length) return pageTop('65 games', `<p class="wait">${state.standingError ? "ESPN's standings feed isn't answering." : 'Loading games played'}</p>`);
-  const row = r => manRow({ code: r.p.team, name: r.p.name, p: r.p, value: r.spare < 0 ? 'Out' : r.spare, tag: r.spare < 0 ? '' : r.spare === 1 ? 'miss left' : 'misses left', small: `${savFmt(r.p.ppg)} points, ${r.games} ${TOOL.counted?.[r.p.id] === undefined ? 'games' : 'count'}`, href: '#savant/' + r.p.id });
+  if (!TOOL.counting) queueMicrotask(loadCounted);
+  const rows = awardRows(), say = `<p class="say">MVP and All-NBA need 65 games. Here's how many more each contender can miss.</p>`;
+  if (!rows.length) return pageTop('65 games', say + (state.standingError || TOOL.countedAt ? '<p class="wait">ESPN\'s games feed isn\'t answering. Try again in a minute.</p>' : '<p class="wait">Counting everyone\'s games</p>'));
+  const row = r => manRow({ code: r.p.team, name: r.p.name, p: r.p, value: r.spare < 0 ? r.played : r.spare, tag: r.spare < 0 ? (r.played === 1 ? 'game' : 'games') : r.spare === 1 ? 'miss left' : 'misses left', small: r.why, href: '#savant/' + r.p.id });
   const group = (title, list) => (list.length ? `<section class="block"><h2 class="mid">${title}</h2></section><ol class="ranks">${list.map(row).join('')}</ol>` : '');
-  const hurt = r => hurtOf(r.p.name)?.kind === 'out', risk = rows.filter(r => r.spare >= 0 && hurt(r)), lead = [...risk].sort((a, b) => a.spare - b.spare)[0];
-  const top = lead ? `<section class="slide star" style="${teamStyle(lead.p.team)}">${img(logo(lead.p.team), 'crest')}${cutout(lead.p)}<i class="rise"></i><div class="copy"><p class="kicker">65-game watch</p><a href="#savant/${esc(lead.p.id)}">${headline(esc(lead.p.name), { lines: 2, max: 170, tag: 'h1' })}</a>${hurtTag(lead.p.name, true)}<div class="mega"><b>${lead.spare}</b><small>${lead.spare === 1 ? 'miss' : 'misses'}<br>left</small></div></div></section><section class="block"><p class="say">MVP and All-NBA need 65 games. This is how many more each of the top 40 scorers can miss.</p></section>` : pageTop('65 or nothing', '<p class="say">MVP and All-NBA need 65 games. This is how many more each of the top 40 scorers can miss.</p>', 2);
-  return `${top}${group('Out right now', risk)}${group("Can't get there", rows.filter(r => r.spare < 0))}${group('Running out', rows.filter(r => r.spare >= 0 && r.spare <= 7 && !hurt(r)))}${group('Next closest', rows.filter(r => r.spare > 7 && !hurt(r)).slice(0, 6))}<p class="say block">Everyone else in the top 40 has more room.</p><div class="block"><p class="line">${makeButton('awards')}</p></div>
-<p class="note block">${TOOL.counted ? 'Only games of 20 minutes or more count, plus two of 15 to 20.' : 'Still checking whose games were too short to count.'} At 62 games, a season-ending injury can still qualify. From CBA Article XXIX, Section 6.</p>`;
+  const out = r => hurtOf(r.p.name)?.kind === 'out', alive = rows.filter(r => r.spare >= 0), risk = alive.filter(out), lead = risk[0], rest = alive.filter(r => !out(r)), gone = awardPool().filter(p => !TOOL.counted[p.id]).map(p => p.name);
+  const top = lead ? `<section class="slide star" style="${teamStyle(lead.p.team)}">${img(logo(lead.p.team), 'crest')}${cutout(lead.p)}<i class="rise"></i><div class="copy"><p class="kicker">65-game watch</p><a href="#savant/${esc(lead.p.id)}">${headline(esc(lead.p.name), { lines: 2, max: 170, tag: 'h1' })}</a>${hurtTag(lead.p.name, true)}<div class="mega"><b>${lead.spare}</b><small>${lead.spare === 1 ? 'miss' : 'misses'}<br>left</small></div></div></section><section class="block">${say}</section>` : pageTop('65 or nothing', say, 2);
+  const link = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`;
+  return `${top}${group('Out right now', risk)}${group('Running out', rest.filter(r => r.spare <= 7))}${group("Can't reach 65", rows.filter(r => r.spare < 0))}${group('Room to spare', rest.filter(r => r.spare > 7))}<div class="block"><p class="line">${makeButton('awards')}</p></div>
+<p class="note block">${gone.length ? `Couldn't load games for ${esc(gone.join(', '))}. ` : ''}Everyone on the ${link(CANDIDATES.allNBA.url, 'last two All-NBA teams')}, plus the ${link(CANDIDATES.ladder.url, `NBA.com MVP Ladder from ${dayName(CANDIDATES.ladder.date, { month: 'long', day: 'numeric' })}`)}. Only games of 20 minutes or more count, plus two of 15 to 20. The NBA Cup final counts too. A season-ending injury can still qualify at 62.</p>`;
 }
 
 /* Playoffs */
