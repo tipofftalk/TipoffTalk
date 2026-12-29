@@ -251,7 +251,9 @@ for (const r of work.done) {
   if (dead || same) line(work.done.find(x => x.scene === r.scene && x.links?.includes(r.hash)) || r, `dead link: #${r.hash} opens ${dead ? `the ${r.landed} page` : `the same thing as #${up.hash}`}`);
   if (r.links?.includes('(nothing)')) line(r, 'a link that goes nowhere');
 }
-for (const r of work.done) r.bad = lines.some(l => l.r === r);
+// A problem that's on nearly every page gets a line but no red edge, or the whole picture would be red.
+const often = Object.fromEntries([...Map.groupBy(lines, l => l.text)].map(([t, l]) => [t, l.length]));
+for (const r of work.done) r.bad = lines.some(l => l.r === r && (often[l.text] <= 8 || often[l.text] < work.done.length / 3));
 writeFileSync(book, JSON.stringify(work));
 
 /* One picture of everything, broken pages first with a red edge. */
