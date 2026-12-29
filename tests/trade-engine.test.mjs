@@ -322,3 +322,36 @@ test('trade bonuses use every season he is owed, spread by how much of each is g
   const up = n => ctx.bonusUpTo(find(DEC28, n), DEC28.rules, '2026-12-28');
   assert.ok(Math.abs(up('Amen Thompson') - 3589490) < 200, up('Amen Thompson')); assert.ok(Math.abs(up('Jakob Poeltl') - 1504900) < 200, up('Jakob Poeltl')); assert.ok(Math.abs(up('Jordan Miller') - 245600) < 100, up('Jordan Miller'));
 });
+
+/* "Whose money matches" */
+const swapBox = vm.createContext({ DEC28, structuredClone }), DAY = '2026-12-28';
+vm.runInContext(`${read('../site/dist/trade-engine.js')}
+  const LEAGUE = structuredClone(DEC28), TOOL = { two: false }, localDate = () => '${DAY}', statsOf = () => null;
+  const owned = new Map(Object.entries(LEAGUE.teams).flatMap(([team, t]) => t.players.map(p => [p.name, { ...p, team }]))), leaguePlayer = n => owned.get(n);
+  ${read('../site/dist/tools.js').match(/function swapSearch[\s\S]+?\n}\n/)[0]}`, swapBox);
+const everyone = Object.entries(DEC28.teams).flatMap(([team, t]) => t.players.filter(p => !p.twoWay && p.salary).map(p => ({ ...p, team })));
+const offers = (p, two = false) => { swapBox.who = p.name; const r = vm.runInContext(`TOOL.two = ${two}; swapSearch(who)`, swapBox); return [...r.works, ...r.maybe]; };
+test('whose money matches never sends anyone back to a team that traded him away, for any player in the league', () => {
+  // Checked against each player's own list, not by asking the engine again.
+  const barred = new Map(everyone.map(p => [p.id, (p.notTo || []).filter(x => x.until >= DAY).map(x => x.team)])); assert.ok([...barred.values()].filter(x => x.length).length > 50);
+  let shown = 0, slowest = 0;
+  for (const p of everyone) {
+    const start = performance.now(), list = offers(p); slowest = Math.max(slowest, performance.now() - start); shown += list.length;
+    for (const s of list) { assert.ok(!barred.get(p.id).includes(s.to), `${p.name} back to ${s.to}`); for (const q of s.back) assert.ok(!barred.get(q.id).includes(p.team), `${q.name} back to ${p.team} for ${p.name}`); }
+  }
+  assert.ok(shown > 10000, String(shown)); assert.ok(slowest < 1000, `${slowest}ms`);
+});
+test('two for one: no trade-backs either, still quick, and big teams with exceptions are not skipped', () => {
+  for (const n of ['Julius Randle', 'Giannis Antetokounmpo', 'Luguentz Dort', 'Zach Collins']) {
+    const p = everyone.find(x => x.name === n), start = performance.now(), list = offers(p, true); assert.ok(performance.now() - start < 1000);
+    for (const s of list) { assert.ok(!p.notTo?.some(x => x.team === s.to)); for (const q of s.back) assert.ok(!q.notTo?.some(x => x.team === p.team)); }
+  }
+  const small = everyone.filter(p => p.salary < 6e6 && !(p.until > DAY)), past = p => offers(p, true).some(s => s.back[0].salary + s.back[1].salary >= p.salary * 2 + 1e7); assert.ok(small.some(past));
+});
+test('whose money matches shows exactly what the trade machine allows', () => {
+  for (const n of ['Julius Randle', 'C.J. McCollum', 'Austin Reaves']) {
+    const p = everyone.find(x => x.name === n), got = offers(p).map(s => s.back[0].id).sort();
+    const want = everyone.filter(q => q.team !== p.team && ['works', 'check'].includes(ctx.checkTrade(DEC28, { date: DAY, teams: [p.team, q.team], moves: [{ player: p.id, from: p.team, to: q.team }, { player: q.id, from: q.team, to: p.team }] }).verdict)).map(q => q.id).sort();
+    assert.deepEqual(JSON.parse(JSON.stringify(got)), want, n);
+  }
+});
