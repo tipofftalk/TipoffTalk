@@ -136,7 +136,7 @@ const GRAPHICS = {
   /* One team */
   async lastfive(a) {
     const { code } = a; await loadTeam(code); const games = needRows((TEAM_PAGES[code]?.games || []).filter(g => phase(g) === 'post').slice(-5).reverse(), 'No finished games to show.'), me = g => sides(g).find(x => x.code === code), them = g => sides(g).find(x => x.code !== code), h = pickHead(a, HEADS.five(games.map(g => !!me(g).won)), `Last ${games.length}`);
-    return { name: `${teamNick(code)}-last-${games.length}`, set: teamSet(code), heads: h, paint: listCard({ title: h.head, sub: `${teamNick(code)}, last ${games.length} games`, rows: games.map(g => ({ code: them(g).code, name: signedPlace(me(g), them(g)), value: `${me(g).won ? 'W' : 'L'} ${me(g).score}-${them(g).score}`, small: shortDate(g.date) })), note: 'Scores: ESPN  ·  @tipofftalk' }) };
+    return { name: `${teamNick(code)}-last-${games.length}`, set: teamSet(code), heads: h, paint: listCard({ title: h.head, sub: `${teamNick(code)}, last ${games.length} games`, rows: games.map(g => ({ code: them(g).code, name: signedPlace(me(g), them(g)), value: `${me(g).won ? 'W' : 'L'} ${me(g).score}-${them(g).score}`, small: cardDay(g.date) })), note: 'Scores: ESPN  ·  @tipofftalk' }) };
   },
   hurt(a) {
     const { code } = a, list = needRows(code ? hurtOn(code) : [...(TOOL.injuries || [])].sort((a, b) => (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0)), code ? "Nobody on ESPN's injury report." : "ESPN's injury report isn't loaded yet."), rows = list.slice(0, 10), h = pickHead(a, HEADS.out(list, code), "Who's out");
@@ -193,23 +193,52 @@ function decidingStat(data, s) {
 /* The preview */
 const MAKE = { run: 0, kind: '', args: {}, blob: null, file: '' };
 const fileName = name => `tipofftalk-${String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.png`;
-const canShareFile = file => { try { return matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: [file] }); } catch { return false; } };
+const canShareFile = (...files) => { try { return matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files }); } catch { return false; } };
+/* A carousel is the graphic on screen, then the others that tell the rest of the same story. */
+function carouselOf(kind, args, spec) {
+  if (spec.roll) return spec.roll;
+  const set = spec.set || [], player = ['form', 'trend', 'bars', 'career'], pool = set.some(x => x[0] === 'form') ? set.filter(x => player.includes(x[0])) : set;
+  return set.length < 2 ? [] : [[kind, args], ...pool.filter(x => x[0] !== kind)].slice(0, 10);
+}
+const drawOne = async spec => { const c = spec.canvas ? await spec.canvas() : await newCard(spec.paint), blob = await new Promise(done => c.toBlob(done, 'image/png')); if (!blob) throw new Error('No picture'); return blob; };
+async function openCarousel() {
+  const run = ++MAKE.run, list = carouselOf(MAKE.kind, MAKE.args, MAKE.spec), slides = [];
+  $('#card-view').classList.add('rolling'); $('#card-save').innerHTML = '';
+  for (const [i, [kind, args]] of list.entries()) {
+    $('#card-frame').innerHTML = `<p class="wait">Making slide ${i + 1} of ${list.length}</p>`;
+    // A slide we can't make, like a trend for someone with four games, is left out.
+    try { const spec = await GRAPHICS[kind](args), blob = await drawOne(spec); slides.push({ blob, on: true, name: spec.name, url: URL.createObjectURL(blob) }); } catch {}
+    if (run !== MAKE.run || !$('#card-view')) { slides.forEach(x => URL.revokeObjectURL(x.url)); return; }
+  }
+  MAKE.roll?.forEach(x => URL.revokeObjectURL(x.url)); MAKE.roll = slides; showCarousel();
+}
+const rollFiles = () => MAKE.roll.filter(x => x.on).map((x, i) => new File([x.blob], fileName(`${i + 1}-${x.name}`), { type: 'image/png' }));
+function showCarousel() {
+  const files = rollFiles(), n = files.length, at = $('.roll')?.scrollLeft || 0, share = n > 0 && canShareFile(...files); let k = 0;
+  $('#card-frame').innerHTML = `<div class="roll">${MAKE.roll.map((x, i) => `<button data-slide="${i}" aria-pressed="${x.on}" aria-label="Slide ${i + 1}, ${x.on ? 'in' : 'left out'}"><img src="${x.url}" alt=""><b>${x.on ? ++k : 'Out'}</b></button>`).join('')}</div>`; $('.roll').scrollLeft = at;
+  $('#card-save').innerHTML = `${n ? `<button class="make" id="roll-save" data-how="${share ? 'share' : 'files'}">Save ${n === 1 ? 'the slide' : `all ${n}`}</button>` : ''}<button class="plain" id="roll-back">Back to one</button><p class="note" id="card-say" role="status">Tap a slide to leave it out.</p>`;
+}
+function saveCarousel(b) {
+  const files = rollFiles(), say = t => { if ($('#card-say')) $('#card-say').textContent = t; };
+  if (b.dataset.how === 'share') return navigator.share({ files }).catch(x => { if (x.name !== 'AbortError') { b.dataset.how = 'files'; b.textContent = `Download ${files.length}`; say("Your phone didn't open the menu. Download them instead."); } });
+  return files.reduce((wait, f) => wait.then(() => { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000); return new Promise(r => setTimeout(r, 350)); }), Promise.resolve()).then(() => say('Saved to your downloads, numbered in order.'));
+}
 async function openGraphic(kind, args = {}) {
   const run = ++MAKE.run; Object.assign(MAKE, { kind, args, blob: null });
+  $('#card-view')?.classList.remove('rolling');
   if (!$('#card-view') || !$('#dialog').open) dialog('Your graphic', '<div id="card-view"><div id="card-picks"></div><div class="card-frame" id="card-frame"></div><div class="card-save" id="card-save"></div></div>');
   $('#card-frame').innerHTML = '<p class="wait">Making it</p>'; $('#card-save').innerHTML = ''; $('#dialog').scrollTop = 0;
   let spec;
   try {
-    spec = await GRAPHICS[kind](args); if (run !== MAKE.run || !$('#card-view')) return;
+    spec = await GRAPHICS[kind](args); if (run !== MAKE.run || !$('#card-view')) return; MAKE.spec = spec;
     const at = $$('#card-picks .pick').map(el => el.scrollLeft);
     $('#card-picks').innerHTML = `${spec.set ? `<div class="pick scroll" role="group" aria-label="Graphic">${spec.set.map(([k, a, l]) => `<button data-card-kind="${k}" data-args="${esc(JSON.stringify(a))}" aria-pressed="${k === kind}">${esc(l)}</button>`).join('')}</div>` : ''}${spec.options?.length ? `<div class="pick scroll sub" role="group" aria-label="Options">${spec.options.map(([key, on, list]) => list.map(([v, l]) => `<button data-card-option="${esc(key)}" data-value="${esc(v)}" aria-pressed="${v === on}">${esc(l)}</button>`).join('')).join('<i></i>')}</div>` : ''}${spec.heads ? `<div class="pick scroll sub heads" role="group" aria-label="Headline">${spec.heads.heads.map(h => `<button data-card-head="${esc(h)}" aria-pressed="${!args.own && h === spec.heads.head}">${esc(h)}</button>`).join('')}<button id="card-own" aria-pressed="${!!args.own}">Write my own</button></div><form id="card-words" ${args.own ? '' : 'hidden'}><input class="find" id="card-text" maxlength="40" placeholder="Your headline" aria-label="Your headline" value="${esc(args.own ? args.head : '')}"><button class="plain">Use it</button></form>` : ''}`;
     $$('#card-picks .pick').forEach((el, i) => { el.scrollLeft = at[i] || 0; const on = el.querySelector('[aria-pressed="true"]'); if (on) { const box = el.getBoundingClientRect(), o = on.getBoundingClientRect(); if (o.left < box.left || o.right > box.right) el.scrollLeft += o.left - box.left - (box.width - o.width) / 2; } });
-    const canvas = spec.canvas ? await spec.canvas() : await newCard(spec.paint), blob = await new Promise(done => canvas.toBlob(done, 'image/png')); if (run !== MAKE.run || !$('#card-view')) return;
-    if (!blob) throw new Error('No picture');
+    const blob = await drawOne(spec); if (run !== MAKE.run || !$('#card-view')) return;
     if (MAKE.url) URL.revokeObjectURL(MAKE.url); Object.assign(MAKE, { blob, file: fileName(spec.name), url: URL.createObjectURL(blob) });
     const share = canShareFile(new File([blob], MAKE.file, { type: 'image/png' }));
     $('#card-frame').innerHTML = `<button id="card-zoom" aria-label="See it full screen"><img src="${MAKE.url}" alt="Your graphic" width="1500" height="2000"></button>`;
-    $('#card-save').innerHTML = `${share ? '<button class="make" id="card-share">Save or share</button>' : ''}<button class="${share ? 'plain' : 'make'}" id="card-download">Download</button><p class="note" id="card-say" role="status">${share ? 'Tap Save Image in the menu that opens.' : '1500 x 2000, sized for Instagram.'}</p>`;
+    $('#card-save').innerHTML = `${share ? '<button class="make" id="card-share">Save or share</button>' : ''}<button class="${share ? 'plain' : 'make'}" id="card-download">Download</button>${carouselOf(kind, args, spec).length > 1 ? '<button class="plain" id="card-roll">Make a carousel</button>' : ''}<p class="note" id="card-say" role="status">${share ? 'Tap Save Image in the menu that opens.' : '1500 x 2000, sized for Instagram.'}</p>`;
   } catch (e) {
     if (run !== MAKE.run || !$('#card-view')) return;
     // Keep the other choices on screen, so a graphic we can't make is never a dead end.
@@ -224,6 +253,10 @@ document.addEventListener('click', e => {
   else if (d.cardKind) openGraphic(d.cardKind, JSON.parse(d.args));
   else if (d.cardOption) openGraphic(MAKE.kind, { ...MAKE.args, [d.cardOption]: d.value });
   else if (d.cardHead) openGraphic(MAKE.kind, { ...MAKE.args, head: d.cardHead, own: false });
+  else if (b.id === 'card-roll') openCarousel();
+  else if (b.id === 'roll-back') openGraphic(MAKE.kind, MAKE.args);
+  else if (b.id === 'roll-save') saveCarousel(b);
+  else if (d.slide) { const x = MAKE.roll[d.slide]; x.on = !x.on; showCarousel(); $(`[data-slide="${d.slide}"]`)?.focus(); }
   else if (b.id === 'card-own') { $('#card-words').hidden = false; $('#card-text').focus(); }
   else if (b.id === 'card-zoom') b.setAttribute('aria-label', b.classList.toggle('full') ? 'Make it small again' : 'See it full screen');
   else if (b.id === 'card-download') { const a = document.createElement('a'); a.href = MAKE.url; a.download = MAKE.file; a.click(); $('#card-say').textContent = 'Saved to your downloads.'; }
