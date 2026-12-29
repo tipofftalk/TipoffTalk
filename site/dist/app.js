@@ -118,7 +118,7 @@ function tonight() {
   return `<section class="block tonight" id="tonight"><header>${headline(games.every(g => phase(g) === 'post') ? 'Final' : 'Tonight', { lines: 1, max: 150 })}<p>${open ? 'Tap who wins' : r.w + r.l ? `Your calls: ${r.w}-${r.l}` : ''}</p></header><ol class="slims">${games.map(slimGame).join('')}</ol>${called ? `<p class="line"><a href="#play/picks">You called ${called} of ${games.length}${r.w + r.l ? `. You're ${r.w}-${r.l}` : ''}</a></p>` : ''}</section>`;
 }
 /* Straight to the graphics people make most. */
-const makeSomething = () => `<section class="block">${headline('Make something', { lines: 2, max: 150 })}<ul class="makes"><li><button id="make-last5"><b>His last 5</b><small>Pick a player</small></button></li><li><a href="#savant/compare"><b>Player vs player</b><small>Any two. Settle it.</small></a></li><li><a href="#trade"><b>A trade</b><small>Type a name. We check the rules.</small></a></li></ul></section>`;
+const makeSomething = () => `<section class="block">${headline('Make something', { lines: 2, max: 150 })}<ul class="makes"><li><button id="make-last5"><b>His last 5</b><small>Pick a player</small></button></li><li><a href="#versus"><b>Player vs player</b><small>Any two, any era, any age</small></a></li><li><a href="#trade"><b>A trade</b><small>Type a name. We check the rules.</small></a></li></ul></section>`;
 const lastFiveRows = q => (q ? findPeople(q, SAV.currentData) : [...SAV.currentData].filter(p => p.gp >= 5).sort((a, b) => b.ppg - a.ppg)).slice(0, 8).map(p => `<button class="search-item" data-last5="${esc(p.id)}">${p.head ? img(tilePhoto(p.head, 200), '', '') : ''}${esc(p.name)}<small>${esc(p.team)}</small></button>`).join('') || '<p class="wait">Nobody by that name this season.</p>';
 function lastFivePick() { dialog('Whose last 5?', `<input id="last5-search" class="find" type="search" autocomplete="off" placeholder="Player" aria-label="Find a player"><div id="last5-results">${lastFiveRows('')}</div>`); $('#last5-search').focus(); }
 /* One player, one huge number */
@@ -206,17 +206,6 @@ function savedPage() {
 ${state.fav.length ? `<section class="block"><h2 class="mid">Teams you follow</h2></section><div class="team-grid">${state.fav.map(c => teamPanel(teamData(c))).join('')}</div>` : '<section class="block"><p class="note">Follow a team from its page and it moves to the front everywhere.</p></section>'}`;
 }
 
-function search() {
-  dialog('Search', `<input id="global-search" class="find" type="search" placeholder="Team or player" aria-label="Search teams and players"><div id="search-results"></div>`);
-  $('#global-search').focus();
-  if (!ALL_TIME.players && !ALL_TIME.failed) loadAllTime().then(() => { const i = $('#global-search'); if (i?.value) $('#search-results').innerHTML = searchResults(i.value); });
-}
-function searchResults(q) {
-  const s = plainName(q);
-  if (!s) return '';
-  const found = [...teams.filter(t => plainName(t.join(' ')).includes(s)).map(t => `<a class="result" href="#team/${t[0]}">${img(logo(t[0]))}<b>${esc(t[1])}</b></a>`), ...findPeople(q, [...SAV.currentData, ...(ALL_TIME.players || []).filter(p => !SAV.currentData.some(x => x.id === p.id))]).slice(0, 14).map(p => `<a class="result" href="#${p.all ? 'alltime' : 'savant'}/${esc(p.id)}">${img(p.head ? tilePhoto(p.head, 200) : p.oldTeam ? '' : logo(p.team))}<b>${esc(p.name)}</b><small>${esc(p.all ? p.span : p.team)}</small></a>`)];
-  return found.join('') || empty('Nothing found', 'Check the spelling.');
-}
 function dialog(title, body, style = '') { const d = $('#dialog'); d.style.cssText = style; $('#dialog-title').textContent = title; $('#dialog-body').innerHTML = body; if (!d.open) { sheetOpened(); d.showModal(); } }
 
 /* Back closes a pop-up or the menu instead of leaving the page, and going back to a page puts you where you were.
@@ -258,14 +247,15 @@ function setTitle() {
   if (state.page === 'team') name = teamData(state.arg)?.[1];
   else if (state.page === 'savant') name = SAV.mode === 'profile' ? two[0] || 'Savant' : SAV.mode === 'compare' && two[1] ? two.join(' vs ') : all ? 'All-timers' : 'Savant';
   else if (state.page === 'game') { const c = state.game.data?.header?.competitions?.[0], g = c && { competitions: [c] }; name = g && sides(g).length === 2 ? sides(g).map(s => teamNick(s.code) + (phase(g) === 'pre' ? '' : ' ' + s.score)).join(phase(g) === 'pre' ? ' at ' : ', ') : 'Game'; }
+  else if (state.page === 'versus') name = versusTitle();
   else if (state.page === 'play') name = PLAY_LINKS.find(l => l[0] === 'play/' + state.arg)?.[1] || 'Play';
   const title = state.page === 'home' ? 'TipoffTalk' : `${name} | TipoffTalk`; if (document.title !== title) document.title = title;
 }
 
 /* Which menu item lights up for pages that aren't in the menu. */
-const NAV_HOME = { playoffs: '#standings', swaps: '#trade', freeagents: '#trade', moves: '#trade', rookies: '#savant', awards: '#savant', injuries: '#savant', check: '#savant' };
+const NAV_HOME = { playoffs: '#standings', swaps: '#trade', freeagents: '#trade', moves: '#trade', versus: '#savant', rookies: '#savant', awards: '#savant', injuries: '#savant', check: '#savant' };
 /* Showing pages. The address after # says which page, e.g. #team/TOR */
-const pages = { home, scores: scorePage, game: gamePage, news: newsPage, savant: savantPage, standings: standingsPage, teams: teamsPage, team: teamPage, trade: tradePage, saved: savedPage, rookies: rookiesPage, awards: awardsPage, playoffs: playoffsPage, freeagents: freeAgentsPage, check: checkPage, swaps: swapsPage, moves: movesPage, injuries: injuriesPage, play: playPage, desk: deskPage };
+const pages = { home, scores: scorePage, game: gamePage, news: newsPage, savant: savantPage, standings: standingsPage, teams: teamsPage, team: teamPage, trade: tradePage, saved: savedPage, rookies: rookiesPage, awards: awardsPage, playoffs: playoffsPage, freeagents: freeAgentsPage, check: checkPage, swaps: swapsPage, moves: movesPage, injuries: injuriesPage, play: playPage, desk: deskPage, versus: versusPage };
 function render() {
   const typing = document.activeElement?.closest('#main') && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'date' ? { id: document.activeElement.id, value: document.activeElement.value } : null;
   const held = holdFocus(), main = $('#main'), rows = Object.fromEntries($$('[data-keep]').map(el => [el.dataset.keep, el.scrollLeft]));

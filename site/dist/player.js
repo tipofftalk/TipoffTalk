@@ -75,9 +75,9 @@ async function loadCareer(id) {
   try {
     const base = 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/' + encodeURIComponent(id);
     const [stats, bio] = await Promise.all([fetchJSON(base + '/stats?region=us&lang=en'), fetchJSON(base + '?region=us&lang=en')]);
-    PLAYER.career[id] = { seasons: careerSeasons(stats, bio.athlete?.displayDOB), draft: bio.athlete?.displayDraft || '' };
+    PLAYER.career[id] = { seasons: careerSeasons(stats, bio.athlete?.displayDOB), draft: bio.athlete?.displayDraft || '', career: careerLine(stats) };
   } catch { PLAYER.career[id] = { error: true, seasons: [] }; }
-  if (state.page === 'savant') render();
+  if (['savant', 'versus'].includes(state.page)) render();
 }
 /* His age for a season, set by one winter date the way basketball stat sites do it. dob is month/day/year. */
 function seasonAge(dob, year) { const m = String(dob || '').match(/^(\d+)\/(\d+)\/(\d{4})$/); if (!m || m[1] > 12) return null; return year - m[3] - (Number(m[1]) > 2 || (Number(m[1]) === 2 && Number(m[2]) > 1) ? 1 : 0); }

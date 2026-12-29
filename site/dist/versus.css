@@ -1,0 +1,21 @@
+/* Search results and the compare-any-two page */
+.find-miss { font: 19px/1.25 var(--tipoff-label); text-transform: uppercase; margin: 22px 0 6px; }
+#search-results { margin-top: 18px; }
+.result small { max-width: 44%; text-align: right; }
+@media (hover: hover) { #global-search[aria-activedescendant] ~ #search-results .result[aria-selected="true"] b { text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 5px; } }
+.block.first.vs-top { padding-bottom: 0; }
+.vs-men { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 26px; }
+.vs-man { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 300px; padding: 14px 14px 18px; background: var(--team, #000); color: var(--trim, #fff); text-decoration: none; overflow: hidden; }
+.vs-man .cutout { width: calc(100% + 28px); max-width: none; height: 190px; margin: 0 -14px; object-fit: contain; object-position: bottom; }
+.vs-man b { display: flex; align-items: flex-end; min-height: 1.7em; margin-top: 14px; font: 900 clamp(30px, 8.4vw, 72px)/.86 var(--tipoff-display); text-transform: uppercase; }
+.vs-man em { display: block; margin-top: 14px; font: 24px/1 var(--tipoff-label); text-transform: uppercase; }
+.vs-man small { display: block; min-height: 2.3em; margin-top: 6px; font: 16px/1.15 var(--tipoff-label); }
+.vs-man.empty { background: none; box-shadow: inset 0 0 0 3px #fff; justify-content: center; cursor: pointer; }
+.vs-man.empty b { justify-content: center; text-align: center; }
+.vs-men + .block .sav-swaps { margin-top: 0; } .vs-men + .block .find { margin-top: 0; scroll-margin-top: 90px; }
+.vs-modes button:disabled { text-decoration: line-through; }
+.vs-years { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; } .vs-years select { width: 100%; }
+.vs-men + .block .sav-swaps + .say { margin-top: 22px; } .vs-man b.long { font-size: clamp(25px, 7vw, 64px); min-height: 2.05em; }
+.vs-ages { font-size: 26px; } .vs-say { margin-top: 20px; }
+@media (min-width: 760px) { .vs-men { max-width: 1360px; margin-inline: auto; } .vs-man { min-height: 560px; padding: 28px; } .vs-man .cutout { height: 380px; margin: 0; width: 100%; } .vs-man em { font-size: 40px; } .vs-man small { font-size: 22px; } }
+.tries a { display: inline-flex; align-items: center; font: 21px/1.25 var(--tipoff-label); text-transform: uppercase; padding: 11px 0; min-height: 44px; } .tries a::before { content: "-"; margin-right: 6px; }
