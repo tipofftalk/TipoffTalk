@@ -54,7 +54,7 @@ if (!site) {
   server = spawn(process.execPath, [join(ROOT, 'dev-server.mjs')], { cwd: out, env: { ...env, PORT: port }, stdio: ['ignore', 'pipe', 'pipe'] });
   let said = ''; server.stderr.on('data', d => { said += d; });
   await new Promise(ok => { server.stdout.once('data', ok); server.once('exit', () => stop(`The site didn't start.\n${said.trim().split('\n').slice(0, 6).join('\n')}`)); });
-  server.removeAllListeners('exit'); site = `http://localhost:${port}`;
+  server.removeAllListeners('exit'); process.on('exit', () => server.kill()); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1)); site = `http://localhost:${port}`;
 }
 const browser = await chromium.launch(), missing = new Set(), hidden = new Map();
 
@@ -224,14 +224,16 @@ async function next(job, { result, about }) {
   for (const p of about.paths) if (!p.startsWith('/api/') && !(p in work.paths)) { work.paths[p] = 0; const r = await fetch(site + p).catch(() => null); if (!r?.ok) result.found.push(`dead link: ${p}`); }
 }
 let codes = null; const TEAM_TABS = [];
+/* A page stuck in an endless loop never answers, so give up on it and move on. */
+const orFrozen = (run, job) => { let t; return Promise.race([run, new Promise(done => { t = setTimeout(() => done({ result: { ...job, id: 'frozen', found: ['the page froze'] } }), 40000); })]).finally(() => clearTimeout(t)); };
 async function worker(tab) {
   while (work.todo.length && timeLeft() > 4000) {
     const job = work.todo.shift(); running++;
     try {
       if (job.first !== undefined) {
         if (!codes) { const c = await browser.newContext(), p = await c.newPage(); await c.route(/^https?:/, r => answer(r, job.scene).catch(() => {})); await p.goto(site); [codes] = [await p.evaluate(() => { try { return { all: teams.map(t => t[0]), tabs: TEAM_TABS.map(t => (t[0] ? '/' + t[0] : '')) }; } catch { return { all: [], tabs: [''] }; } })]; await c.close(); }
-        await next(job, await everyTeam(tab, { ...job, codes: codes.all.slice(job.first, job.first + 10), tabs: codes.tabs }));
-      } else await next(job, await visit(tab, job));
+        await next(job, await orFrozen(everyTeam(tab, { ...job, codes: codes.all.slice(job.first, job.first + 10), tabs: codes.tabs }), job));
+      } else await next(job, await orFrozen(visit(tab, job), job));
     } finally { running--; }
   }
 }
@@ -259,7 +261,7 @@ if (shown.length) {
   const safe = s => s.replace(/[<&]/g, x => ({ '<': '&lt;', '&': '&amp;' }[x])), html = `<style>body{margin:16px;background:#fff;font:13px/1.25 sans-serif;display:grid;grid-template-columns:repeat(12,1fr);gap:14px}div{aspect-ratio:390/844;overflow:hidden;border:4px solid #bbb;background:#000}.bad div{border-color:#e00}img{width:100%;display:block}figure{margin:0}figcaption{overflow-wrap:anywhere;padding-top:4px;height:34px;overflow:hidden}.bad figcaption{color:#c00;font-weight:700}</style>${shown.map(r => `<figure class="${r.bad ? 'bad' : ''}"><div><img src="/${r.id}.jpg"></div><figcaption>${safe(r.hash.slice(0, 40))}${r.fan ? ' (follows Toronto)' : ''}<br>${SCENES[r.scene]?.name || 'Live'}</figcaption></figure>`).join('')}`;
   await p.goto('http://sheet/', { waitUntil: 'load' }); await p.screenshot({ path: sheet, type: 'jpeg', quality: 72, fullPage: true }); await c.close();
 }
-await browser.close(); server?.kill();
+await Promise.race([browser.close(), new Promise(r => setTimeout(r, 3000))]);
 
 /* The answer. The same problem on many pages is one line. */
 const groups = Map.groupBy(lines, l => l.text), names = l => { const n = [...new Set(l.map(x => (x.r.hash.startsWith('/') ? '' : '#') + x.r.hash + (x.r.fan ? ' (follows a team)' : '')))], days = [...new Set(l.map(x => x.r.scene))]; return n.slice(0, 3).join(', ') + (n.length > 3 ? ` and ${n.length - 3} more` : '') + (days.length < scenes.length ? ` [${days.map(d => SCENES[d]?.name || d).join(', ')}]` : ''); };
