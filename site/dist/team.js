@@ -4,11 +4,11 @@ async function loadTeam(code) {
   const t = teamData(code), page = (TEAM_PAGES[code] ||= {});
   if (page.at && Date.now() - page.at < 300000) return;
   page.at = Date.now();
-  const get = async (key, url, pick) => { try { page[key] = pick(await fetchJSON(url)); } catch { page[key] ??= null; page[key + 'Down'] = true; } };
+  const get = async (key, url, pick, ok) => { try { page[key] = pick(await fetchJSON(url, ok)); page[key + 'Down'] = false; } catch { page[key] ??= null; page[key + 'Down'] = true; page.at = Date.now() - 240000; } }; // a feed that's down gets another try in a minute
   await Promise.all([
-    get('games', `${api}/teams/${t[3]}/schedule?season=2027&seasontype=2`, d => (d.events || []).filter(g => !calledOff(g))),
-    get('ranks', 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byteam?season=2027&seasontype=2&limit=30', d => teamRanks(d)[t[3]] || []),
-    get('news', `${api}/news?team=${t[3]}&limit=30`, d => teamStories(d, t[3])),
+    get('games', `${api}/teams/${t[3]}/schedule?season=${SEASON}&seasontype=2`, d => d.events.filter(g => gameOk(g) && !calledOff(g)), FEED_OK.schedule),
+    get('ranks', `https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byteam?season=${SEASON}&seasontype=2&limit=30`, d => teamRanks(d)[t[3]] || []),
+    get('news', `${api}/news?team=${t[3]}&limit=30`, d => teamStories(d, t[3]), FEED_OK.news),
   ]);
   if ((state.page === 'team' && state.arg === code) || (state.page === 'home' && state.fav[0] === code)) render();
 }
@@ -45,11 +45,11 @@ const pickLabel = (code, p) => `${p.year} ${p.round === 1 ? '1st' : '2nd'}${p.de
 function moneySection(code) {
   const t = LEAGUE?.teams[code], rules = LEAGUE?.rules;
   if (!t) return '';
-  const [title, text] = capPosition(t, rules), list = t.players.filter(p => !p.twoWay && p.salary).sort((a, b) => b.salary - a.salary), top = list[0].salary;
+  const [title, text] = capPosition(t, rules), list = t.players.filter(p => !p.twoWay && p.salary).sort((a, b) => b.salary - a.salary), top = list[0].salary, blank = t.players.filter(p => !p.twoWay && !p.salary).map(p => p.name);
   const option = p => ({ player: 'player option', team: 'team option', mutual: 'mutual option' }[p.options[1]]);
   return `<section class="block money">${headline(title, { lines: 2, max: 200 })}<p class="say">${esc(text)}${t.hardCap ? ` Hard capped at ${millions(t.hardCap === 1 ? rules.apron1 : rules.apron2)} this season.` : ''}</p>
 <div class="mega"><b>${millions(t.tax)}</b><small>Payroll<br>${esc(rules.season)}</small></div>
-<ul class="bars">${list.map(p => `<li style="--w:${(p.salary / top * 100).toFixed(1)}%"><b>${esc(p.name)}</b><span>${millions(p.salary)}</span><small>${esc(p.years[1] ? `Next season ${millions(p.years[1])}${option(p) ? `, ${option(p)}` : ''}` : 'Contract ends this summer')}</small></li>`).join('')}</ul>
+<ul class="bars">${list.map(p => `<li style="--w:${(p.salary / top * 100).toFixed(1)}%"><b>${esc(p.name)}</b><span>${millions(p.salary)}</span><small>${esc(p.years[1] ? `Next season ${millions(p.years[1])}${option(p) ? `, ${option(p)}` : ''}` : 'Contract ends this summer')}</small></li>`).join('')}</ul>${blank.length ? `<p class="say">${esc(noSalaryLine(blank))}</p>` : ''}
 <p class="line">${makeButton('payroll', { code })}<a href="#trade/${code}">Trade with the ${esc(teamNick(code))}</a></p>
 ${jjNote()}</section>`;
 }
@@ -57,7 +57,7 @@ const jjNote = () => `<p class="note">Salaries and picks from <a href="https://j
 function pickSection(code) {
   const t = LEAGUE?.teams[code]; if (!t) return '';
   const firsts = t.picks.filter(p => p.round === 1), seconds = t.picks.filter(p => p.round === 2);
-  return `<section class="block"><h2 class="mid">Draft picks</h2><p class="say">First-rounders through 2033. Some are swaps or protected, so read the fine print.</p><ul class="picks">${firsts.map(p => `<li>${esc(pickLabel(code, p))}${/^no/i.test(p.status) ? ' <small>Can\'t be traded right now</small>' : ''}</li>`).join('') || '<li>No first-round picks through 2033</li>'}</ul>${seconds.length ? `<details><summary>${seconds.length} second-rounders</summary><ul class="picks small">${seconds.map(p => `<li>${esc(pickLabel(code, p))}</li>`).join('')}</ul></details>` : ''}
+  return `<section class="block"><h2 class="mid">Draft picks</h2><p class="say">First-rounders through ${capYear() + 6}. Some are swaps or protected, so read the fine print.</p><ul class="picks">${firsts.map(p => `<li>${esc(pickLabel(code, p))}${/^no/i.test(p.status) ? ' <small>Can\'t be traded right now</small>' : ''}</li>`).join('') || `<li>No first-round picks through ${capYear() + 6}</li>`}</ul>${seconds.length ? `<details><summary>${seconds.length} second-rounders</summary><ul class="picks small">${seconds.map(p => `<li>${esc(pickLabel(code, p))}</li>`).join('')}</ul></details>` : ''}
 ${jjNote()}</section>`;
 }
 
@@ -72,7 +72,7 @@ function teamPage() {
   return `<section class="slide team-hero ${own ? '' : 'trio'}" style="${teamStyle(code)}">${own ? img(own.src, 'photo') : img(logo(code), 'crest') + `<div class="three">${[1, 0, 2].map(i => faces[i]).filter(Boolean).map(p => cutout({ ...p, head: p.stats.head })).join('')}</div>`}<i class="rise"></i>
 <div class="copy">${headline(esc(nick), { lines: nick.includes(' ') ? 2 : 1, max: 290, tag: 'h1', cls: 'shadow' })}<p class="line"><span>${s ? `${esc(s.overall)}, ${ordinal(Number(s.playoffSeed))} in the ${t[2]}` : esc(t[1])}</span><button data-fav="${code}">${state.fav.includes(code) ? 'Following' : 'Follow'}</button></p>${own?.credit ? `<small class="credit">${esc(own.credit)}</small>` : ''}</div></section>
 <div style="${teamStyle(code)}"><nav class="pick views tabs-big" aria-label="${esc(nick)}" data-keep="team-tabs">${TEAM_TABS.map(([v, l]) => `<a href="#team/${code}${v ? '/' + v : ''}" ${v === (state.tab || '') ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
-${(Object.hasOwn(TEAM_VIEWS, state.tab) ? TEAM_VIEWS[state.tab] : TEAM_VIEWS.now)({ code, t, page, s, nick, roster, star, top: able[0], sponsor, done, next, me, them, games, signed })}
+${part(() => (Object.hasOwn(TEAM_VIEWS, state.tab) ? TEAM_VIEWS[state.tab] : TEAM_VIEWS.now)({ code, t, page, s, nick, roster, star, top: able[0], sponsor, done, next, me, them, games, signed }))}
 ${state.tab ? spotBand(code, sponsor) : ''}
 </div>`;
 }
@@ -83,7 +83,7 @@ const TEAM_VIEWS = {
     return `${howGood(s, signed)}${next ? `<section class="block">${headline(phase(next) === 'in' ? 'On right now' : `Next: <em style="color:${TEAM_COLORS[them(next).code]?.[2] || '#fff'}">${esc(teamShort(them(next).code))}</em>`, { lines: 2, max: 190 })}${versus(next, true)}<p class="line"><span>${esc(gameDate(next.date, { weekday: 'long', month: 'long', day: 'numeric' }))}, ${me(next).home ? 'at home' : 'away'}</span></p></section>` : ''}
 ${spotBand(code, sponsor)}
 ${star ? statSlide({ ...star.stats, team: code, nba: star.nba }, { kicker: `${nick.endsWith('s') ? nick + "'" : nick + "'s"} ${star === top ? 'leading scorer' : 'top scorer available'}` }) : ''}
-${done.length ? `<section class="block"><h2 class="mid">Last five</h2><ul class="results">${done.slice(-5).reverse().map(g => { const a = me(g), b = them(g); return `<li class="${a.won ? 'won' : ''}"><a href="#game/${esc(g.id)}"><i>${a.won ? 'W' : 'L'}</i><b>${a.score}-${b.score}</b><span>${a.home ? 'vs' : 'at'} ${esc(teamNick(b.code))}</span><small>${esc(gameDate(g.date))}</small></a></li>`; }).join('')}</ul><p class="line">${makeButton('lastfive', { code })}</p></section>` : ''}
+${done.length ? `<section class="block"><h2 class="mid">Last five</h2><ul class="results">${done.slice(-5).reverse().map(g => { const a = me(g), b = them(g); return `<li class="${a.won ? 'won' : ''}"><a href="#game/${esc(g.id)}"><i>${a.won ? 'W' : 'L'}</i><b>${a.score}-${b.score}</b><span>${a.home ? 'vs' : 'at'} ${esc(teamNick(b.code))}</span><small>${esc(gameDate(g.date))}</small></a></li>`; }).join('')}</ul><p class="line">${makeButton('lastfive', { code })}</p></section>` : page.gamesDown ? empty('Scores are down', "ESPN's schedule isn't answering. Try again in a minute.") : ''}
 <section class="block"><h2 class="mid">${outTitle(hurt)}</h2>${hurt.length ? hurtList(hurt) + `<p class="note">From ESPN's injury report. Dates are when each note was written.</p><p class="line">${makeButton('hurt', { code })}</p>` : TOOL.injuries ? '<p class="say">Nobody on ESPN\'s injury report.</p>' : `<p class="note">${TOOL.hurtError ? "ESPN's injury report isn't answering right now." : 'Loading the injury report.'}</p>`}</section>
 ${igSection({ team: code, limit: 6, title: 'Our posts' })}
 ${page.news?.some(a => a.type !== 'Recap') ? `<section class="block"><h2 class="mid">${esc(nick)} news</h2>${page.news.filter(a => a.type !== 'Recap').slice(0, 3).map(storyLine).join('')}</section>` : ''}`;
@@ -93,12 +93,12 @@ ${page.ranks?.length ? `<section class="block"><h2 class="mid">Where they rank</
 ${scheduleSection(code, games)}`,
   roster: ({ code, roster }) => {
     const deal = deals().filter(x => x.codes.includes(code)).slice(0, 4);
-    return `${roster.length ? `<div class="roster" data-keep="roster">${[...roster].sort((a, b) => (b.stats?.ppg || 0) - (a.stats?.ppg || 0)).map(p => `<${p.stats ? `a href="#savant/${esc(p.stats.id)}"` : 'div'} class="man">${cutout({ ...p, head: p.stats?.head }, { tile: true })}<b>${esc(p.name)}</b><small>${hurtTag(p.name)}${esc([p.pos, p.twoWay ? 'two-way' : '', p.stats ? savFmt(p.stats.ppg) + ' points' : 'No stats yet'].filter(Boolean).join(' · '))}</small></${p.stats ? 'a' : 'div'}>`).join('')}</div>` : '<p class="wait">Loading the roster</p>'}
+    return `${roster.length ? `<div class="roster" data-keep="roster">${[...roster].sort((a, b) => (b.stats?.ppg || 0) - (a.stats?.ppg || 0)).map(p => `<${p.stats ? `a href="#savant/${esc(p.stats.id)}"` : 'div'} class="man">${cutout({ ...p, head: p.stats?.head }, { tile: true })}<b>${esc(p.name)}</b><small>${hurtTag(p.name)}${esc([p.pos, p.twoWay ? 'two-way' : '', p.stats ? savFmt(p.stats.ppg) + ' points' : 'No stats yet'].filter(Boolean).join(' · '))}</small></${p.stats ? 'a' : 'div'}>`).join('')}</div>` : leagueWait('Loading the roster')}
 ${depthSection(roster)}
 ${deal.length ? `<section class="block"><h2 class="mid">Latest moves</h2><ul class="moves">${deal.map(moveLine).join('')}</ul><p class="line"><a href="#moves">Around the league</a></p></section>` : ''}`;
   },
-  money: ({ code }) => moneySection(code) || '<p class="wait">Loading salaries</p>',
-  picks: ({ code }) => pickSection(code) || '<p class="wait">Loading picks</p>',
+  money: ({ code }) => moneySection(code) || leagueWait('Loading salaries'),
+  picks: ({ code }) => pickSection(code) || leagueWait('Loading picks'),
 };
 
 /* The answer to "are we any good?" in one line. Only what the standings say. */

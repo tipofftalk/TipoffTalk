@@ -2,7 +2,7 @@
 const GAME_VIEW = { side: 0, player: '' };
 async function loadGame(id) {
   if (state.game.id !== id) Object.assign(GAME_VIEW, { side: 0, player: '' });
-  try { state.game = { id, data: await fetchJSON(`${api}/summary?event=${encodeURIComponent(id)}`) }; } catch { state.game = { id, error: true, data: state.game.id === id ? state.game.data : null }; }
+  try { state.game = { id, data: await fetchJSON(`${api}/summary?event=${encodeURIComponent(id)}`, FEED_OK.game), at: Date.now() }; } catch { state.game = { id, error: true, data: state.game.id === id ? state.game.data : null, at: state.game.at }; }
   if (state.page === 'game' && state.arg === id) render();
 }
 const espnTeam = id => teamById(id)?.[0];
@@ -99,7 +99,7 @@ function gamePage() {
   const title = now === 'pre' ? `${esc(teamNick(codes[0]))} at ${esc(teamNick(codes[1]))}` : story ? `${esc(story.head[0])}<br><em>${esc(story.head[1])}</em>` : now === 'post' ? `<em>${esc(teamNick(ahead.code))}</em> win` : esc(gameLabel(g));
   const quarters = s.map(x => (comp.competitors.find(c => espnTeam(c.team.id) === x.code)?.linescores || []).map(l => l.displayValue));
   const recent = now === 'in' ? (data.plays || []).filter(p => p.text).slice(-6).reverse() : [], series = (data.seasonseries || []).find(x => x.type === 'season')?.summary;
-  return `<section class="block first" style="${teamStyle(ahead.code)}">${headline(title, { lines: 2, max: 240, tag: 'h1' })}${story ? `<p class="tell">${esc(story.line)}</p>` : ''}${versus(g, true)}
+  return `<section class="block first" style="${teamStyle(ahead.code)}">${headline(title, { lines: 2, max: 240, tag: 'h1' })}${story ? `<p class="tell">${esc(story.line)}</p>` : ''}${versus(g, true)}${error ? staleNote(state.game.at) : ''}
 ${quarterTable(codes, codes.map(teamShort), quarters, s.map(x => x.score))}
 <p class="line"><span>${esc(dayName(localDate(new Date(g.date)), { weekday: 'long', month: 'long', day: 'numeric' }))}</span>${codes.map(c => `<a href="#team/${c}">${esc(teamNick(c))}</a>`).join('')}</p>${series ? `<p class="note">${esc(series.replace(/^series tied/i, 'Season series: tied'))}</p>` : ''}<p class="line">${makeButton('game', { id }, now === 'pre' ? 'Make a matchup graphic' : 'Make a score graphic')}${shareButton()}</p></section>
 ${now === 'pre' ? whosOut(codes) + comingIn(codes, comp) : ''}

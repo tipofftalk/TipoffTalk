@@ -23,7 +23,7 @@ const PLAYER_NICKS = {
 const FIND_PAGES = [
   ['trade', 'Trade machine', 'trade machine, trades, trade, trade checker, trade simulator, trade generator, make a trade, propose a trade'],
   ['injuries', "Who's out", 'injuries, injury report, injury, injured, hurt, whos hurt, who is hurt, whos out, who is out, out tonight, injury list'],
-  ['freeagents', 'Free agents', 'free agents, free agency, fa, free agent, expiring contracts, summer 2027, contracts, salaries, highest paid players'],
+  ['freeagents', 'Free agents', 'free agents, free agency, fa, free agent, expiring contracts, summer ' + SEASON + ', contracts, salaries, highest paid players'],
   ['rookies', 'Rookie race', 'rookies, rookie race, rookie of the year, roy, rookie rankings, best rookies'],
   ['standings', 'Standings', 'standings, table, seeds, seeding, east standings, west standings, eastern conference, western conference, records'],
   ['scores', 'Scores', 'scores, score, scoreboard, games, games tonight, games today, tonight, today, last night, who won, whos playing, live, schedule, box scores, results'],

@@ -1,0 +1,47 @@
+/* Runs before everything else. If another script never arrives, or breaks as it loads (a typo in featured.js counts),
+   the rest of the site keeps working and the missing part says so. If this file is the one missing, nothing changes. */
+const PARTS = { lost: [] };
+{
+  const none = () => {}, blank = () => '', later = async () => {};
+  const sorry = what => `<section class="block"><p class="say">${what} didn't load.</p><p class="line"><button data-again>Try again</button></p></section>`;
+  /* Pages that would be wrong or empty without a script. They say they didn't load, whatever else still works. */
+  const pages = {
+    'savant.js': ['savant', 'board', 'versus', 'rookies', 'awards', 'check', 'swaps', 'play', 'desk'], 'alltime.js': ['savant', 'board', 'versus'], 'eras.js': ['savant', 'versus'], 'candidates.js': ['savant', 'awards'], 'trade-story.js': ['trade', 'moves'], 'player.js': ['savant', 'awards', 'check', 'versus'], 'form.js': ['savant', 'versus', 'desk'],
+    'minimums.js': ['savant', 'board', 'rookies', 'awards', 'check', 'versus'], 'tools.js': ['play', 'board'], 'trade-engine.js': ['trade', 'swaps', 'freeagents'], 'instagram-tags.js': ['check'], 'claims.js': ['check'],
+    'team.js': ['trade'], 'game.js': ['desk'], 'story.js': ['desk'], 'headlines.js': ['desk'], 'graphics.js': ['desk'], 'board.js': ['desk'], 'cards.js': ['desk'], 'instagram.js': ['desk'],
+  };
+  /* The small things other pages borrow from a script, so they can carry on without it. Nothing here makes up a fact. */
+  const standIns = {
+    'featured.js': () => ({ HOME_LEAD: null, FEATURED_TRADE: null, TEAM_PHOTOS: {}, TEAM_SPONSORS: {} }),
+    'instagram-tags.js': () => ({ IG_TAG_FIXES: {}, IG_PLAYER_NICKNAMES: {}, IG_TEAM_NICKNAMES: {} }),
+    'instagram.js': () => ({ igSection: () => sorry('Our posts'), refreshInstagram: later }),
+    'savant.js': () => ({ SAV: { data: [], currentData: [], logs: {}, year: 0, season: '', status: 'error', mode: 'explore' }, SAV_METRICS: [], SAV_COLUMNS: [], savFmt: v => (Number.isFinite(v) ? v.toFixed(1) : '-'), regulars: () => [], savPlayer: none, savScope: none, openSavant: none, refreshSavant: later }),
+    'alltime.js': () => ({ ALL_TIME: { raw: null, players: null, failed: true }, ALL_MIN: {}, loadAllTime: later, buildAllTime: none, allTimeDefaults: none, savScope: none }),
+    'minimums.js': () => ({ leagueLeaders: () => [], qualifies: () => false }),
+    'trade.js': () => ({ openTrade: none }),
+    'story.js': () => ({ gameStory: () => null, playerStory: () => null }),
+    'box.js': () => ({ boxTable: () => sorry('The box score'), quarterTable: blank, whosOut: () => sorry("Who's out"), logTable: () => sorry('The game log') }),
+    'game.js': () => ({ loadGame: later }),
+    'player.js': () => ({ PLAYER: { shots: {}, career: {} }, gamesLeft: () => null }),
+    'tools.js': () => ({ TOOL: { injuries: null, hurtError: true, moves: [], injuriesAt: Infinity }, hurtOf: none, hurtOn: () => [], hurtTag: blank, statsOf: none, deals: () => [], moreLinks: blank, toolLinks: () => sorry('This part'), loadInjuries: later, loadMoves: later, PAGE_START: 0 }),
+    'play.js': () => ({ PLAY: { picks: {} }, PLAY_LINKS: [], picksRecord: () => ({ w: 0, l: 0 }), canPick: () => false, gradeWith: () => false, gradePicks: later, goodPicks: x => x, shareText: (text, el) => { if (el) el.textContent = text; } }),
+    'habit.js': () => ({ habitHome: top => top + sorry('Your daily games'), habitHub: () => sorry('Your daily games'), HABIT_PAGES: {} }),
+    'team.js': () => ({ TEAM_PAGES: {}, SPOTS: {}, loadTeam: async code => { TEAM_PAGES[code] = { games: null, gamesDown: true }; }, loadSpots: later, watchSpots: none }),
+    'graphics.js': () => ({ makeButton: () => "<button data-again>Graphics didn't load. Try again</button>", shareButton: blank, openGraphic: () => dialog('Your graphic', sorry('Graphics')) }),
+    'card-check.js': () => ({ checkedCard: paint => newCard(Object.assign(k => paint(k), { watched: true })) }),
+    'find.js': () => ({ search: () => dialog('Search', sorry('Search')) }),
+    'versus.js': () => ({ versusTitle: () => 'Player vs player' }),
+  };
+  globalThis.partsMissing = page => PARTS.lost.some(f => pages[f]?.includes(page));
+  PARTS.lose = file => { if (PARTS.lost.includes(file)) return; PARTS.lost.push(file); Object.assign(globalThis, standIns[file]?.()); };
+  addEventListener('error', e => {
+    const src = e.target?.tagName === 'SCRIPT' ? e.target.src : e.target === globalThis ? e.filename : '';
+    if (src && document.readyState === 'loading') PARTS.lose(src.split(/[?#]/)[0].split('/').pop());
+  }, true);
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!PARTS.lost.length) return;
+    const gone = PARTS.lost.some(f => f === 'core.js' || f === 'app.js'), note = Object.assign(document.createElement('p'), { id: 'parts-note', className: 'under-top', innerHTML: `<span>${gone ? "TipoffTalk didn't load." : "Some of the site didn't load."}</span> <button>Try again</button>` });
+    note.querySelector('button').addEventListener('click', () => location.reload());
+    document.querySelector('#main').before(note);
+  });
+}

@@ -25,18 +25,48 @@ const teamShort = code => ({ MIN: 'Wolves', POR: 'Blazers', CLE: 'Cavs', DAL: 'M
 const logo = code => `https://a.espncdn.com/i/teamlogos/nba/500-dark/${String(code).toLowerCase()}.png`;
 
 const api = 'https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba';
-async function fetchJSON(url) {
+async function fetchJSON(url, ok) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
   try {
     const r = await fetch(url, { signal: ctl.signal });
     if (!r.ok) throw new Error('Feed unavailable');
-    return await r.json();
+    const d = await r.json();
+    if (ok && !ok(d)) throw new Error('Feed changed shape');
+    return d;
   } finally { clearTimeout(timer); }
 }
+const pointsOf = c => Number(c.score?.displayValue ?? c.score) || 0;
+/* Does each ESPN answer look the way it should? One that doesn't counts as down, so the site never says "No games" or 0-0 when it just can't tell. */
+const listOf = (l, ok, share = 1) => Array.isArray(l) && l.length > 0 && l.filter(ok).length >= l.length * share;
+function gameOk(g) {
+  const c = g?.competitions?.[0], s = c?.status || g?.status, t = s?.type, two = c?.competitors;
+  if (!Array.isArray(two) || two.length !== 2 || !two.every(x => x.team?.id && x.homeAway) || !['pre', 'in', 'post'].includes(t?.state) || !Date.parse(g.date || c.date)) return false;
+  if (t.state === 'pre' || calledOff(g)) return true;
+  const pts = two.map(x => parseFloat(x.score?.displayValue ?? x.score));
+  return pts.every(Number.isFinite) && (t.state === 'post' ? pts[0] !== pts[1] : pts[0] + pts[1] > 0 || !(s.period > 1));
+}
+const FEED_OK = {
+  // ESPN lists every date with a game. An empty night only counts when that date isn't on the list.
+  scores: (d, date) => (d.events?.length ? d.events.every(gameOk) && d.events.some(g => localDate(new Date(g.date)) === date)
+    : Array.isArray(d.events) && listOf(d.leagues?.[0]?.calendar, x => /^\d{4}-\d\d-\d\d/.test(x)) && !d.leagues[0].calendar.some(x => x.startsWith(date))),
+  game: d => gameOk(d.header),
+  schedule: d => listOf(d.events, gameOk, .9),
+  news: d => listOf(d.articles, a => a.headline && a.links, .5),
+  injuries: d => listOf(d.injuries, t => t.id && Array.isArray(t.injuries)) && listOf(d.injuries.flatMap(t => t.injuries), i => i.athlete?.displayName && i.status, .9),
+  moves: d => listOf(d.transactions, x => x.date && x.description && x.team, .5),
+  standings: r => r.length === 30 && r.every(x => [x.wins, x.losses, x.playoffSeed].every(v => v !== undefined && v !== '' && Number.isFinite(Number(v))) && x.overall) && (r.some(x => Number(x.wins)) || /^(0[89]|10)/.test(localDate().slice(5))), // everyone at 0-0 is only true before the season
+  stats: l => listOf(l, p => [p.ppg, p.mpg, p.pts, p.fga].every(Number.isFinite), .8),
+  log: d => Array.isArray(d.names) && ['minutes', 'points', 'totalRebounds', 'assists'].every(k => d.names.includes(k)),
+};
+/* Under numbers we couldn't refresh: what time they're from. */
+const staleNote = at => (at ? `<p class="note warn">ESPN isn't answering. This is from ${localDate(new Date(at)) === localDate() ? '' : gameDate(at) + ', '}${tipTime(at)}.</p>` : '');
 function safeUrl(u) { try { return /^https?:$/.test(new URL(u).protocol) ? u : '#'; } catch { return '#'; } }
 /* Saved things that got damaged count as empty, so a bad save can never blank the site. */
 function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined || typeof v !== typeof d || Array.isArray(v) !== Array.isArray(d) ? d : v; } catch { return d; } }
-function persist() { try { localStorage.setItem('tt-favorite-teams', JSON.stringify(state.fav)); localStorage.setItem('tt-saved-stories', JSON.stringify(state.savedStories)); } catch {} }
+const saveLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+/* Always edits the newest saved copy, so two open tabs don't undo each other. `mine` is what this tab has, for phones that won't save. */
+function changeSaved(k, mine, edit) { const next = edit(load(k, mine)); saveLocal(k, next); return next; }
+const savedTeams = () => load('tt-favorite-teams', []).filter(teamData), savedStories = () => load('tt-saved-stories', []).filter(a => a?.title);
 
 /* The NBA's day runs on Eastern time. Game times are shown in the visitor's own time zone. */
 const localDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
@@ -45,7 +75,13 @@ const gameDay = (d = new Date()) => localDate(new Date(d.getTime() - 4 * 36e5));
 /* The Eastern date of a game, like "Dec 28". Everyone sees the same date for the same game. */
 const gameDate = (d, o = { month: 'short', day: 'numeric' }) => dayName(localDate(new Date(d)), o);
 const dayName = (d, o = { weekday: 'long' }) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', o);
-const shortDate = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+/* The season's name in ESPN's feeds is the year it ends: 2026-27 is 2027. A new one starts on October 20, about opening night. This is the only place it's set. */
+const seasonYear = (day = localDate()) => Number(day.slice(0, 4)) + (day.slice(5) >= '10-20' ? 1 : 0);
+const seasonName = y => `${y - 1}-${String(y).slice(-2)}`;
+const SEASON = seasonYear();
+/* Contracts go by the season the salary file is for, which can turn over on a different day. */
+const capYear = () => (LEAGUE ? Number(LEAGUE.rules.season.slice(0, 4)) + 1 : SEASON);
+const shortDate = d => (typeof d === 'number' ? gameDate(d) : new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })); // a number means now, stamped with the league's date
 const tipTime = d => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 const plainName = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f.'’]/g, '').toLowerCase().replace(/ (jr|sr|ii|iii|iv)$/, '').trim();
@@ -75,6 +111,9 @@ function findPeople(q, list) {
   return list.map(p => [rank(p), p]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0] || known(b[1]) - known(a[1])).map(x => x[1]);
 }
 const millions = n => '$' + (n / 1e6).toFixed(1) + 'M';
+/* A missing salary is never shown, or counted, as $0. */
+const payText = p => (p.salary > 0 ? millions(p.salary) : 'No salary listed');
+const noSalaryLine = names => (names.length > 1 ? `We don't have salaries for ${names.join(' and ')} right now.` : `We don't have ${names[0]}'s salary right now.`);
 
 function img(url, cls = '', alt = '', fallback = '') {
   return `<img class="${cls}" src="${esc(url)}" alt="${esc(alt)}" loading="lazy" decoding="async" data-fallback="${esc(fallback)}">`;
@@ -88,16 +127,25 @@ document.addEventListener('error', e => {
 
 /* Cap sheets, contracts and picks. Live copy first, then the dated copy saved with the site. */
 let LEAGUE = null, leagueByName = new Map();
+/* The server checks the salary file closely. This is the last look before the site trusts one. */
+function goodLeague(d) {
+  const list = Object.values(d?.teams || {}), money = v => Number.isFinite(v) && v > 9e7;
+  return list.length === 30 && list.every(t => t.players?.length >= 10 && money(t.apron) && money(t.tax) && Array.isArray(t.picks) && Array.isArray(t.tpes)) && list.flatMap(t => t.players).filter(p => !p.twoWay && !(p.salary > 0)).length <= 5
+    && /^\d{4}-\d\d-\d\d$/.test(d.asOf || '') && money(d.rules?.cap) && /^\d{4}-\d\d$/.test(d.rules.season || '');
+}
+let leagueDown = false;
+const leagueWait = text => (leagueDown ? '<p class="say">Salaries and picks are down right now.</p><p class="line"><button data-again>Try again</button></p>' : `<p class="wait">${text}</p>`);
 async function refreshLeague() {
   for (const url of ['/api/league', 'data/league.json']) {
     try {
       const d = await fetchJSON(url);
-      if (Object.keys(d.teams || {}).length !== 30) continue;
+      if (!goodLeague(d)) continue;
       LEAGUE = d;
       leagueByName = new Map(Object.entries(d.teams).flatMap(([code, t]) => t.players.map(p => [playerKey(p.name), { ...p, team: code }])));
-      return;
+      leagueDown = false; return;
     } catch {}
   }
+  leagueDown = !LEAGUE;
 }
 const leaguePlayer = name => leagueByName.get(playerKey(name));
 const bigPhoto = id => `/api/headshot?id=${id}`;
@@ -140,6 +188,12 @@ document.fonts.ready.then(fitHeadlines);
 /* The Christmas logo runs through December, then the regular one takes over by itself. */
 const brandLogo = small => `brand/tipoff-fonts/${localDate().slice(5, 7) === '12' ? (small ? 'TT_logo_christmas_small' : 'TT_logo_christmas') : 'TT_logo'}.png`;
 
+/* Draws one part of a page. If it can't, that part says so and everything around it stays up. */
+function part(draw, page) {
+  try { if (page && globalThis.partsMissing?.(page)) throw new Error('a script is missing'); return draw(); }
+  catch (e) { console.error(e); return `<section class="block ${page ? 'first' : ''}">${page ? headline("This page didn't load", { lines: 2, max: 150, tag: 'h1' }) : '<p class="say">This part didn\'t load.</p>'}<p class="line"><button data-again>Try again</button></p></section>`; }
+}
+const attempt = async job => { try { return await job(); } catch (e) { console.error(e); } };
 const empty = (title, desc) => `<div class="nothing"><strong>${esc(title)}</strong><p>${esc(desc)}</p></div>`;
 const bigStat = (value, label) => `<div class="stat"><b>${esc(value)}</b><small>${esc(label)}</small></div>`;
 const record = s => Object.fromEntries((s || []).map(x => [x.name, x.displayValue ?? x.value]));
