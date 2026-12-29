@@ -24,7 +24,7 @@
 .pick :is(button, a), .line :is(a, button) { min-width: 44px; } .pick.scroll button { text-align: center; }
 .note a { padding: 14px 0; } footer p a { padding: 14px 0; } .depth li { padding: 0; } .depth li a { min-height: 44px; display: inline-flex; align-items: center; }
 .bars b a { display: inline-block; padding: 10px 0; margin: -10px 0; min-width: 44px; }
-.card-save #card-roll { justify-content: center; } .ranks .rank-man b { margin-block: 5px; }
+.card-save :is(#card-roll, #video-make) { justify-content: center; } .ranks .rank-man b { margin-block: 5px; }
 /* A small phone, or text turned up: names stay inside their own side */
 @media (max-width: 340px) { .versus.big .half b:not(:empty) { font-size: 11vw; } .slim.on b { font-size: 20px; } .slim.on strong { font-size: 36px; } }
 /* Moving by keyboard: the button you're on never hides behind the bar at the bottom */

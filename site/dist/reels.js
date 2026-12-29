@@ -1,6 +1,7 @@
-/* Two short videos, 1080 x 1920. Each gets everything ready first, then hands back { draw, seconds, name }.
+/* Three short videos, 1080 x 1920. Each gets everything ready first, then hands back { draw, seconds, name }.
      const v = await nightReel({ id: gameId, who: playerId });   one player's game, his good numbers one at a time
      const v = await compareReel(a, b);                          two players, one stat at a time, then the count
+     const v = await leadReel({ id: gameId });                   how a finished game was won
      makeVideo(v.draw, v.seconds, 1080, 1920)                    draw(context, t) with t from 0 to 1. Any 9:16 size works.
    The first frame is already full, so it can be the cover. Everything stays between STORY.TOP and STORY.BOTTOM. See stories.js. */
 const REEL = { FLOOR: 1548, HIT: .17 }; // the source line, and how many seconds a number takes to land
@@ -20,10 +21,11 @@ function reelNumbers(p) {
   const [points, ...rest] = nightTop(p), good = [...rest.filter(c => Number(c[0]) >= 4), ...nightCells(p).filter(c => c[1] !== 'minutes')];
   return [points, ...good].slice(0, 5);
 }
-async function nightReel({ id, who }) {
+async function nightReel({ id, who, head }) {
   const data = await cardGame(id), { comp, s, now, box } = gameParts(id, data), men = needRows(box.flatMap(t => t.rows).filter(p => !p.dnp).sort((a, b) => b.pts - a.pts), 'No box score yet. It shows up after tipoff.'), p = men.find(x => x.id === who) || men[0];
   if (now !== 'post') throw miss('That game is still going. Make the video after the final.');
-  const me = s.find(x => x.code === p.team), them = s.find(x => x.code !== p.team), score = `${me.won ? 'W' : 'L'} ${me.score}-${them.score} ${signedPlace(me, them)}`, head = HEADS.night(p, me, them)[0], cells = reelNumbers(p), note = `${cardDay(comp.date)}. Box score: ESPN  ·  @tipofftalk`;
+  const me = s.find(x => x.code === p.team), them = s.find(x => x.code !== p.team), score = `${me.won ? 'W' : 'L'} ${me.score}-${them.score} ${signedPlace(me, them)}`, cells = reelNumbers(p), note = `${cardDay(comp.date)}. Box score: ESPN  ·  @tipofftalk`;
+  head ??= HEADS.night(p, me, them)[0];
   const [face, badge, mark] = await Promise.all([facePhoto(p), markOf(p.team), loadPhoto(brandLogo()), reelReady()]), [base, trim] = cardColors(p.team), { MID, ROOM } = CARD;
   const beat = .85, seconds = Math.min(7, Math.max(5, cells.length * beat + 2)), end = cells.length * beat, nameAt = 1050, slot = 1322, shelf = 1478;
   let top = 0; const words = reelLayer(k => { top = k.name(p.name, MID, nameAt, { shadow: base }); }), spot = faceSpot(face, { name: top, height: 900, center: MID, roof: 275 });
@@ -43,8 +45,8 @@ async function nightReel({ id, who }) {
   return { draw, seconds, name: `${p.name}-${p.pts}-points-video`, cells };
 }
 
-/* rows: the same rows the Compare graphic uses. A stat either man hasn't got, or hasn't shot enough for, is left out. */
-async function compareReel(a, b, rows = compareRows(a, b), note = `Per game${a.all ? ', whole careers' : ''}. Stats: ESPN${a.wiki || b.wiki ? ' and Wikipedia (CC BY-SA)' : ''}  ·  @tipofftalk`) {
+/* rows: the same rows the Compare graphic uses. A stat either man hasn't got, or hasn't shot enough for, is left out. tail: ' at 23' when that's the question */
+async function compareReel(a, b, rows = compareRows(a, b), note = `Per game${a.all ? ', whole careers' : ''}. Stats: ESPN${a.wiki || b.wiki ? ' and Wikipedia (CC BY-SA)' : ''}  ·  @tipofftalk`, tail = '') {
   const men = [a, b], list = needRows(rows.filter(r => !r.note && r[5] !== null && r[6] !== null).slice(0, 5), "There aren't enough numbers for these two."), names = shortNames(a, b), wins = [0, 1].map(i => list.filter(r => r[3 + i]).length);
   const [mark, ...art] = await Promise.all([loadPhoto(brandLogo()), ...men.map(p => Promise.all([facePhoto(p), p.oldTeam ? null : markOf(p.team)])), reelReady()]), { MID, ROOM } = CARD, open = 1.15, beat = .8, seconds = Math.min(7, open + list.length * beat + 1.6), end = open + list.length * beat;
   const back = reelLayer(k => {
@@ -62,7 +64,7 @@ async function compareReel(a, b, rows = compareRows(a, b), note = `Per game${a.a
   const draw = reelFrame((k, x, t) => {
     const at = t * seconds, tint = (up, down) => (up ? '#35e06f' : down ? '#ff6b78' : '#fff'); x.drawImage(back, 0, 0);
     // The question fills the bottom until the first stat lands on it
-    if (at < open) { k.fill('#050505', 0, 900, STORY.W, 612); const s = k.fit(names, ROOM, 236); k.tall(names[0], MID, 1130, s, { align: 'center' }); k.small('or', MID, 1212, 64, { align: 'center', color: SOFT }); k.tall(names[1] + '?', MID, 1240 + s * TALL_CAP + 16, k.fit(names[1] + '?', ROOM, s), { align: 'center' }); }
+    if (at < open) { k.fill('#050505', 0, 900, STORY.W, 612); const s = k.fit(names, ROOM, 236); k.tall(names[0], MID, 1130, s, { align: 'center' }); k.small('or', MID, 1212, 64, { align: 'center', color: SOFT }); k.tall(names[1] + tail + '?', MID, 1240 + s * TALL_CAP + 16, k.fit(names[1] + tail + '?', ROOM, s), { align: 'center' }); }
     else {
       k.fill('rgba(0,0,0,.66)', 0, 900, STORY.W, STORY.H - 900); k.fill('#050505', 0, 1412, STORY.W, 158); const num = k.fit(list.flatMap(r => [r[1], r[2]]), 270, h * .98), text = k.fit(list.map(r => r[0]), 300, 42, true);
       list.forEach(([label, l, r, lw, rw], i) => { const mid = top + h * (i + .5), y = mid + num * TALL_CAP / 2; land(x, landed(at, open + i * beat, REEL.HIT), MID, mid, 1.5, () => {
@@ -72,4 +74,43 @@ async function compareReel(a, b, rows = compareRows(a, b), note = `Per game${a.a
     k.fill('#050505', 0, 1512, STORY.W, 58); k.small(note, MID, REEL.FLOOR, 31, { align: 'center', max: ROOM, color: SOFT });
   });
   return { draw, seconds, name: `${a.name}-vs-${b.name}-video`, wins };
+}
+
+/* The score after every change in the lead: [[seconds, home, away]]. flowPoints works out the clock and adds one step each time the margin moves, so the scores line up with it. */
+function leadTape(data, f = flowPoints(data)) {
+  const tape = [[0, 0, 0]]; let was = 0, at = 0;
+  for (const p of data.plays || []) if (Number.isFinite(p.homeScore) && Number.isFinite(p.awayScore) && p.period?.number && /\d/.test(p.clock?.displayValue || '') && p.homeScore - p.awayScore !== was) { was = p.homeScore - p.awayScore; at += 2; tape.push([f.points[at][0], p.homeScore, p.awayScore]); }
+  return tape;
+}
+/* How the game was won. The winner's lead is drawn going up and his hole going down, so a comeback climbs. lines: the headline it ends on, one or two lines */
+async function leadReel({ id, lines }) {
+  const data = await cardGame(id), { comp, s, now, g } = gameParts(id, data), f = flowPoints(data); if (now !== 'post') throw miss('That game is still going. Make the video after the final.'); if (!f) throw miss("ESPN doesn't have the play-by-play for this one.");
+  const w = s.find(x => x.won), l = s.find(x => !x.won), sign = w.home ? 1 : -1, tape = leadTape(data, f), [, h1, a1] = tape.at(-1), [ws, ls] = w.home ? [h1, a1] : [a1, h1];
+  if (ws - ls !== w.score - l.score) throw miss("ESPN's play-by-play for this one doesn't match the final score, so we can't draw it.");
+  const words = lines || HEADS.lead(s, f)[0], inks = chartInks(s[0].code, s[1].code, 90), [up, down] = w.home ? [inks[1], inks[0]] : inks, mine = tape.map(([t, h, a]) => [t, w.home ? h : a, w.home ? a : h]), low = mine.reduce((m, r) => (r[1] - r[2] < m[1] - m[2] ? r : m)), hole = low[2] - low[1], most = Math.max(...mine.map(r => r[1] - r[2]));
+  const [mark, wl, ll] = await Promise.all([loadPhoto(brandLogo()), markOf(w.code), markOf(l.code), reelReady()]), { L, MID, ROOM } = CARD, W = STORY.W;
+  // Down to the bottom of the hole, a breath, then the climb. With no hole worth stopping for, it runs straight through.
+  const open = .3, run = 4.9, rest = hole >= 10 ? .7 : 0, dig = hole >= 10 ? Math.max(1.2, Math.min(3.2, run * low[0] / f.last)) : 0, end = open + run + rest, seconds = end + 2, name = teamShort(w.code);
+  const clockAt = at => (at <= open ? 0 : at >= end ? f.last : !dig ? (at - open) / run * f.last : at < open + dig ? (at - open) / dig * low[0] : at < open + dig + rest ? low[0] : low[0] + (at - open - dig - rest) / (run - dig) * (f.last - low[0]));
+  const label = t => { const n = t < 2880 ? Math.floor(t / 720) : 4 + Math.floor((t - 2880) / 300), left = Math.ceil((n < 4 ? (n + 1) * 720 : 2880 + (n - 3) * 300) - t); return `${n < 4 ? 'Q' + (n + 1) : n === 4 ? 'OT' : `${n - 3}OT`} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; };
+  const top = 944, bottom = 1396, high = Math.max(most, 3), deep = Math.max(hole, 3), mid = top + (bottom - top) * high / (high + deep), X = t => t / f.end * W, Y = m => mid - m * (bottom - top) / (high + deep), points = f.points.map(([t, m]) => [t, m * sign]);
+  const chart = reelLayer((k, x) => [[up, m => Math.max(m, 0)], [down, m => Math.min(m, 0)]].forEach(([ink, keep]) => { x.beginPath(); x.moveTo(0, mid); points.forEach(([t, m]) => x.lineTo(X(t), Y(keep(m)))); x.lineTo(X(f.last), mid); x.closePath(); x.fillStyle = ink; x.fill(); }));
+  const back = reelLayer((k, x) => {
+    x.fillStyle = '#000'; x.fillRect(0, 0, W, STORY.H); reelMark(x, mark); k.logo(wl, 300, 334, 136); k.logo(ll, 920, 334, 136);
+    for (let q = 0; q < 4 || 2880 + (q - 4) * 300 < f.end - 1; q++) { const a = q < 4 ? q * 720 : 2880 + (q - 4) * 300, b = Math.min(f.end, q < 4 ? a + 720 : a + 300); if (q) k.fill('rgba(255,255,255,.3)', X(a) - 1, top, 2, bottom - top); k.small(q < 4 ? `Q${q + 1}` : q === 4 ? 'OT' : `${q - 3}OT`, X((a + b) / 2), 1492, 34, { align: 'center', color: SOFT }); }
+    k.small(`${name} ahead`, L, 920, 38, { color: up }); k.small(`${teamShort(l.code)} ahead`, L, 1447, 38, { color: down });
+    k.small(`${cardDay(comp.date)}. Play-by-play: ESPN  ·  @tipofftalk`, MID, REEL.FLOOR, 31, { align: 'center', max: ROOM, color: SOFT });
+  });
+  let size = 0, big = 0, num = 0; reelLayer(k => { size = k.fit(words, ROOM, 236); big = k.fit([`Down ${hole}`, `Up ${most}`, 'Tied'], ROOM, 330); num = k.fit([w.score, l.score], 150, 118); });
+  const step = size * (TALL_CAP + .13), high1 = 652 - (step * (words.length - 1) + size * TALL_CAP) / 2 + size * TALL_CAP, starts = [teamShort(s[0].code), `at ${teamShort(s[1].code)}`], pit = open + dig;
+  const draw = reelFrame((k, x, t) => {
+    const at = t * seconds, clock = clockAt(at), over = at >= end, row = over ? [0, w.score, l.score] : mine.findLast(r => r[0] <= clock) || mine[0], lead = row[1] - row[2]; x.drawImage(back, 0, 0);
+    k.tall(row[1], 455, 334 + num * TALL_CAP / 2, num, { align: 'center', color: over || lead >= 0 ? '#fff' : SOFT }); k.tall(row[2], 765, 334 + num * TALL_CAP / 2, num, { align: 'center', color: !over && lead <= 0 ? '#fff' : SOFT }); k.small(over ? cardLabel(g) : label(Math.min(clock, f.last - 1)), 610, 348, 38, { align: 'center', max: 140 });
+    k.clip(0, top - 20, X(clock), bottom - top + 40, () => x.drawImage(chart, 0, 0)); k.fill('#fff', 0, mid - 2, W, 4);
+    if (!over) { x.beginPath(); x.arc(Math.max(16, Math.min(X(clock), W - 16)), Y(lead), 15, 0, 7); x.fillStyle = '#fff'; x.fill(); }
+    if (over) land(x, landed(at, end, REEL.HIT), MID, 652, 1.14, () => words.forEach((v, i) => k.tall(v, MID, high1 + step * i, size, { align: 'center', color: i === words.length - 1 ? up : '#fff' })));
+    else if (at < .8) starts.forEach((v, i) => k.tall(v, MID, 620 + i * 210, k.fit(starts, ROOM, 220), { align: 'center' }));
+    else { const hit = rest && at >= pit && at < pit + rest; k.small(name, MID, 500, 60, { align: 'center', color: up }); land(x, hit ? landed(at, pit, REEL.HIT) : 1, MID, 660, 1.12, () => k.tall(lead ? `${lead > 0 ? 'Up' : 'Down'} ${Math.abs(lead)}` : 'Tied', MID, 530 + big * TALL_CAP + 16, big, { align: 'center', color: lead > 0 ? up : '#fff' })); }
+  });
+  return { draw, seconds, name: `${w.code}-${l.code}-how-it-was-won-video`, words };
 }

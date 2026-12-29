@@ -10,3 +10,6 @@
 #hold-say { text-align: center; margin: 4px auto 0; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 /* A phone on its side is too short for all of it, so it scrolls. */
 @media (max-height: 480px) { #hold[open] { display: block; overflow-y: auto; } .hold-pic { height: 74vh; } }
+/* Making a video: the drawing fills the frame while it records, then the finished video takes its place. See video.js. */
+.card-frame :is(canvas, video) { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; background: #000; } .card-frame video { height: 100%; aspect-ratio: 9 / 16; }
+.filming .card-size { display: none; } .card-save progress { flex: 1 0 100%; height: 8px; margin: 6px 0; appearance: none; border: 0; background: #333; accent-color: #fff; } .card-save progress::-webkit-progress-bar { background: #333; } .card-save progress::-webkit-progress-value { background: #fff; } .card-save progress::-moz-progress-bar { background: #fff; }
