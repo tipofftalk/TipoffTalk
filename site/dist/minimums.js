@@ -14,13 +14,13 @@ const NBA_MINIMUMS = {
   ...Object.fromEntries(['pts36', 'three36', 'ast36', 'reb36', 'stl36', 'blk36'].map(k => [k, { full: 2000, what: 'minutes', has: p => p.mins }])),
 };
 /* Games a player's team has played. Finished seasons are 82. Without the standings, the most games any teammate has played. */
-function teamGames(code, year = 2027) {
-  if (year !== 2027) return FULL_SEASON;
+function teamGames(code, year = SEASON) {
+  if (year !== SEASON) return FULL_SEASON;
   const s = state.standings?.[code], n = s ? Number(s.wins) + Number(s.losses) : NaN;
   return Number.isFinite(n) ? n : Math.max(0, ...SAV.currentData.filter(p => p.team === code).map(p => p.gp));
 }
 /* What he needs and what he has. `share` is .5 for rookie leaders. */
-function minimumFor(p, key, { share = 1, year = 2027 } = {}) {
+function minimumFor(p, key, { share = 1, year = SEASON } = {}) {
   const m = NBA_MINIMUMS[key], games = teamGames(p.team, year); if (!m) return null;
   const need = Math.ceil((m.games ? m.games * games : m.full * games / FULL_SEASON) * share - 1e-9);
   return { need, has: m.games ? p.gp : m.has(p), what: m.games ? 'games' : m.what };

@@ -1,7 +1,7 @@
 /* "Make a graphic": one button, one preview, everywhere on the site.
    makeButton('form', { id, pick: 'last5' }) puts a button on a page. GRAPHICS.form says what that graphic shows. */
 const miss = text => Object.assign(new Error(text), { friendly: true });
-const NOW_YEAR = 2027, ESPN_LINE = 'Stats: ESPN  ·  @tipofftalk';
+const NOW_YEAR = SEASON, ESPN_LINE = 'Stats: ESPN  ·  @tipofftalk';
 const makeButton = (kind, args = {}, label = 'Make a graphic') => `<button class="make" data-make="${esc(kind)}" data-args="${esc(JSON.stringify(args))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>${esc(label)}</button>`;
 const shareButton = () => '<button data-share>Share</button>';
 const signedPlace = (me, them) => `${me.home ? 'vs' : 'at'} ${teamShort(them.code)}`;
@@ -18,7 +18,7 @@ async function cardLog(p, year = NOW_YEAR) {
 const gameCache = {};
 async function cardGame(id) {
   if (state.game.id === id && state.game.data) return state.game.data;
-  if (!gameCache[id]) { try { gameCache[id] = await fetchJSON(`${api}/summary?event=${encodeURIComponent(id)}`); } catch { throw miss("ESPN's page for that game isn't answering. Try again in a minute."); } }
+  if (!gameCache[id]) { try { gameCache[id] = await fetchJSON(`${api}/summary?event=${encodeURIComponent(id)}`, FEED_OK.game); } catch { throw miss("ESPN's page for that game isn't answering. Try again in a minute."); } }
   return gameCache[id];
 }
 function gameParts(id, data) {
@@ -84,7 +84,7 @@ const GRAPHICS = {
   },
   /* Our source stops after five seasons. When one is missing and can't be worked out for sure, there is no total. */
   contract(a) {
-    const { id, y } = a, p = cardPlayer({ id, y }), { years, more } = contractSeasons(leaguePlayer(p.name) || {}), list = needRows(years.map((s, i) => [NOW_YEAR - 1 + i, s.salary, s.option]), "We don't have a contract for him.");
+    const { id, y } = a, p = cardPlayer({ id, y }), { years, more } = contractSeasons(leaguePlayer(p.name) || {}), list = needRows(years.map((s, i) => [capYear() - 1 + i, s.salary, s.option]), "We don't have a contract for him.");
     const cells = list.map(([yr, v, o]) => [millions(v), `${yr}-${String(yr + 1).slice(-2)}`, o ? `${o} option` : '']), last = list.at(-1), h = pickHead(a, more ? [] : HEADS.contract(p, list), 'His contract');
     const total = `total${last[2] ? `, ${{ player: 'if he stays', team: 'if they keep him', mutual: 'if both say yes' }[last[2]]}` : ''}`;
     const top = more ? [[millions(list[0][1]), 'this season'], [millions(list[1][1]), 'next season']] : [[millions(list.reduce((n, r) => n + r[1], 0)), total], [list.length, 'years']];
@@ -161,16 +161,16 @@ const GRAPHICS = {
   },
   scores() {
     const games = needRows(state.games?.slice(0, 15), 'No games that day.'), pre = games.every(g => phase(g) === 'pre'), done = games.every(g => phase(g) === 'post');
-    return { name: 'games-' + state.date, paint: gamesCard({ title: pre ? (state.date === localDate() ? 'Tonight' : 'Coming up') : done ? 'Final scores' : 'Scores', sub: dayName(state.date, { weekday: 'long', month: 'long', day: 'numeric' }), games: games.map(g => { const [a, h] = sides(g), open = phase(g) === 'pre'; return { away: a.code, home: h.code, awayText: open ? teamShort(a.code) : a.score, homeText: open ? teamShort(h.code) : h.score, middle: done ? cardLabel(g).replace(/^Final\W*/, '') : cardLabel(g), won: phase(g) === 'post' && (a.won ? a.code : h.code) }; }), note: 'Scores: ESPN  ·  @tipofftalk' }) };
+    return { name: 'games-' + state.date, paint: gamesCard({ title: pre ? (state.date === gameDay() ? 'Tonight' : 'Coming up') : done ? 'Final scores' : 'Scores', sub: dayName(state.date, { weekday: 'long', month: 'long', day: 'numeric' }), games: games.map(g => { const [a, h] = sides(g), open = phase(g) === 'pre'; return { away: a.code, home: h.code, awayText: open ? teamShort(a.code) : a.score, homeText: open ? teamShort(h.code) : h.score, middle: done ? cardLabel(g).replace(/^Final\W*/, '') : cardLabel(g), won: phase(g) === 'post' && (a.won ? a.code : h.code) }; }), note: 'Scores: ESPN  ·  @tipofftalk' }) };
   },
   mypicks(a) {
-    const mine = needRows((state.today || []).filter(g => PLAY.picks[g.id]), 'Pick a winner first.'), r = picksRecord();
-    return { name: 'my-picks-' + localDate(), heads: pickHead(a, HEADS.picks(mine.map(g => ({ pick: PLAY.picks[g.id].pick, away: sides(g)[0].code }))), 'My picks'), paint: gamesCard({ title: pickHead(a, HEADS.picks(mine.map(g => ({ pick: PLAY.picks[g.id].pick, away: sides(g)[0].code }))), 'My picks').head, sub: dayName(localDate(), { weekday: 'long', month: 'long', day: 'numeric' }), games: mine.map(g => { const [a, h] = sides(g); return { away: a.code, home: h.code, awayText: teamShort(a.code), homeText: teamShort(h.code), middle: 'at', pick: PLAY.picks[g.id].pick }; }), note: r.w + r.l ? `My record: ${r.w}-${r.l}  ·  @tipofftalk` : '@tipofftalk' }) };
+    const mine = needRows((state.today || []).filter(g => PLAY.picks[g.id]), 'Pick a winner first.'), r = picksRecord(), day = localDate(new Date(mine[0].date)); // the games' date, even after midnight
+    return { name: 'my-picks-' + day, heads: pickHead(a, HEADS.picks(mine.map(g => ({ pick: PLAY.picks[g.id].pick, away: sides(g)[0].code }))), 'My picks'), paint: gamesCard({ title: pickHead(a, HEADS.picks(mine.map(g => ({ pick: PLAY.picks[g.id].pick, away: sides(g)[0].code }))), 'My picks').head, sub: dayName(day, { weekday: 'long', month: 'long', day: 'numeric' }), games: mine.map(g => { const [a, h] = sides(g); return { away: a.code, home: h.code, awayText: teamShort(a.code), homeText: teamShort(h.code), middle: 'at', pick: PLAY.picks[g.id].pick }; }), note: r.w + r.l ? `My record: ${r.w}-${r.l}  ·  @tipofftalk` : '@tipofftalk' }) };
   },
 
   /* One team */
   async lastfive(a) {
-    const { code } = a; await loadTeam(code); const games = needRows((TEAM_PAGES[code]?.games || []).filter(g => phase(g) === 'post').slice(-5).reverse(), 'No finished games to show.'), me = g => sides(g).find(x => x.code === code), them = g => sides(g).find(x => x.code !== code), h = pickHead(a, HEADS.five(games.map(g => !!me(g).won)), `Last ${games.length}`);
+    const { code } = a; await loadTeam(code); const games = needRows((TEAM_PAGES[code]?.games || []).filter(g => phase(g) === 'post').slice(-5).reverse(), TEAM_PAGES[code]?.gamesDown ? "ESPN's schedule isn't answering. Try again in a minute." : 'No finished games to show.'), me = g => sides(g).find(x => x.code === code), them = g => sides(g).find(x => x.code !== code), h = pickHead(a, HEADS.five(games.map(g => !!me(g).won)), `Last ${games.length}`);
     return { name: `${teamNick(code)}-last-${games.length}`, set: teamSet(code), heads: h, paint: listCard({ title: h.head, sub: `${teamNick(code)}, last ${games.length} games`, rows: games.map(g => ({ code: them(g).code, name: signedPlace(me(g), them(g)), value: `${me(g).won ? 'W' : 'L'} ${me(g).score}-${them(g).score}`, small: cardDay(g.date) })), note: 'Scores: ESPN  ·  @tipofftalk' }) };
   },
   hurt(a) {
@@ -198,7 +198,7 @@ const GRAPHICS = {
   },
   freeagents() {
     const rows = needRows(freeRows().slice(0, 10), 'No player fits that.');
-    return { name: 'free-agents-2027', paint: listCard({ title: 'Could be free', sub: `Summer 2027, with this year's salary${TOOL.freeTeam ? `, ${teamNick(TOOL.freeTeam)}` : ''}`, rows: rows.map(p => ({ code: p.code, name: p.name, value: millions(p.salary), small: FREE_KINDS[p.kind], p: { head: statsOf(p.name)?.head } })), note: `Options can still be picked up. JJNBA (CC BY 4.0), ${TRADE_DAY(LEAGUE.asOf)}  ·  @tipofftalk` }) };
+    return { name: `free-agents-${capYear()}`, paint: listCard({ title: 'Could be free', sub: `Summer ${capYear()}, with this year's salary${TOOL.freeTeam ? `, ${teamNick(TOOL.freeTeam)}` : ''}`, rows: rows.map(p => ({ code: p.code, name: p.name, value: millions(p.salary), small: FREE_KINDS[p.kind], p: { head: statsOf(p.name)?.head } })), note: `Options can still be picked up. JJNBA (CC BY 4.0), ${TRADE_DAY(LEAGUE.asOf)}  ·  @tipofftalk` }) };
   },
   claim() {
     const v = TOOL.verdict; if (!v?.player || v.problem) throw miss('Check a claim first.');

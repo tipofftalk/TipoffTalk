@@ -20,7 +20,7 @@ const teamRuns = (st = state.standings || {}) => Object.values(st).map(s => { co
 /* Career totals: every season through last year from our all-timers file, plus this season so far. */
 const CHASE_STATS = [['points', 13, 'pts', 'ppg', 5000], ['assists', 9, 'ast', 'apg', 1000], ['rebounds', 8, 'reb', 'rpg', 2500], ['threes', 4, 'threeM', '', 500]];
 function chaseRows(raw = ALL_TIME.raw, now = SAV.currentData) {
-  if (!raw?.players || raw.through !== '2025-26') return []; // the file has moved on, so adding this season would count it twice
+  if (!raw?.players || raw.through !== seasonName(SEASON - 1)) return []; // the file has moved on, so adding this season would count it twice
   const season = new Map(now.map(p => [p.id, p])), out = [];
   for (const [word, at, key, avg, round] of CHASE_STATS) {
     const list = raw.players.filter(p => p.t && Number.isFinite(p.t[at]) && (word !== 'threes' || p.first >= 1980)).map(p => ({ p, cur: season.get(p.id), total: p.t[at] + (season.get(p.id)?.[key] || 0) })).sort((a, b) => b.total - a.total);
@@ -47,7 +47,7 @@ async function loadBoard() {
   if (BOARD.busy) return BOARD.busy;
   if (!SAV.currentData.length || Date.now() - BOARD.at < 15 * 6e4) return;
   BOARD.busy = (async () => {
-    const got = {}, queue = [...boardPool()], work = async () => { for (let p; (p = queue.shift());) { const key = `2027-${p.id}`; try { const rows = SAV.logs[key]?.state === 'ready' ? SAV.logs[key].rows : await fetchLog(p.id, 2027, p.team); SAV.logs[key] = { state: 'ready', rows }; got[p.id] = { p, run: bestRunOf(rows) }; } catch {} } };
+    const got = {}, queue = [...boardPool()], work = async () => { for (let p; (p = queue.shift());) { const key = `${SEASON}-${p.id}`; try { const rows = SAV.logs[key]?.state === 'ready' ? SAV.logs[key].rows : await fetchLog(p.id, SEASON, p.team); SAV.logs[key] = { state: 'ready', rows }; got[p.id] = { p, run: bestRunOf(rows) }; } catch {} } };
     await Promise.all([loadTriples(), loadAllTime?.(), ...Array.from({ length: 8 }, work)]);
     Object.assign(BOARD, { logs: got, at: Date.now(), missing: boardPool().length - Object.keys(got).length });
   })().finally(() => { BOARD.busy = null; if (state.page === 'board') render(); });

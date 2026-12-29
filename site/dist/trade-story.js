@@ -13,14 +13,14 @@ const tradeStoryStats = () => ({ players: SAV.currentData, ranks: TRADE_FEED.ran
 async function loadTradeRanks() {
   if (TRADE_FEED.at) return; TRADE_FEED.at = Date.now();
   try {
-    const byId = teamRanks(await fetchJSON('https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byteam?season=2027&seasontype=2&limit=30'));
+    const byId = teamRanks(await fetchJSON('https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byteam?season=' + SEASON + '&seasontype=2&limit=30'));
     TRADE_FEED.ranks = Object.fromEntries(teams.map(t => [t[0], byId[t[3]] || []]));
     if (state.page === 'trade') render();
   } catch {}
 }
 
 const storyMoney = n => '$' + (n / 1e6).toFixed(1) + 'M';
-const storySeason = i => `${2026 + i}-${27 + i}`; // place in a player's `years` -> season
+const storySeason = i => seasonName(capYear() + i); // place in a player's `years` -> season
 const storyAnd = l => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
 const storyOwned = nick => `the ${nick}${nick.endsWith('s') ? "'" : "'s"}`;
 const storySum = (l, f) => l.reduce((n, x) => n + (f(x) || 0), 0);
@@ -116,7 +116,7 @@ function tradeReasons(r, trade, league, about) {
   else if (r.apronBefore > rules.apron1 && r.apronAfter <= rules.apron1) add('tax', 54, 'Drops below the first apron.', { Before: r.apronBefore, After: r.apronAfter, Line: rules.apron1 });
   else if (r.taxBefore > rules.tax && saved >= 3e6) add('tax', 40 + Math.min(20, saved / 1e6), `Over the luxury tax. This cuts ${storyMoney(saved)} this season.`, { 'Payroll before': r.taxBefore, 'Payroll after': r.taxAfter, 'Tax line': rules.tax });
   if (r.capRoomAfter >= 1e7 && r.capRoomAfter - Math.max(0, team.capRoom) >= 5e6) add('room', 48, `Has ${storyMoney(r.capRoomAfter)} in cap space after this.`, { Before: team.capRoom, After: r.capRoomAfter });
-  const ending = paid(r.outs).filter(p => p.free?.year === 2027 && p.free.type === 'UFA' && !p.years[1] && (p.salary >= 15e6 || line(p)?.ppg >= 14)).sort((a, b) => b.salary - a.salary)[0];
+  const ending = paid(r.outs).filter(p => p.free?.year === capYear() && p.free.type === 'UFA' && !p.years[1] && (p.salary >= 15e6 || line(p)?.ppg >= 14)).sort((a, b) => b.salary - a.salary)[0];
   const locked = paid(r.ins).filter(p => signedThrough(p) >= 1 && (p.salary >= 15e6 || line(p)?.ppg >= 12) && !away(p)).sort((a, b) => (line(b)?.ppg || 0) - (line(a)?.ppg || 0))[0];
   if (ending && locked && (line(locked)?.ppg || 0) >= (line(ending)?.ppg || 0) - 2) add('signed', 56, `${name(ending)}'s deal is up this summer. ${name(locked)} is signed through ${storySeason(signedThrough(locked))}.`, { [ending.name]: `free agent in ${ending.free.year}`, [locked.name]: locked.years.filter(Boolean).join(', ') });
 
