@@ -44,7 +44,7 @@ const ERA_COLORS = {
   WSH: [[1962, '#b3142c', '#ffffff', '#f23f55'], [1998, '#0a3a73', '#dcb884', '#d3ab74'], [2012]],
 };
 /* First season of the logo in our feed. Before that a team gets no logo, never the wrong one. */
-const LOGO_SINCE = { ATL: 2016, BKN: 2013, BOS: 1999, CHA: 2015, CHI: 1967, CLE: 2018, DAL: 2002, DEN: 2019, DET: 2018, GS: 2011, HOU: 2004, IND: 2006, LAC: 2025, LAL: 2002, MEM: 2005, MIA: 2000, MIL: 2016, MIN: 2018, NO: 2014, NY: 1996, OKC: 2009, ORL: 2026, PHI: 2016, PHX: 2014, POR: 2018, SA: 2018, SAC: 2017, TOR: 2016, UTAH: 2023, WSH: 2016 };
+const LOGO_SINCE = { ATL: 2016, BKN: 2013, BOS: 1999, CHA: 2015, CHI: 1967, CLE: 2018, DAL: 2002, DEN: 2019, DET: 2018, GS: 2011, HOU: 2004, IND: 2006, LAC: 2025, LAL: 1977, MEM: 2005, MIA: 2000, MIL: 2016, MIN: 2018, NO: 2014, NY: 1996, OKC: 2009, ORL: 2026, PHI: 2016, PHX: 2014, POR: 2005, SA: 2018, SAC: 2017, TOR: 2016, UTAH: 2023, WSH: 2016 };
 TEAM_COLORS.NONE = ['#000000', '#ffffff', '#ffffff'];
 for (const [code, list] of Object.entries(ERA_COLORS)) for (const [year, ...colors] of list) if (colors.length) TEAM_COLORS[code + year] = colors;
 
@@ -59,11 +59,11 @@ function eraLook(team, year) {
 }
 
 /* ESPN files the first Charlotte Hornets (1989 to 2002) under New Orleans. The NBA counts them as Charlotte's. */
-const espnTeam = row => (row.teamSlug === 'charlotte-hornets' ? 'CHA' : teamById(row.teamId)?.[0] || '');
+const statRowTeam = row => (row.teamSlug === 'charlotte-hornets' ? 'CHA' : teamById(row.teamId)?.[0] || '');
 /* ESPN's season rows to { year: [[team, games], ...] }, most games first. The combined row of a traded season has no team, so it's skipped. */
 function teamsByYear(rows, names) {
   const g = names.indexOf('gamesPlayed'), out = {};
-  for (const s of rows) { const code = s.teamId && espnTeam(s), n = Number(s.stats[g]); if (code && n > 0) (out[s.season.year] ||= []).push([code, n]); }
+  for (const s of rows) { const code = s.teamId && statRowTeam(s), n = Number(s.stats[g]); if (code && n > 0) (out[s.season.year] ||= []).push([code, n]); }
   for (const list of Object.values(out)) list.sort((a, b) => b[1] - a[1]);
   return out;
 }
@@ -76,3 +76,35 @@ const legendTeam = (id, year) => (LEGEND_TEAMS[id] || '').split(' ').filter(s =>
 /* The team he played for that season, or '' when nobody says. For a traded player it's the one with most games.
    career is PLAYER.career[id], or its list of seasons. */
 const seasonTeam = (career, year) => (career?.seasons || career || []).find(s => s.year === Number(year))?.team || '';
+
+/* All-timers before their career page has loaded: the season that shows his best years' colours, for the players where the middle of his career would show the wrong ones. */
+const BEST_SEASON = { 1: 1993, 15: 1996, 21: 1995, 40: 2004, 55: 1996, 84: 2003, 92: 1994, 96: 1992, 136: 2005, 140: 1994, 156: 1995, 159: 2004, 167: 2006, 169: 1995, 193: 2003, 205: 2005, 237: 2000, 242: 2001, 252: 2004, 255: 2003, 272: 2018, 306: 2009, 336: 2000, 346: 2000, 347: 2003, 396: 2006, 407: 2003, 440: 2001, 453: 1996, 454: 2002, 549: 2003, 565: 2002, 566: 2003, 575: 2001, 616: 1998, 635: 2009, 671: 2003, 692: 2006, 705: 1996, 770: 2003, 799: 1993, 800: 1997, 802: 2001, 829: 2004, 849: 2003, 857: 2005, 896: 1997, 933: 2004, 976: 2004, 996: 2004, 1015: 2018, 1031: 2011, 1710: 2006, 1966: 2018, 2004: 2009, 2011: 2008, 2166: 2017, 2178: 2006, 2386: 2009, 2387: 2007, 2419: 2021, 2751: 2010, 2754: 2014, 2758: 2018, 2778: 2010, 2798: 2010, 2799: 2009, 2807: 2010, 2991: 2010, 3015: 2010, 3190: 2020, 3213: 2015, 3243: 2011, 3244: 2014, 3276: 2018, 3277: 2010, 3416: 2015, 3442: 2015, 3444: 2019, 3447: 2012, 3452: 2011, 3544: 1992, 3554: 2017, 3720: 1992, 3733: 1995, 3983: 2017, 3988: 2018, 3989: 2015, 4011: 2017, 4015: 2015, 4238: 2013, 4239: 2014, 4247: 2018, 4248: 2019, 4259: 2018, 4269: 2017, 6442: 2017, 6446: 2015, 6448: 2020, 6454: 2015, 6472: 2014, 6478: 2027, 6622: 2015, 2534781: 2017, 2581018: 2017, 2583632: 2022, 2990962: 2019, 2991139: 2027, 2999547: 2018, 3032979: 2018, 3059319: 2017, 3133602: 2027, 3150844: 2026, 3907823: 2025, 3908809: 2022, 3936099: 2027, 4017837: 2026, 4065654: 2026, 4065673: 2020, 4277847: 2027, 4278572: 2027, 4348700: 2027, 4432165: 2027, 4432573: 2027, 4433627: 2025, 4566434: 2027, 4684806: 2025 };
+/* The team he's best known for: the franchise he played most games for, in the name and colours he wore most.
+   Takes any player from SAV.data or ALL_TIME.players. Same answer shape as eraLook. */
+function careerTeam(p) {
+  const total = (list, key) => { const by = new Map(); for (const x of list) by.set(key(x), (by.get(key(x)) || 0) + x.games); return [...by].sort((a, b) => b[1] - a[1])[0]?.[0]; };
+  const stints = (PLAYER.career[p.id]?.seasons || []).flatMap(s => (s.teams || []).map(([team, games]) => ({ team, games, look: eraLook(team, s.year) })));
+  if (stints.length) { const team = total(stints, x => x.team), mine = stints.filter(x => x.team === team), best = total(mine, x => x.look.nick + x.look.colors); return mine.filter(x => x.look.nick + x.look.colors === best).at(-1).look; }
+  const r = p.all && ALL_TIME.raw?.players.find(x => x.id === p.id);
+  if (!r) return eraLook(p.team, 2027);
+  const years = Array.from({ length: r.last - r.first + 1 }, (_, i) => r.first + i), named = years.filter(y => { const n = eraLook(r.team, y).nick; return n && (r.tn ? n === r.tn : n === teamShort(r.team)); });
+  return eraLook(r.team, BEST_SEASON[r.id] || named[named.length >> 1] || r.last);
+}
+/* The same player dressed for a season (a row of PLAYER.career[id].seasons), or for his whole career without one.
+   Hand the result to a graphic instead of the player: `team` is the colour, `oldTeam` leaves the logo off. */
+function eraPlayer(p, season) {
+  const look = season ? eraLook(season.team, season.year) : careerTeam(p);
+  return { ...p, team: look.colors, oldTeam: !look.logo, nick: look.nick, teamName: look.name, look };
+}
+
+/* One side of "At the same age": his team's word and colours from that season, with his photo in that jersey when there is one. */
+function eraPanel(p, s) {
+  const look = eraLook(s.team, s.year), others = (s.teams || []).slice(1).map(([t, g]) => `${eraLook(t, s.year).nick}, ${g} ${g === 1 ? 'game' : 'games'}`);
+  return `<div style="${teamStyle(look.colors)}"><i style="--n:${Math.max(look.nick.length, 4)}">${esc(look.nick)}</i><b>${esc(callName(p))}</b><small>${esc(s.label)}</small>${others.length ? `<small>Also ${esc(others.join('. '))}</small>` : ''}</div>`;
+}
+/* Every stop in order, each in its own colour: "Cavs 2003-10, Heat 2010-14". */
+function stintLine(seasons) {
+  const stops = [];
+  for (const s of seasons) { const look = eraLook(s.team, s.year), last = stops.at(-1); if (last && last.nick === look.nick && last.team === look.team) Object.assign(last, { to: s.year, colors: look.colors }); else stops.push({ ...look, from: s.year, to: s.year }); }
+  return stops.some(x => x.nick) ? `<p class="stints">${stops.filter(x => x.nick).map(x => `<span style="color:${TEAM_COLORS[x.colors][2]}">${esc(x.nick)} <small>${x.from - 1}-${String(x.to).slice(-2)}</small></span>`).join(' ')}</p>` : '';
+}
