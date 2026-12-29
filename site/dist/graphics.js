@@ -42,7 +42,7 @@ const GRAPHICS = {
   },
   season(a) {
     const { id, y } = a, p = cardPlayer({ id, y }), second = seasonCells(p), plain = p.all ? `Career, ${p.span}` : `${y ? SAV.season : SAV.currentSeason} season`, h = pickHead(a, HEADS.season(p), plain);
-    return { name: `${p.name}-${p.all ? 'career' : 'season'}`, set: playerSet({ id, y }), heads: h, paint: playerCard(p, { title: h.head, sub: h.head === plain ? '' : plain, rows: [[[savFmt(p.ppg), 'points'], [savFmt(p.rpg), 'rebounds'], [savFmt(p.apg), 'assists']], ...(second.length ? [second] : [])], note: `Per game, ${p.gp.toLocaleString('en-US')} ${p.gp === 1 ? 'game' : 'games'}. ${p.wiki ? 'Stats: Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE}` }) };
+    return { name: `${p.name}-${p.all ? 'career' : 'season'}`, set: playerSet({ id, y }), heads: h, paint: playerCard(p.all ? eraPlayer(p) : p, { title: h.head, sub: h.head === plain ? '' : plain, rows: [[[savFmt(p.ppg), 'points'], [savFmt(p.rpg), 'rebounds'], [savFmt(p.apg), 'assists']], ...(second.length ? [second] : [])], note: `Per game, ${p.gp.toLocaleString('en-US')} ${p.gp === 1 ? 'game' : 'games'}. ${p.wiki ? 'Stats: Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE}` }) };
   },
   bars(a) {
     const { id, y } = a;
@@ -56,7 +56,7 @@ const GRAPHICS = {
     const { id, y, key = 'ts', n } = a, p = cardPlayer({ id, y }), rows = await cardLog(p, y), played = formRows(rows).length, windows = [5, 10, 15].filter(w => played >= w + 2), size = windows.includes(Number(n)) ? Number(n) : windows[0];
     if (!size) throw miss(`He needs at least 7 games to draw a trend. He has ${played}.`);
     const line = trendLine(rows, key, size); if (line.length < 3) throw miss('Not enough games with that stat to draw a trend.');
-    const read = trendRead(rows, key, size), h = pickHead(a, HEADS.trend(read, key), `Last ${size}`);
+    const read = trendRead(rows, key, size); if (read.few) throw miss('Not enough shots yet to call it a trend.'); const h = pickHead(a, HEADS.trend(read, key), `Last ${size}`);
     return { name: `${p.name}-${TRENDS[key][0]}-trend`, heads: h, set: playerSet({ id, y }), options: [['key', key, Object.entries(TRENDS).map(([k, t]) => [k, t[0]])], ['n', String(size), windows.map(w => [String(w), `${w}-game average`])]], paint: trendCard(p, { head: h.head, line, read, season: sumGames(rows)[key], key, n: size, note: ESPN_LINE }) };
   },
   async shots(a) {
@@ -71,7 +71,7 @@ const GRAPHICS = {
     const c = PLAYER.career[id], all = needRows(c?.seasons, "ESPN's career numbers for him aren't answering."), stat = CAREER_STATS.find(s => s[0] === key) || CAREER_STATS[0], list = needRows(all.filter(s => Number.isFinite(s[stat[0]])), 'Nobody counted that in his day.'), best = careerBest(list, stat[0]);
     if (all.length < 2) throw miss('This is his first season, so there is nothing to compare yet.');
     const plain = stat[1] + (/Pct/.test(stat[0]) ? '' : ' a game'), h = pickHead(a, HEADS.career(list, best, stat[0]), plain);
-    return { name: `${p.name}-career-${stat[1]}`, heads: h, set: playerSet({ id, y }), options: [['key', stat[0], CAREER_STATS]], paint: seasonsCard(p, { big: savFmt(best[stat[0]], /Pct/.test(stat[0])), words: [h.head === plain ? (best.year === NOW_YEAR ? 'career best so far' : 'career best') : plain, best.label], title: h.head, cols: list.map(s => ({ label: `'${String(s.year).slice(-2)}`, value: s[stat[0]], peak: s === best })), note: ESPN_LINE }) };
+    return { name: `${p.name}-career-${stat[1]}`, heads: h, set: playerSet({ id, y }), options: [['key', stat[0], CAREER_STATS]], paint: seasonsCard(p.all ? eraPlayer(p) : p, { big: savFmt(best[stat[0]], /Pct/.test(stat[0])), words: [h.head === plain ? (best.year === NOW_YEAR ? 'career best so far' : 'career best') : plain, best.label], title: h.head, cols: list.map(s => ({ label: `'${String(s.year).slice(-2)}`, value: s[stat[0]], peak: s === best })), note: ESPN_LINE }) };
   },
   contract(a) {
     const { id, y } = a, p = cardPlayer({ id, y }), c = leaguePlayer(p.name), list = needRows((c?.years || []).map((v, i) => [NOW_YEAR - 1 + i, v, c.options[i]]).filter(r => r[1]), "We don't have a contract for him.").slice(0, 5);
@@ -87,14 +87,22 @@ const GRAPHICS = {
     const a = savPlayer(SAV.player), b = savPlayer(SAV.opponent), at = p => PLAYER.career[p.id]?.seasons?.find(s => s.age === PLAYER.age), x = at(a), y = at(b);
     if (!x || !y) throw miss('Their careers are still loading. Try again in a second.');
     const plain = `Both in their age ${PLAYER.age} season`, h = pickHead(g, HEADS.two(a, b, ` at ${PLAYER.age}`), plain);
-    return { name: `${a.name}-vs-${b.name}-age-${PLAYER.age}`, heads: h, paint: versusCard({ ...a, sub: x.label }, { ...b, sub: y.label }, h.head, ageRows(x, y), `Per game. ${ESPN_LINE}`) };
+    return { name: `${a.name}-vs-${b.name}-age-${PLAYER.age}`, heads: h, paint: versusCard({ ...eraPlayer(a, x), sub: x.label }, { ...eraPlayer(b, y), sub: y.label }, h.head, ageRows(x, y), `Per game. ${ESPN_LINE}`) };
+  },
+  /* Any two players, any year (versus.js), each dressed for the team he played for that season. */
+  versus(g) {
+    const now = versusNow(g.arg); if (!now.rows) throw miss('Pick two players first.');
+    const dress = i => { const p = now.pair[i].all || now.pair[i].cur, s = now.lines[i], own = now.mode === 'career' ? null : s, d = eraPlayer(own ? now.pair[i].cur || p : p, own); return { ...d, name: now.pair[i].name, sub: own ? `${s.label}, age ${s.age}` : p.span || 'Career' }; };
+    const [a, b] = [dress(0), dress(1)], ages = now.lines.map(l => l.age), plain = now.mode === 'career' ? 'Whole careers' : now.mode === 'age' && ages[0] === ages[1] ? `Both at ${ages[0]}` : `${now.names[0]} at ${ages[0]}, ${now.names[1]} at ${ages[1]}`;
+    const wiki = now.pair.some(p => p.all?.wiki);
+    return { name: `${a.name}-vs-${b.name}`, heads: pickHead(g, [], plain), paint: versusCard(a, b, g.head || plain, now.rows.filter(r => [r[1], r[2]].some(v => /\d/.test(v))), `Per game. ${wiki ? 'Stats: ESPN and Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE}`) };
   },
   top(g) {
     const col = SAV_COLUMNS.find(x => x[0] === SAV.sort), metric = SAV_METRICS.find(m => m.key === SAV.sort), name = { ppg: 'Points a game', rpg: 'Rebounds a game', apg: 'Assists a game', gp: 'Games played', mpg: 'Minutes a game' }[SAV.sort] || metric?.label || col[1];
     const who = [SAV.team !== 'all' ? SAV.team : '', SAV.pos !== 'all' ? SAV.pos : ''].filter(Boolean).join(' '), limits = [SAV.minPoints && `${SAV.minPoints}+ points a game`, SAV.minTS && `${SAV.minTS}%+ true shooting`, SAV.query && `search: ${SAV.query}`].filter(Boolean).join(', ');
     const rows = needRows(savFiltered().filter(p => Number.isFinite(p[SAV.sort])).slice(0, 10), 'Nobody fits those filters.').map((p, i) => ({ n: i + 1, code: p.team, name: p.name, p, value: SAV.sort === 'gp' ? p.gp : savFmt(p[SAV.sort], !!metric?.pct) }));
     const h = pickHead(g, HEADS.top(rows, SAV.sort, SAV.direction === 'desc'), name);
-    return { name: `top-10-${name}`, heads: h, paint: listCard({ title: h.head, sub: `${h.head === name ? '' : name + ', '}${who || (SAV.year === 'all' ? 'All-time' : 'League')} ${SAV.direction === 'desc' ? 'leaders' : 'lowest'}${SAV.year === 'all' ? '' : ', ' + SAV.season}`, rows, note: `Min. ${SAV.year === 'all' ? '400 games' : SAV.min === 'rotation' ? '10 games, 15 minutes' : '5 games, 5 minutes'}${limits ? ', ' + limits : ''}. ${SAV.year === 'all' ? 'ESPN and Wikipedia (CC BY-SA)' : `ESPN, ${shortDate(Date.now())}`}  ·  @tipofftalk` }) };
+    return { name: `top-10-${name}`, heads: h, paint: listCard({ title: h.head, sub: `${h.head === name ? '' : name + ', '}${who || (SAV.year === 'all' ? 'All-time' : 'League')} ${SAV.direction === 'desc' ? 'leaders' : 'lowest'}${SAV.year === 'all' ? '' : ', ' + SAV.season}`, rows, note: `${SAV.year === 'all' ? 'Min. 400 games' : savLeaders() ? minimumShort(SAV.sort) : SAV.min === 'rotation' ? 'Min. 10 games, 15 minutes' : 'Min. 5 games, 5 minutes'}${limits ? ', ' + limits : ''}. ${SAV.year === 'all' ? 'ESPN and Wikipedia (CC BY-SA)' : `ESPN, ${shortDate(Date.now())}`}  ·  @tipofftalk` }) };
   },
   trade: () => ({ name: `mock-trade-${TR.teams.join('-')}`, canvas: () => drawTradeGraphic(runTrade()) }),
 
@@ -154,7 +162,7 @@ const GRAPHICS = {
   },
   rookies({ key = TOOL.rookie }) {
     const old = TOOL.rookie; TOOL.rookie = key; const rows = needRows(rookieRows().slice(0, 10), 'Nobody has played enough yet.'); TOOL.rookie = old;
-    return { name: `rookies-${key}`, options: [['key', key, ROOKIE_STATS]], paint: listCard({ title: 'Rookie race', sub: ROOKIE_STATS.find(x => x[0] === key)[1] + (['ts', 'mpg'].includes(key) ? '' : ' a game'), rows: rows.map((p, i) => ({ n: i + 1, code: p.team, name: p.name, p, value: savFmt(p[key], key === 'ts') })), note: `Min. 5 games, 10 minutes. ESPN, ${shortDate(Date.now())}  ·  @tipofftalk` }) };
+    return { name: `rookies-${key}`, options: [['key', key, ROOKIE_STATS]], paint: listCard({ title: 'Rookie race', sub: ROOKIE_STATS.find(x => x[0] === key)[1] + (['ts', 'mpg'].includes(key) ? '' : ' a game'), rows: rows.map((p, i) => ({ n: i + 1, code: p.team, name: p.name, p, value: savFmt(p[key], key === 'ts') })), note: `${minimumShort(key, .5)}. ESPN, ${shortDate(Date.now())}  ·  @tipofftalk` }) };
   },
   awards() {
     const rows = needRows(awardRows().filter(r => r.spare <= 12).sort((a, b) => a.spare - b.spare).slice(0, 10), 'Games played are still loading.');
@@ -166,7 +174,7 @@ const GRAPHICS = {
   },
   claim() {
     const v = TOOL.verdict; if (!v?.player || v.problem) throw miss('Check a claim first.');
-    return { name: `stat-check-${v.player.name}`, paint: playerCard(v.player, { word: v.truth ? 'True' : v.more ? "It's more" : 'Nope', title: `"${TOOL.claim.trim()}"`, rows: [[[v.value, v.label]]], note: `${v.detail} ${ESPN_LINE}` }) };
+    return { name: `stat-check-${v.player.name}`, paint: playerCard(v.player, { word: claimWord(v), title: `"${TOOL.claim.trim()}"`, rows: [[[v.value, v.label]]], note: `${v.detail} ${ESPN_LINE}` }) };
   },
 };
 /* A season graphic is a highlight too, so only the shooting numbers worth showing make it. */

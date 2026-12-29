@@ -23,17 +23,24 @@ const toolLinks = list => `<ul class="tool-list">${list.map(([id, t, d], i) => `
 
 /* Rookies */
 const ROOKIE_STATS = [['ppg', 'Points'], ['rpg', 'Rebounds'], ['apg', 'Assists'], ['ts', 'True shooting'], ['mpg', 'Minutes']];
-function rookieRows() {
+function rookieList() {
   const names = new Set(Object.values(LEAGUE.teams).flatMap(t => t.players.filter(p => p.yos === 0).map(p => playerKey(p.name))));
-  return SAV.currentData.filter(p => names.has(playerKey(p.name)) && p.gp >= 5 && p.mpg >= 10 && Number.isFinite(p[TOOL.rookie])).sort((a, b) => b[TOOL.rookie] - a[TOOL.rookie]);
+  return SAV.currentData.filter(p => names.has(playerKey(p.name)));
+}
+/* Rookies who have played enough to be ranked, best first. The NBA asks half as much of rookies as of everyone else. */
+const rookieRows = (key = TOOL.rookie) => leagueLeaders(key, { list: rookieList(), share: .5 });
+/* Good rookies who aren't in the table yet, and why. */
+function rookiesShort(key) {
+  const out = rookieList().filter(p => p.ppg >= 10 && !qualifies(p, key, { share: .5 })).sort((a, b) => b.ppg - a.ppg).slice(0, 4);
+  return out.length ? `<p class="say">Not enough yet: ${out.map(p => { const m = minimumFor(p, key, { share: .5 }); return `${esc(p.name)} (${Math.floor(m.has)} of ${m.need} ${m.what})`; }).join(', ')}.</p>` : '';
 }
 function rookiesPage() {
   if (!LEAGUE || !SAV.currentData.length) return pageTop('Rookie race', statsWait('Loading rookies'));
   const rows = rookieRows(), k = TOOL.rookie, label = ROOKIE_STATS.find(x => x[0] === k)[1], top = rows[0];
-  if (!top) return pageTop('Rookie race') + empty('No rookies yet', 'Nobody has played 5 games.');
-  return `${statSlide(top, { kicker: `Leads all rookies in ${label.toLowerCase()}`, tag: 'h1' })}<section class="block"><h2 class="mid">Rookie race</h2><div class="pick scroll" data-keep="rookies" role="group" aria-label="Sort by">${ROOKIE_STATS.map(([v, l]) => `<button data-rookie="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div></section>
+  if (!top) return pageTop('Rookie race') + empty('No rookies yet', 'Nobody has played enough games.');
+  return `${statSlide(top, { kicker: `Leads all rookies in ${label.toLowerCase()}`, tag: 'h1' })}<section class="block"><h2 class="mid">Rookie race</h2><div class="pick scroll" data-keep="rookies" role="group" aria-label="Sort by">${ROOKIE_STATS.map(([v, l]) => `<button data-rookie="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div><p class="note">${minimumLine(k, .5)}</p></section>
 <ol class="ranks">${rows.slice(0, 20).map((p, i) => manRow({ n: i + 1, code: p.team, name: p.name, p, value: savFmt(p[k], k === 'ts'), small: `${teamShort(p.team)}, ${p.gp} games`, href: '#savant/' + p.id })).join('')}</ol>
-<div class="block"><p class="line">${makeButton('rookies', { key: k })}</p><p class="note">Players in their first NBA season, with at least 5 games and 10 minutes a game. Someone who sat out a first year hurt can still count as a rookie for the award, and isn't listed here. This is a stat table, not a prediction.</p></div>`;
+<div class="block">${rookiesShort(k)}<p class="line">${makeButton('rookies', { key: k })}</p><p class="note">Players in their first NBA season. Someone who sat out a first year hurt can still count as a rookie for the award, and isn't listed here. This is a stat table, not a prediction.</p></div>`;
 }
 
 /* 65-game watch */
@@ -127,24 +134,23 @@ function swapsPage() {
 
 /* Stat check */
 function checkPage() {
-  const v = TOOL.verdict, word = v && !v.problem ? (v.truth ? 'True' : v.more ? "It's more" : 'Nope') : '';
+  const v = TOOL.verdict, word = v && !v.problem && !v.wait ? claimWord(v) : '';
   return `${pageTop('Stat check', `<form id="claim-form"><textarea id="claim" class="find" rows="2" aria-label="The claim" placeholder="Paste a claim">${esc(TOOL.claim)}</textarea><p class="line"><button>Check it</button></p></form>`)}
-<div id="claim-answer" aria-live="polite">${!v ? '' : v.wait ? '<p class="wait">Checking</p>' : v.problem ? `<section class="block"><p class="say">${esc(v.problem)}</p></section>` : `<section class="slide star" style="${teamStyle(v.player.team)}">${img(logo(v.player.team), 'crest')}${cutout(v.player)}<i class="rise"></i><div class="copy"><p class="kicker">${esc(v.player.name)}</p>${headline(word, { lines: 1, max: 260 })}<div class="mega"><b>${esc(v.value)}</b><small>${esc(v.label)}</small></div><p class="say">${esc(v.detail)}</p><p class="line">${makeButton('claim')}<a href="#savant/${esc(v.player.id)}">Player page</a></p></div></section>`}</div>
-<section class="block"><h2 class="mid">Try one</h2><ul class="tries">${claimIdeas().map(c => `<li><button data-claim="${esc(c)}">${esc(c)}</button></li>`).join('')}</ul><p class="note">Checks this regular season only, using ESPN's numbers. We round, so 30.4 counts as 30. Rankings need 10 games, 15 minutes a game and enough attempts.</p></section>`;
+<div id="claim-answer" aria-live="polite">${!v ? '' : v.wait ? '<p class="wait">Checking</p>' : v.problem ? `<section class="block"><p class="say">${esc(v.problem)}</p></section>` : `<section class="slide star" style="${teamStyle(v.player.team)}">${img(logo(v.player.team), 'crest')}${cutout(v.player)}<i class="rise"></i><div class="copy"><p class="kicker">${esc(v.player.name)}</p>${headline(word, { lines: 1, max: 260 })}<div class="mega"><b>${esc(v.value)}</b><small>${esc(v.label)}</small></div><p class="say">${esc(v.detail)}</p><p class="line">${makeButton('claim')}<a href="#savant/${esc(v.player.id)}">Player page</a></p></div></section>${v.rule ? `<p class="note block">${esc(v.rule)}</p>` : ''}`}</div>
+<section class="block"><h2 class="mid">Try one</h2><ul class="tries">${claimIdeas().map(c => `<li><button data-claim="${esc(c)}">${esc(c)}</button></li>`).join('')}</ul><p class="note">Checks this regular season only, using ESPN's numbers. We round, so 30.4 counts as 30. Rankings use the NBA's own minimums, scaled to games played so far.</p></section>`;
 }
 function claimIdeas() {
-  const [a, b, c] = regulars().sort((x, y) => y.ppg - x.ppg);
+  const [a, b, c] = leagueLeaders('ppg');
   return a ? [`${a.name} leads the league in scoring`, `${b.name} averages 30 points at home`, `${c.name} has 5 games with 35+ points`, `${a.name} shoots 40% from three in the last 10 games`] : [];
 }
-const claimPool = stat => regulars().filter(p => { const m = SAV_METRICS.find(x => x.key === stat.key); return stat.key === 'fgPct' ? p.fga >= 50 : !m?.min || m.min(p); });
 async function runClaim(text) {
   TOOL.claim = text;
-  const c = readClaim(text, SAV.currentData, IG_PLAYER_NICKNAMES);
+  const c = readClaim(text, SAV.currentData, CLAIM_NICKS);
   if (c.problem) TOOL.verdict = c;
   else {
     let rows;
     if (claimNeedsLog(c)) { TOOL.verdict = { wait: true }; render(); try { rows = await fetchLog(c.player.id, 2027, c.player.team); } catch {} }
-    TOOL.verdict = { player: c.player, ...checkClaim(c, { rows, pool: claimPool(c.stat) }) };
+    TOOL.verdict = { player: c.player, ...checkClaim(c, { rows, pool: claimPool(c) }) };
   }
   if (state.page === 'check') { render(); $('#claim-answer').scrollIntoView({ behavior: 'smooth' }); }
 }

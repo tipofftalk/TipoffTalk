@@ -127,9 +127,8 @@ function compareRows(a, b) {
     row.note = gone.length ? `${key === 'ts' ? 'No shot totals' : 'Not counted'} for ${gone.map(callName).join(', ')}` : few.length ? `Not enough shots: ${few.map(p => lastName(p.name)).join(', ')}` : ''; return row;
   });
 }
-/* Green has more, red has less. Bars start at the middle and their length is the real number. */
+/* Green and an arrow for more, red for less. Bars start at the middle and their length is the real number. */
 const faceOff = (rows, a, b) => `<ul class="face-off">${rows.map(r => { const [label, l, w, lw, rw, x, y] = r, top = Math.max(x, y, 0) || 1, side = (text, v, up, down, who) => `<div class="${up ? 'more' : down ? 'less' : 'even'}"><i style="width:${Number.isFinite(v) ? Math.max(0, v / top * 100).toFixed(1) : 0}%"></i><b>${text}</b><span class="sr">${esc(who)}${up ? ', more' : down ? ', less' : ''}</span></div>`; return `<li><h3>${label}${r.note ? `<small>${esc(r.note)}</small>` : ''}</h3>${side(l, x, lw, rw, a)}${side(w, y, rw, lw, b)}</li>`; }).join('')}</ul>`;
-const tally = rows => [rows.filter(r => r[3]).length, rows.filter(r => r[4]).length];
 const callName = p => (FIRST_NAMES.includes(p.name) ? p.name.split(' ')[0] : lastName(p.name));
 const shortNames = (a, b) => (callName(a) === callName(b) ? [a.name, b.name] : [callName(a), callName(b)]);
 const ageRows = (x, y) => [['Points', 'avgPoints'], ['Rebounds', 'avgRebounds'], ['Assists', 'avgAssists'], ['Steals', 'avgSteals'], ['Blocks', 'avgBlocks'], ['FG %', 'fieldGoalPct'], ['3PT %', 'threePointFieldGoalPct'], ['Minutes', 'avgMinutes'], ['Games', 'gamesPlayed']].map(([l, k]) => { const r = winRow(l, x[k], y[k], v => (k === 'gamesPlayed' ? String(v) : savFmt(v))); return ['Minutes', 'Games'].includes(l) ? [...r.slice(0, 3), false, false, ...r.slice(5)] : r; });

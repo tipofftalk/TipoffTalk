@@ -147,7 +147,7 @@ function versusPage() {
   const why = now.noYears.length ? `We only have career numbers for ${now.noYears.map(p => p.name).join(' and ')}.` : now.noAge.length ? `We don't have a birthday for ${now.noAge.map(p => p.name).join(' and ')}, so there's no same age.` : '';
   const off = m => (m === 'season' && now.noYears.length) || (m === 'age' && now.noAge.length);
   return `${top}<div class="pick vs-modes" role="group" aria-label="Compare">${VS_MODES.map(([m, l]) => `<button data-vs-mode="${m}" aria-pressed="${m === now.mode}" ${off(m) ? 'disabled' : ''}>${l}</button>`).join('')}</div>${why ? `<p class="note">${esc(why)}</p>` : ''}${versusChoices(now)}
-${now.says.map(t => `<p class="say vs-say">${esc(t)}</p>`).join('')}${now.rows ? `<p class="key"><span class="more">Has more</span><span class="less">Has less</span></p>${faceOff(now.rows, now.names[0], now.names[1])}<p class="line"><button data-share>Share this</button></p>${versusSource(now)}` : ''}</section>`;
+${now.says.map(t => `<p class="say vs-say">${esc(t)}</p>`).join('')}${now.rows ? `<p class="key"><span class="more">Has more</span><span class="less">Has less</span></p>${faceOff(now.rows, now.names[0], now.names[1])}<p class="line">${makeButton('versus', { arg: versusHash(now.ask.ids, now.mode, now.mode === 'age' ? now.age : now.mode === 'season' ? now.years.join('-') : '').slice(8) }, 'Make this a graphic')}<button data-share>Share this</button></p>${versusSource(now)}` : ''}</section>`;
 }
 const versusTitle = () => { const p = versusNow().pair; return p[0] && p[1] ? p.map(x => x.name).join(' vs ') : 'Compare any two'; };
 

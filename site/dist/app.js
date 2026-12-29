@@ -162,7 +162,7 @@ function leadSlide() {
   const l = HOME_LEAD;
   if (l) return `<section class="slide ${l.photo ? '' : 'no-photo'}" style="${teamStyle(l.team)}">${l.photo ? img(l.photo, 'photo') : img(logo(l.team), 'crest')}<i class="rise"></i><div class="copy">${headline(esc(l.headline), { lines: innerWidth < 760 ? 4 : 3, max: 190 })}${l.take ? `<p class="say">${esc(l.take)}</p>` : ''}${l.link ? `<p class="line"><a href="${esc(l.link.startsWith('#') ? l.link : safeUrl(l.link))}">${esc(l.linkText || 'See more')}</a></p>` : ''}${l.credit ? `<small class="credit">${esc(l.credit)}</small>` : ''}</div></section>`;
   if (state.best) return bestSlide();
-  const leader = regulars().sort((a, b) => b.ppg - a.ppg)[0];
+  const leader = leagueLeaders('ppg')[0];
   return leader ? statSlide(leader, { kicker: 'Leading the league in scoring' }) : '<section class="slide loading"></section>';
 }
 function home() {

@@ -9,6 +9,7 @@ const SOFT = 'rgba(255,255,255,.8)', TALL_CAP = .79, SMALL_CAP = .87; // height 
 const loadPhoto = src => new Promise(done => { if (!src) return done(null); setTimeout(() => done(null), 8000); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => done(i); i.onerror = () => done(null); i.src = src; });
 /* Large photo first, ESPN's if that one is missing. */
 async function facePhoto(p) {
+  if (p.look) return loadPhoto(p.photo); // dressed for one season: that jersey or nothing
   if (p.all) return (p.nba && await loadPhoto(bigPhoto(p.nba))) || loadPhoto(p.head);
   const known = leaguePlayer(p.name), id = p.nba || known?.nba;
   return (id && await loadPhoto(bigPhoto(id))) || loadPhoto(p.head || SAV.currentData.find(x => playerKey(x.name) === playerKey(p.name))?.head);
@@ -81,6 +82,8 @@ function cardKit(x) {
       const one = k.fit(title, 740, 158), lines = one >= 112 ? [title] : twoLines(title), s = one >= 112 ? one : k.fit(lines, 740, 118), step = s * TALL_CAP + 16;
       lines.forEach((l, i) => k.tall(l, R, 290 - step * (lines.length - 1 - i), s, { align: 'right' })); k.small(sub, R, lines.length > 1 ? 290 - step - s * TALL_CAP - 22 : 122, 34, { align: 'right', max: 740, color: SOFT });
     },
+    /* A small pointer on the outside of the higher number, so green and red isn't the only sign. */
+    arrow(mid, y, text, size, side) { x.font = `900 ${size}px "Tipoff Display"`; const at = mid + side * (x.measureText(text).width / 2 + 34); x.fillStyle = '#35e06f'; x.beginPath(); x.moveTo(at - 14, y + 11); x.lineTo(at + 14, y + 11); x.lineTo(at, y - 13); x.fill(); },
     note(text) { k.small(text, MID, CARD.NOTE, 31, { align: 'center', max: ROOM, color: SOFT }); },
   };
   return k;
@@ -194,7 +197,7 @@ const versusCard = (a, b, title, rows, note) => async k => {
   const names = [a, b].map(p => (p.crest ? [p.name] : nameLines(p.name))), size = k.fit(names.flat(), 452, 112), step = size * (TALL_CAP + .12), W = 536, bottom = [a, b].some(p => p.sub) ? 640 : 690;
   [a, b].forEach((p, i) => {
     const left = i * 544, mid = i ? 800 : 280, base = cardColors(p.team)[0];
-    k.clip(left, 0, W, 1440, () => { k.ground(p.team, left, W, 420, .22); if (p.crest) k.logo(art[i][1], mid, 330, 400); else k.photo(art[i][0], mid, 610, 468, { from: .62, to: .95 }); });
+    k.clip(left, 0, W, 1440, () => { k.ground(p.team, left, W, 420, .22); if (p.crest) k.logo(art[i][1], mid, 330, 400); else if (art[i][0]) k.photo(art[i][0], mid, 610, 468, { from: .62, to: .95 }); else k.tall(p.nick || '', mid, 400, k.fit(p.nick || '', 440, 230), { align: 'center', color: cardColors(p.team)[1] }); });
     names[i].forEach((l, j) => k.tall(l, mid, bottom - step * (names[i].length - 1 - j), size, { align: 'center', shadow: base }));
     if (p.sub) k.small(p.sub, mid, 692, 32, { align: 'center', color: SOFT, max: 450 });
   });
@@ -204,7 +207,7 @@ const versusCard = (a, b, title, rows, note) => async k => {
   const top = 816, h = Math.min(92, (BOTTOM + 8 - top) / rows.length), num = k.fit(rows.flatMap(r => [r[1], r[2]]), 250, h * .92), text = Math.max(MIN, k.fit(rows.map(r => r[0]), 300, Math.min(36, h * .62), true)), tint = (up, down) => (up ? '#35e06f' : down ? '#ff6b78' : '#fff');
   rows.forEach(([label, l, r, lw, rw], i) => {
     const mid = top + h * (i + .5), y = mid + num * TALL_CAP / 2; k.x.font = `${text}px "Tipoff Label"`; const w = k.x.measureText(String(label).toUpperCase()).width + 36;
-    k.tall(l, 252, y, num, { align: 'center', color: tint(lw, rw) }); k.tall(r, 828, y, num, { align: 'center', color: tint(rw, lw) }); k.fill('#0a0a0a', MID - Math.min(w, 340) / 2, mid - text * .72, Math.min(w, 340), text * 1.44); k.small(label, MID, mid + text * SMALL_CAP / 2, text, { align: 'center', max: 320 });
+    k.tall(l, 252, y, num, { align: 'center', color: tint(lw, rw) }); k.tall(r, 828, y, num, { align: 'center', color: tint(rw, lw) }); if (lw || rw) k.arrow(lw ? 252 : 828, mid, String(lw ? l : r), num, lw ? -1 : 1); k.fill('#0a0a0a', MID - Math.min(w, 340) / 2, mid - text * .72, Math.min(w, 340), text * 1.44); k.small(label, MID, mid + text * SMALL_CAP / 2, text, { align: 'center', max: 320 });
   });
   k.note(note);
 };
