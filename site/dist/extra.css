@@ -128,8 +128,8 @@ button.half { width: 100%; border: 0; } button.half:disabled { cursor: default; 
 .phone-only.ranks { margin-top: 18px; padding: 0; }
 @media (max-width: 759px) {
   .rank-man .hurt-tag { font-size: 12px; padding: 3px 5px 2px; margin-right: 5px; }
-  .sav-view:has(.phone-only) { padding-top: 8px; display: flex; flex-direction: column; } .sav-view > .toolbar.sav-finder { order: 1; } .sav-view > .sav-settings { order: 2; }
-  .wide-only, .sav-table-wrap, .sav-finder > :not(#top-card) { display: none !important; }
+  .sav-view:has(.phone-only) { padding-top: 8px; display: flex; flex-direction: column; } .sav-view > .sav-settings { order: 2; }
+  .wide-only, .sav-table-wrap, .sav-finder > :not(.make) { display: none !important; }
   .ranks a:not(.rank-man) { grid-template-columns: 38px 52px 1fr auto; } .ranks a:not(.rank-man) .back { display: block; grid-column: 3 / -1; margin-top: -2px; font-size: 15px; }
 }
 @media (min-width: 760px) { .phone-only { display: none !important; } .tabs-big :is(a, button) { font-size: 60px; min-height: 84px; } .slide.star.who { --photo: min(70vh, 700px); min-height: var(--photo); } .hurt-tag { font-size: 18px; } .slide .hurt-tag { font-size: 22px; } }
