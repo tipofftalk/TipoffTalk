@@ -10,3 +10,6 @@
 @media (max-width: 340px) { .wide .top3 { padding-right: 10px; } .wide thead th { font-size: 14px; } .wide tbody th { font-size: 18px; } .wide tr > :first-child { padding-right: 8px; } }
 .log tbody th { font: 900 27px/1 var(--tipoff-display); text-transform: uppercase; } .log tbody th a { display: flex; flex-direction: column; justify-content: center; min-height: 58px; text-decoration: none; white-space: nowrap; }
 .log small { display: block; margin-top: 5px; font: 16px/1 var(--tipoff-label); color: #b5b5b5; } .log .dnp { text-align: left; color: #b5b5b5; } .log tr[data-open] { cursor: pointer; }
+.outs { margin-top: 34px; } .outs h3 { display: flex; align-items: center; gap: 12px; font: 22px/1 var(--tipoff-label); text-transform: uppercase; } .outs h4 { font: 18px/1 var(--tipoff-label); text-transform: uppercase; color: #ffc61a; margin-top: 18px; }
+.outs .hurt { margin-top: 6px; } .outs .hurt li { padding: 8px 0 10px; } .outs .say { margin-top: 10px; }
+@media (min-width: 760px) { .both-outs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 70px; } .outs .hurt { display: block; } }
