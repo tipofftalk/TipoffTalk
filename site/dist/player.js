@@ -84,7 +84,8 @@ function seasonAge(dob, year) { const m = String(dob || '').match(/^(\d+)\/(\d+)
 function careerSeasons(d, dob) {
   const c = (d.categories || []).find(x => x.name === 'averages'), by = new Map();
   for (const s of c?.statistics || []) { if (s.stats[0] === '-') continue; const old = by.get(s.season.year); if (!old || !s.teamId) by.set(s.season.year, s); }
-  return [...by.values()].sort((a, b) => a.season.year - b.season.year).map(s => ({ year: s.season.year, label: `${s.season.year - 1}-${String(s.season.year).slice(-2)}`, team: teamById(s.teamId)?.[0] || '', age: seasonAge(dob, s.season.year), ...Object.fromEntries(c.names.map((n, i) => [n, /-/.test(s.stats[i]) ? s.stats[i] : Number(s.stats[i])])) }));
+  const played = c ? teamsByYear(c.statistics || [], c.names) : {};
+  return [...by.values()].sort((a, b) => a.season.year - b.season.year).map(s => ({ year: s.season.year, label: `${s.season.year - 1}-${String(s.season.year).slice(-2)}`, team: played[s.season.year]?.[0][0] || '', teams: played[s.season.year] || [], age: seasonAge(dob, s.season.year), ...Object.fromEntries(c.names.map((n, i) => [n, /-/.test(s.stats[i]) ? s.stats[i] : Number(s.stats[i])])) }));
 }
 /* A best season needs 40 games, and 80 tries for threes, so a five-game cameo can't be a career high. Short careers fall back to every season. */
 function careerBest(list, k) {

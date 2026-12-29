@@ -23,7 +23,7 @@ function allTimePlayer(r, now) {
 function wikiSeasons(r) {
   const by = new Map(), keys = ['avgMinutes', 'fieldGoalPct', 'threePointFieldGoalPct', 'avgRebounds', 'avgAssists', 'avgSteals', 'avgBlocks', 'avgPoints'];
   for (const [year, g, ...v] of r.s || []) { const o = by.get(year) || { g: 0, sum: keys.map(() => 0), has: keys.map(() => true) }; o.g += g; v.forEach((x, i) => { if (x === null) o.has[i] = false; else o.sum[i] += x * g; }); by.set(year, o); }
-  return [...by].sort((a, b) => a[0] - b[0]).map(([year, o]) => ({ year, label: `${year - 1}-${String(year).slice(-2)}`, team: '', age: seasonAge(r.dob, year), gamesPlayed: o.g, ...Object.fromEntries(keys.map((k, i) => [k, o.has[i] && o.g ? o.sum[i] / o.g : null])) }));
+  return [...by].sort((a, b) => a[0] - b[0]).map(([year, o]) => ({ year, label: `${year - 1}-${String(year).slice(-2)}`, team: legendTeam(r.id, year), teams: [[legendTeam(r.id, year), o.g]].filter(t => t[0]), age: seasonAge(r.dob, year), gamesPlayed: o.g, ...Object.fromEntries(keys.map((k, i) => [k, o.has[i] && o.g ? o.sum[i] / o.g : null])) }));
 }
 function buildAllTime() {
   if (!ALL_TIME.raw) return;
