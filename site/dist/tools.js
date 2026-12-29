@@ -192,7 +192,9 @@ async function loadInjuries() {
 const hurtOf = name => TOOL.hurt?.get(playerKey(name || ''));
 const hurtTag = (name, long) => { const h = hurtOf(name); return h ? `<em class="hurt-tag ${h.kind}">${h.label}${long ? `${h.part ? `. ${esc(h.part)}` : ''}. ${esc(shortDate(h.date))}` : ''}</em>` : ''; };
 /* One team's list, or the whole league's: who's out, then day-to-day, biggest scorers first. */
-const hurtOn = code => (TOOL.injuries || []).filter(i => !code || i.code === code).sort((a, b) => (b.kind === 'out') - (a.kind === 'out') || (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0));
+/* Biggest names first: his points, or his pay if he hasn't played yet ($2M counts like a point). */
+const hurtSize = name => statsOf(name)?.ppg || (leaguePlayer(name)?.salary || 0) / 2e6;
+const hurtOn = code => (TOOL.injuries || []).filter(i => !code || i.code === code).sort((a, b) => (b.kind === 'out') - (a.kind === 'out') || hurtSize(b.name) - hurtSize(a.name));
 const hurtList = (list, league) => `<ul class="hurt">${list.map(r => { const s = statsOf(r.name); return `<li style="${teamStyle(r.code)}">${cutout(r, { tile: true, w: 260 })}<b>${s ? `<a href="#savant/${esc(s.id)}">${esc(r.name)}</a>` : esc(r.name)}</b><em class="hurt-tag ${r.kind}">${r.label}</em><p>${league ? esc(teamNick(r.code)) + '. ' : ''}<b class="when-hurt">${esc(shortDate(r.date))}</b> ${esc(r.note)}</p></li>`; }).join('')}</ul>`;
 function injuriesPage() {
   const rows = hurtOn();
