@@ -19,9 +19,9 @@ const FEATURED_TRADE = {
 };
 
 /* The one rule for the word BREAKING, anywhere on the site: the trade happened in the last 24 hours. `when` is a time like
-   '2026-12-17T15:00-05:00', or just a day, which counts from midnight Eastern so it can only run short. '' means don't show it. */
+   '2026-12-17T15:00-05:00', or just a day, which counts from midnight Eastern. '' means don't show it. */
 function tradeBand(when, now = Date.now()) {
-  const day = /T\d/.test(when) ? 0 : Date.parse(`${when} 00:00:00 GMT-0500`), age = (now - (day || Date.parse(when))) / 36e5;
+  const day = /T\d/.test(when) ? 0 : Date.parse(`${when} 00:00:00 GMT-0400`), age = (now - (day || Date.parse(when))) / 36e5;
   return !(age >= 0) || age > 30 * 24 ? '' : age < 24 ? 'BREAKING' : 'BIG TRADE';
 }
 

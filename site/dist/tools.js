@@ -6,7 +6,7 @@ const TOOLS = [
   ['awards', '65-game watch', 'How many games each star can still miss.'],
   ['rookies', 'Rookie race', 'Every rookie, sorted by any stat.'],
   ['freeagents', 'Free agents', 'Whose contract is up this summer.'],
-  ['injuries', 'Who is hurt', 'The whole league, biggest names first.'],
+  ['injuries', "Who's out", 'The whole league, biggest names first.'],
   ['moves', 'Latest trades', 'Trades and the signings that matter.'],
 ];
 const TOOL = { rookie: 'ppg', free: 'all', freeTeam: '', pickYear: 'all', claim: '', verdict: null, moves: null, injuries: null, injuriesAt: 0, movesError: false, hurtError: false, two: false };
@@ -159,10 +159,17 @@ async function runClaim(text) {
   if (state.page === 'check') { render(); $('#claim-answer').scrollIntoView({ behavior: 'smooth' }); }
 }
 
+/* "Ruled out for Sunday's game" stops being news once Sunday is over. True when the day a note names is behind us. */
+function gamePassed(i, today = gameDay()) {
+  const day = (i.shortComment || '').match(/\b(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day's\b/i)?.[0].slice(0, 3).toLowerCase(), at = Date.parse(i.date); if (!day) return false;
+  const near = [-1, 0, 1, 2, 3, 4, 5].map(n => localDate(new Date(at + n * 864e5))).find(d => dayName(d).slice(0, 3).toLowerCase() === day); return !!near && near < today;
+}
+/* Players resting or away for personal reasons are out, not hurt, so nothing here calls a list "hurt". */
+const outTitle = list => (!list.length || list.some(r => (r.kind || r.status || '').toLowerCase() === 'out') ? "Who's out" : 'Day-to-day');
 /* Injuries. One list feeds the tags on every page. */
 function readInjury(i, code) {
   const soft = /gtd|day/i.test(i.details?.fantasyStatus?.description || ''), word = (i.shortComment || '').match(/\b(questionable|doubtful|probable)\b/i)?.[1];
-  const ruled = /\bruled out\b/i.test(i.shortComment || '') && Date.now() - Date.parse(i.date) < 36 * 36e5; // the status can lag behind the note
+  const ruled = /\bruled out\b/i.test(i.shortComment || '') && Date.now() - Date.parse(i.date) < 36 * 36e5 && !gamePassed(i); // the status can lag behind the note
   const out = (/^out/i.test(i.status || '') && !soft) || (ruled && !word), label = out ? 'Out' : word ? word[0].toUpperCase() + word.slice(1).toLowerCase() : 'Day-to-day';
   return { code, name: i.athlete?.displayName, kind: out ? 'out' : 'maybe', label, part: i.details?.type || '', note: unsafeStory({ headline: i.shortComment || '' }) ? '' : i.shortComment || '', date: i.date };
 }
@@ -175,13 +182,13 @@ async function loadInjuries() {
 }
 const hurtOf = name => TOOL.hurt?.get(playerKey(name || ''));
 const hurtTag = (name, long) => { const h = hurtOf(name); return h ? `<em class="hurt-tag ${h.kind}">${h.label}${long ? `${h.part ? `. ${esc(h.part)}` : ''}. ${esc(shortDate(h.date))}` : ''}</em>` : ''; };
-/* One team's injuries, biggest scorers first. */
-const hurtOn = code => (TOOL.injuries || []).filter(i => i.code === code).sort((a, b) => (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0));
+/* One team's list: who's out, then day-to-day, biggest scorers first. */
+const hurtOn = code => (TOOL.injuries || []).filter(i => i.code === code).sort((a, b) => (b.kind === 'out') - (a.kind === 'out') || (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0));
 const hurtList = (list, league) => `<ul class="hurt">${list.map(r => { const s = statsOf(r.name); return `<li><b>${s ? `<a href="#savant/${esc(s.id)}">${esc(r.name)}</a>` : esc(r.name)}</b><em class="hurt-tag ${r.kind}">${r.label}</em><p>${league ? esc(teamNick(r.code)) + '. ' : ''}<b class="when-hurt">${esc(shortDate(r.date))}</b> ${esc(r.note)}</p></li>`; }).join('')}</ul>`;
 function injuriesPage() {
   const rows = [...(TOOL.injuries || [])].map(i => ({ ...i, s: statsOf(i.name) })).sort((a, b) => (b.s?.ppg || 0) - (a.s?.ppg || 0));
-  if (!rows.length) return pageTop('Who is hurt', `<p class="wait">${TOOL.hurtError ? "ESPN's injury report isn't answering." : 'Loading the injury report'}</p>`);
-  return `${pageTop('Who is hurt', `<div class="stats">${bigStat(rows.filter(r => r.kind === 'out').length, 'Out')}${bigStat(rows.filter(r => r.kind !== 'out').length, 'Day-to-day')}</div><p class="line">${makeButton('hurt')}</p>`)}<section class="block">${hurtList(rows.slice(0, 25), true)}<p class="note">From ESPN's injury report. The date is when each note was written, so an old "two more weeks" may nearly be up. Biggest scorers first${rows.length > 25 ? ', top 25 shown' : ''}. Every team page has its full list.</p></section>`;
+  if (!rows.length) return pageTop("Who's out", `<p class="wait">${TOOL.hurtError ? "ESPN's injury report isn't answering." : 'Loading the injury report'}</p>`);
+  return `${pageTop("Who's out", `<div class="stats">${bigStat(rows.filter(r => r.kind === 'out').length, 'Out')}${bigStat(rows.filter(r => r.kind !== 'out').length, 'Day-to-day')}</div><p class="line">${makeButton('hurt')}</p>`)}<section class="block">${hurtList(rows.slice(0, 25), true)}<p class="note">From ESPN's injury report. The date is when each note was written, so an old "two more weeks" may nearly be up. Biggest scorers first${rows.length > 25 ? ', top 25 shown' : ''}. Every team page has its full list.</p></section>`;
 }
 
 /* Trades and signings that matter. Both teams announce the same trade, so each deal is shown once. */
