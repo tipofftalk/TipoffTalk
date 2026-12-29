@@ -80,6 +80,8 @@ function bonusUpTo(p, rules, date) {
   return Math.max(0, Math.min(Math.round(left * p.kicker / spread), Math.floor(top * rules.cap) - p.salary - (p.unlikely || 0)));
 }
 
+const seasonsLeft = p => (p.years || []).filter(Boolean).length;
+
 function* tradeGroupings(items, canCombine) {
   if (!items.length) { yield []; return; }
   const [first, ...rest] = items;
@@ -99,7 +101,7 @@ function fitIncoming(players, bins, budget) {
     const tried = new Set();
     for (let b = 0; b < bins.length; b++) {
       const cost = players[i].value + (bins[b].seasons ? players[i].unlikely || 0 : 0); // 6(d), (e) and (g) count bonuses he probably won't earn too
-      const spot = `${left[b]}/${bins[b].seasons || 9}`; if (cost > left[b] || tried.has(spot) || (bins[b].seasons && players[i].years?.filter(Boolean).length > bins[b].seasons)) continue;
+      const spot = `${left[b]}/${bins[b].seasons || 9}`; if (cost > left[b] || tried.has(spot) || (bins[b].seasons && seasonsLeft(players[i]) > bins[b].seasons)) continue;
       tried.add(spot);
       left[b] -= cost; used[b].push(players[i]);
       if (place(i + 1)) return true;
@@ -166,7 +168,13 @@ function findMatch({ team, outs, ins, after, date, rules, ignoreCombineRule, noR
       return { route: 'match', groups: usedGroups, cap };
     }
   }
-  return budget.steps < 0 ? { route: 'unknown', groups: [], cap: 0 } : null;
+  if (budget.steps < 0) return { route: 'unknown', groups: [], cap: 0 };
+  // 6(j)(1)(v) bans using cap space and a traded player exception together. It doesn't mention the room exception, so nobody can be sure.
+  if (!noRoom && room > 0 && team.mle?.kind === 'room' && toMatch.length < 11) for (let mask = 1; mask < 2 ** toMatch.length; mask++) {
+    const exc = toMatch.filter((_, i) => mask >> i & 1), rest = toMatch.filter((_, i) => !(mask >> i & 1));
+    if (exc.every(p => seasonsLeft(p) <= 3) && exc.reduce((n, p) => n + p.value + (p.unlikely || 0), 0) <= team.mle.amount && rest.reduce((n, p) => n + p.value, 0) <= space) return { route: 'room', room, groups: [], cap: 0, unsure: exc };
+  }
+  return null;
 }
 
 /* Will this really be a first-round pick? "Favorable of Own/PHI (Top-8 Protected)" is, because only Philadelphia's part is protected. */
@@ -319,6 +327,12 @@ function checkTrade(league, trade) {
         say(r.code, 'fail', `Their bi-annual exception (${money(team.bae)}) is big enough, but it only takes contracts with two seasons or less left.`, 'CBA VII, 6(d)(2)');
       } else if (after > rules.apron2 && team.tpes.some(x => x.signTrade && x.expires >= date && x.amount + rules.cushion >= counts)) {
         say(r.code, 'fail', `They have an exception big enough, but it came from a sign-and-trade. Using it means staying under the second apron (${money(rules.apron2)}), and they'd finish at ${money(after)}.`, 'CBA VII, 2(e) row J', [money(after - rules.apron2), 'over the second apron']);
+      } else if (!outSalary && r.ins.length === 1 && team.mle && team.mle.kind !== 'tax' && team.mle.amount >= counts && seasonsLeft(r.ins[0]) > (team.mle.kind === 'room' ? 3 : 4)) {
+        say(r.code, 'fail', `Their ${team.mle.kind === 'room' ? 'room' : 'mid-level'} exception (${money(team.mle.amount)}) is big enough, but it only takes contracts with ${team.mle.kind === 'room' ? 'three' : 'four'} seasons or less left.`, team.mle.kind === 'room' ? 'CBA VII, 6(g)(2)' : 'CBA VII, 6(e)(2)');
+      } else if (!outSalary && r.ins.length === 1 && team.mle && team.mle.kind !== 'tax' && team.mle.amount >= counts && r.ins[0].unlikely > team.mle.amount - counts) {
+        say(r.code, 'fail', `${r.ins[0].name} makes ${money(counts)}, but he can earn ${money(r.ins[0].unlikely)} more in bonuses. The mid-level counts both, and they have ${money(team.mle.amount)} of it left.`, team.mle.kind === 'room' ? 'CBA VII, 6(g)(1)' : 'CBA VII, 6(e)(1)');
+      } else if (!outSalary && team.mle?.kind === 'tax' && team.mle.amount >= counts) {
+        say(r.code, 'fail', `Their taxpayer mid-level (${money(team.mle.amount)}) is big enough, but it can only sign players, not trade for them.`, 'CBA VII, 6(f)(1)');
       } else if (!outSalary) {
         say(r.code, 'fail', `They're taking on ${money(counts)} without sending salary back, and they don't have the cap space or an exception big enough.`, 'CBA VII, 6(j)');
       } else if (over) {
@@ -329,6 +343,8 @@ function checkTrade(league, trade) {
       }
     } else if (match.route === 'unknown') {
       say(r.code, 'check', 'This one has too many moving parts for us to check every way to match the salaries.');
+    } else if (match.unsure) {
+      say(r.code, 'check', `Cap space covers part of this and their room exception would have to cover ${match.unsure.map(p => p.name).join(' and ')}. The CBA doesn't say if one trade can use both.`, 'CBA VII, 6(j)(1)(v) and 6(g)');
     } else if (match.route === 'room') {
       say(r.code, 'pass', `Has the cap space. After sending ${money(outSalary)} they have ${money(match.room)} of room for ${money(counts)}, so salaries don't need to match.`, 'CBA VII, 6(j)(1)(v)');
       if (match.gives) say(r.code, 'info', `They'd be using cap space, so they'd have to give up their exceptions (${money(match.gives)} worth).`, 'CBA VII, 6(n)(2)');
@@ -376,7 +392,7 @@ function checkTrade(league, trade) {
       } else if (/^no/i.test(p.status)) say(r.code, 'fail', `The ${label} can't be traded right now. It's already tied up in another deal.`);
       else if (share) say(r.code, 'check', `They only have the ${p.year} ${p.round === 1 ? 'first' : 'second'} if it lands ${share[0] === share[1] ? share[0] : `${share[0]} to ${share[1]}`}. Another team gets it otherwise.`);
       else if (/\bunless\b|\bif\b/.test(p.desc)) say(r.code, 'check', `The ${label} has a string attached, so they may not end up with it.`);
-      else if (p.status !== 'Yes') say(r.code, 'check', `The ${label} comes with conditions, so it may never turn into a real pick.`);
+      else if (p.status !== 'Yes' || /^(Own|[A-Z]{3}) \((?!unprotected)/i.test(p.desc)) say(r.code, 'check', `The ${label} comes with conditions, so it may never turn into a real pick.`);
     }
     for (const l of swapLines(league, report, r)) say(r.code, ...l);
     if (r.picksOut.some(p => p.round === 1)) {
