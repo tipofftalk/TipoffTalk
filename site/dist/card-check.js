@@ -66,8 +66,8 @@ function checkCard(seen) {
   seen.forEach((o, i) => {
     const later = seen.slice(i + 1).filter(b => b.area.w && meets(o.area, b.area));
     if (o.what === 'logo') {
-      const name = `The ${o.name || 'team'} logo`, top = Math.max(0, ...o.area.at), hits = later.map(b => [under(o.area, top * .4, [b.area], 45), b]).filter(h => h[0] > .01).sort((a, b) => b[0] - a[0]);
-      if (hits.length) say('logo', `${name}${o.faded ? ' in the background' : ''} is ${pct(under(o.area, top * .4, hits.map(h => h[1].area), 45))} covered, mostly by ${cover[hits[0][1].what](hits[0][1])}.`);
+      const name = `The ${o.name || 'team'} logo`, top = Math.max(0, ...o.area.at), hits = later.map(b => [under(o.area, top * .4, [b.area], 45), b]).filter(h => h[0] > .002).sort((a, b) => b[0] - a[0]);
+      if (hits.length) say('logo', `${name}${o.faded ? ' in the background' : ''} is ${pct(Math.max(.01, under(o.area, top * .4, hits.map(h => h[1].area), 45)))} covered, mostly by ${cover[hits[0][1].what](hits[0][1])}.`);
       const gone = o.all ? 1 - o.area.at.reduce((n, v) => n + v, 0) / o.all : 0; if (gone > .02 && !o.faded) say('cut', `${name} has ${pct(gone)} cut off.`);
       if (Math.abs(o.stretch - 1) > .03) say('stretched', `${name} is stretched.`);
     }
