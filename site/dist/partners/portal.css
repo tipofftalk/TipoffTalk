@@ -8,7 +8,7 @@
 .big-btn { background: #fff; color: #000; font: 24px var(--tipoff-label); text-transform: uppercase; min-height: 60px; padding: 0 28px; margin-top: 22px; }
 .big-btn:disabled { opacity: .5; }
 .asks { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: center; } .asks > button:not(.big-btn) { font: 20px var(--tipoff-label); text-transform: uppercase; min-height: 48px; margin-top: 22px; border-bottom: 3px solid var(--ink); }
-.who-hero { min-height: 0; } .who-hero .copy { padding-top: 150px; } .who-hero .ghost { opacity: .3; top: 46%; width: 120%; max-width: 900px; } .who-hero .rise { background: linear-gradient(to bottom, transparent, var(--team) 80%); }
+.who-hero { min-height: 0; } .who-hero .copy { padding-top: 150px; } .who-hero .rise { background: linear-gradient(to bottom, transparent, var(--team) 80%); }
 .draft { margin-top: 44px; } .draft > img, .draft .pic { width: 100%; max-width: 640px; height: auto; }
 .draft h3 { font: 900 46px/.9 var(--tipoff-display); text-transform: uppercase; transform: scaleY(1.12); transform-origin: bottom; margin-top: 30px; }
 .draft .words { white-space: pre-wrap; margin-top: 14px; max-width: 38em; overflow-wrap: anywhere; }

@@ -8,8 +8,8 @@ const careerSpan = (first, last, active) => `${first - 1} to ${active ? 'now' : 
 const T_KEYS = ['gp', 'mins', 'fgm', 'fga', 'threeM', 'threeA', 'ftm', 'fta', 'reb', 'ast', 'stl', 'blk', 'to', 'pts'];
 
 function allTimePlayer(r, now) {
-  const active = r.last >= 2027 || !!now, team = (active && now?.team && teamData(now.team) ? now.team : r.team);
-  const p = { id: r.id, name: r.name, position: r.pos || '-', team, nick: team === r.team && r.tn || teamShort(team), oldTeam: team === r.team && !!r.tn, teamName: `${r.tn || ''} ${teamData(team)?.[1] || team}`.trim(), all: true, active, nba: r.nba || 0, span: careerSpan(r.first, r.last, active), head: r.nba ? nbaTile(r.nba) : r.h ? `https://a.espncdn.com/i/headshots/nba/players/full/${r.id}.png` : '', head2: r.nba && r.h ? `https://a.espncdn.com/i/headshots/nba/players/full/${r.id}.png` : '' };
+  const active = r.last >= 2027 || !!now, look = careerTeam({ id: r.id, all: true }), team = look.team || r.team;
+  const p = { id: r.id, name: r.name, position: r.pos || '-', team, nick: look.nick, colors: look.colors, oldTeam: !look.logo, teamName: look.name, photo: r.last >= 2016 && now?.team !== team ? seasonPhoto(r.nba, team, look.year) : '', all: true, active, nba: r.nba || 0, span: careerSpan(r.first, r.last, active), head: r.nba ? nbaTile(r.nba) : r.h ? `https://a.espncdn.com/i/headshots/nba/players/full/${r.id}.png` : '', head2: r.nba && r.h ? `https://a.espncdn.com/i/headshots/nba/players/full/${r.id}.png` : '' };
   if (r.t) {
     T_KEYS.forEach((k, i) => { p[k] = r.t[i] + (now && Number.isFinite(now[k]) ? now[k] : 0); });
     const per = k => (p.gp ? p[k] / p.gp : null), pc = (a, b) => (b > 0 ? 100 * a / b : null);
@@ -23,13 +23,13 @@ function allTimePlayer(r, now) {
 function wikiSeasons(r) {
   const by = new Map(), keys = ['avgMinutes', 'fieldGoalPct', 'threePointFieldGoalPct', 'avgRebounds', 'avgAssists', 'avgSteals', 'avgBlocks', 'avgPoints'];
   for (const [year, g, ...v] of r.s || []) { const o = by.get(year) || { g: 0, sum: keys.map(() => 0), has: keys.map(() => true) }; o.g += g; v.forEach((x, i) => { if (x === null) o.has[i] = false; else o.sum[i] += x * g; }); by.set(year, o); }
-  return [...by].sort((a, b) => a[0] - b[0]).map(([year, o]) => ({ year, label: `${year - 1}-${String(year).slice(-2)}`, team: '', age: seasonAge(r.dob, year), gamesPlayed: o.g, ...Object.fromEntries(keys.map((k, i) => [k, o.has[i] && o.g ? o.sum[i] / o.g : null])) }));
+  return [...by].sort((a, b) => a[0] - b[0]).map(([year, o]) => ({ year, label: `${year - 1}-${String(year).slice(-2)}`, team: legendTeam(r.id, year), teams: [[legendTeam(r.id, year), o.g]].filter(t => t[0]), age: seasonAge(r.dob, year), gamesPlayed: o.g, ...Object.fromEntries(keys.map((k, i) => [k, o.has[i] && o.g ? o.sum[i] / o.g : null])) }));
 }
 function buildAllTime() {
   if (!ALL_TIME.raw) return;
   const now = new Map(SAV.currentData.map(p => [p.id, p]));
-  ALL_TIME.players = ALL_TIME.raw.players.map(r => allTimePlayer(r, now.get(r.id)));
   for (const r of ALL_TIME.raw.players) if (r.c) PLAYER.career[r.id] ||= { seasons: wikiSeasons(r), draft: '' };
+  ALL_TIME.players = ALL_TIME.raw.players.map(r => allTimePlayer(r, now.get(r.id)));
   if (SAV.year === 'all') { SAV.data = ALL_TIME.players; SAV.season = 'Career'; SAV.status = 'ready'; allTimeDefaults(); }
 }
 function allTimeDefaults() {
@@ -55,7 +55,7 @@ async function loadAllTime() {
   ALL_TIME.loading = true;
   try { const r = await fetch('data/alltime.json'); if (!r.ok) throw new Error(r.status); ALL_TIME.raw = await r.json(); buildAllTime(); ALL_TIME.failed = false; } catch { ALL_TIME.failed = true; if (SAV.year === 'all') SAV.status = 'error'; }
   ALL_TIME.loading = false;
-  if (['savant', 'play'].includes(state.page)) render();
+  if (['savant', 'play', 'versus'].includes(state.page)) render();
 }
 /* Greats most fans call by their first name. */
 const FIRST_NAMES = ['LeBron James', 'Magic Johnson', 'Kobe Bryant', 'Luka Doncic', 'Giannis Antetokounmpo'];

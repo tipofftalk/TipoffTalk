@@ -21,6 +21,7 @@ There is nothing else to install and no build step.
 | `site/dist/instagram-tags.js` | **Edit by hand:** fix how an Instagram post is tagged |
 | `site/dist/core.js` | Team colours, headlines, photos, live feeds |
 | `site/dist/app.js`, `team.js`, `savant.js`, `trade.js` | The pages |
+| `site/dist/eras.js` | The team, name, colours and photo for any season, back to 1947 |
 | `site/dist/alltime.js`, `data/alltime.json` | All-timers: careers of 1,242 current and retired players |
 | `site/dist/game.js`, `player.js` | Game pages, shot charts, splits, career arcs |
 | `site/dist/form.js` | Last 5, 10 and 15 games: the numbers, the trend chart, and a graphic of each |
