@@ -49,4 +49,6 @@ function pickNote(p, code) {
   const from = teamNick(p.id?.split('-')[0]), all = pickWords(p, code), words = /^their own, after/.test(all) ? all : all.replace(/^their own(, |$)/, '');
   return code ? words : words.replace(/\btheir own\b/g, from).replace(/\btheir\b/g, `the ${from}${from.endsWith('s') ? "'" : "'s"}`).replace(/\bthey\b/g, `the ${from}`);
 }
-const pickTag = (p, code) => { const note = pickNote(p, code); return note && ` (${note})`; };
+/* A trade graphic has room for one short line, so a long note there only says who it's from and that there are conditions. */
+const shortNote = note => (note.length <= 36 ? note : `${note.match(/^([A-Z0-9][A-Za-z0-9 ]+), /)?.[1] || ''}, with conditions`.replace(/^, /, ''));
+const pickTag = (p, code) => { const note = pickNote(p, code); return note && ` (${code ? note : shortNote(note)})`; };

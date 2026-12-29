@@ -9,7 +9,7 @@ const raw = JSON.parse(read('./fixtures/picks-2026-12-28.json')); // JJNBA's lis
 const build = (list = raw) => ({ teams: Object.fromEntries(Object.entries(list).map(([c, l]) => [c, { picks: l.map(([year, round, desc, status], i) => ({ id: `${c}-${year}-${round}-${i}`, year, round, desc, status })) }])) });
 const NICK = { ATL: 'Hawks', BOS: 'Celtics', BKN: 'Nets', CHA: 'Hornets', CHI: 'Bulls', CLE: 'Cavaliers', DAL: 'Mavericks', DEN: 'Nuggets', DET: 'Pistons', GS: 'Warriors', HOU: 'Rockets', IND: 'Pacers', LAC: 'Clippers', LAL: 'Lakers', MEM: 'Grizzlies', MIA: 'Heat', MIL: 'Bucks', MIN: 'Timberwolves', NO: 'Pelicans', NY: 'Knicks', OKC: 'Thunder', ORL: 'Magic', PHI: '76ers', PHX: 'Suns', POR: 'Trail Blazers', SAC: 'Kings', SA: 'Spurs', TOR: 'Raptors', UTAH: 'Jazz', WSH: 'Wizards' };
 const ctx = vm.createContext({ teamNick: c => NICK[c] || c });
-vm.runInContext(site('pick-words.js') + site('trade-engine.js') + ';Object.assign(this, { readPick, pickNote, sureFirst, pickShare })', ctx);
+vm.runInContext(site('pick-words.js') + site('trade-engine.js') + ';Object.assign(this, { readPick, pickNote, sureFirst, pickShare, pickTag })', ctx);
 const league = checkPicks(build()), of = (c, year, round) => league.teams[c].picks.filter(p => p.year === year && p.round === round);
 const say = (desc, code = 'MIL', round = 1, extra = {}) => ctx.pickNote({ id: `${code}-x`, desc, round, ...extra }, code);
 
@@ -64,7 +64,9 @@ test('every pick on the site reads in plain words, short enough for a phone, exc
 test("on a trade graphic, their own becomes the sending team's name", () => {
   const p = of('CHA', 2028, 1)[0]; assert.equal(ctx.pickNote(p, ''), 'better of Hornets and Timberwolves');
   assert.equal(ctx.pickNote(of('SAC', 2027, 2)[0], ''), "unless the Spurs' 1st that year lands 1-16, then the Thunder get it");
-  assert.equal(ctx.pickNote({ id: 'TOR-2028-1-x', desc: 'Own', round: 1 }, ''), '');
+  assert.equal(ctx.pickTag({ id: 'TOR-2028-1-x', desc: 'Own', round: 1 }, ''), '');
+  assert.equal(ctx.pickTag(p, ''), ' (better of Hornets and Timberwolves)'); assert.equal(ctx.pickTag(of('DET', 2028, 2).find(x => /^NYK/.test(x.desc)), ''), ' (Knicks, with conditions)'); // short enough for a graphic
+  assert.equal(ctx.pickTag(of('CHA', 2029, 1)[0], ''), ' (with conditions)');
 });
 test('the trade rules still read the fixed wording', () => {
   const sure = (c, y, i = 0) => ctx.sureFirst(of(c, y, 1)[i]), share = (c, y, d) => [...ctx.pickShare(of(c, y, 1).find(p => p.desc.startsWith(d)))];
