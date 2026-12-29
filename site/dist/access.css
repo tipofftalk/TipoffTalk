@@ -1,0 +1,26 @@
+/* Reading on a phone: box score, game log, who's out. Loaded last. */
+.box .table { mask-image: none; }
+.wide thead th { font-size: 16px; line-height: 1.05; color: #b5b5b5; vertical-align: bottom; } .wide .top3 { padding-right: 14px; } .wide thead .top3 { color: #fff; }
+.wide td { font-size: 17px; } .wide td.top3 { font: 900 30px/1 var(--tipoff-display); }
+.wide tr > :first-child { white-space: normal; padding-right: 12px; } .wide tbody th { line-height: 1; }
+.wide .part th { font: 18px/1 var(--tipoff-label); color: var(--ink); padding-block: 22px 4px; } .wide thead + tbody .part th { padding-top: 12px; }
+.quarters { font-size: 16px; } .quarters thead th { color: #b5b5b5; }
+.quarters:is(.q7, .q8, .q9, .q10) td { font-size: 22px; } .quarters:is(.q7, .q8, .q9, .q10) td.hot { font-size: 28px; }
+.wide tbody tr > * { padding-block: 5px; } .swipe + .note { margin-top: 8px; }
+@media (max-width: 340px) { .wide .top3 { padding-right: 10px; } .wide thead th { font-size: 14px; } .wide tbody th { font-size: 18px; } .wide tr > :first-child { padding-right: 8px; } }
+.log tbody th { font: 900 27px/1 var(--tipoff-display); text-transform: uppercase; } .log tbody th a { display: flex; flex-direction: column; justify-content: center; min-height: 58px; text-decoration: none; white-space: nowrap; }
+.log small { display: block; margin-top: 5px; font: 16px/1 var(--tipoff-label); color: #b5b5b5; } .log .dnp { text-align: left; color: #b5b5b5; } .log tr[data-open] { cursor: pointer; }
+.outs { margin-top: 34px; } .outs h3 { display: flex; align-items: center; gap: 12px; font: 22px/1 var(--tipoff-label); text-transform: uppercase; } .outs h4 { font: 18px/1 var(--tipoff-label); text-transform: uppercase; color: #ffc61a; margin-top: 18px; }
+.outs .hurt { margin-top: 6px; } .outs .hurt li { padding: 8px 0 10px; } .outs .say { margin-top: 10px; }
+@media (min-width: 760px) { .both-outs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 70px; } .outs .hurt { display: block; } }
+@media (max-width: 759px) { .toolbar.sav-finder { margin: 20px 0 8px; } }
+
+/* Words that were too faint for where they sit. The coloured bars and dots keep their colours. */
+.sv-percent-number { color: #000; } .bars small { color: #fff; } .depth .out { opacity: .72; }
+:is(.slide.star .kicker, .slide.best .mega small, .slide .credit) { text-shadow: 0 0 3px #000, 0 0 10px color-mix(in srgb, var(--team) 60%, #000), 0 0 18px color-mix(in srgb, var(--team) 60%, #000); } .slide .credit { opacity: 1; }
+.sav-log-bars small { font: 13px/1 var(--tipoff-label); color: #b5b5b5; }
+
+/* Room for a thumb: 44 pixels each way */
+.pick :is(button, a), .line :is(a, button) { min-width: 44px; } .pick.scroll button { text-align: center; }
+.note a { padding: 14px 0; } footer p a { padding: 14px 0; } .depth li { padding: 0; } .depth li a { min-height: 44px; display: inline-flex; align-items: center; }
+.bars b a { display: inline-block; padding: 10px 0; margin: -10px 0; min-width: 44px; }

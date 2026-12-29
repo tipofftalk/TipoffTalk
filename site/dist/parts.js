@@ -21,6 +21,7 @@ const PARTS = { lost: [] };
     'minimums.js': () => ({ leagueLeaders: () => [], qualifies: () => false }),
     'trade.js': () => ({ openTrade: none }),
     'story.js': () => ({ gameStory: () => null, playerStory: () => null }),
+    'box.js': () => ({ boxTable: () => sorry('The box score'), quarterTable: blank, whosOut: () => sorry("Who's out"), logTable: () => sorry('The game log') }),
     'game.js': () => ({ loadGame: later }),
     'player.js': () => ({ PLAYER: { shots: {}, career: {} }, gamesLeft: () => null }),
     'tools.js': () => ({ TOOL: { injuries: null, hurtError: true, moves: [], injuriesAt: Infinity }, hurtOf: none, hurtOn: () => [], hurtTag: blank, statsOf: none, deals: () => [], moreLinks: blank, toolLinks: () => sorry('This part'), loadInjuries: later, loadMoves: later, PAGE_START: 0 }),

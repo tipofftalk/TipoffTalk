@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const read = f => readFileSync(new URL('../site/dist/' + f, import.meta.url), 'utf8');
 const noop = () => {};
 const ctx = vm.createContext({ document: { addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], fonts: { ready: { then: noop } } }, addEventListener: noop, requestAnimationFrame: noop, localStorage: { getItem: () => null, setItem: noop }, Intl, URL, console, state: { page: '' }, location: {} });
-for (const f of ['core.js', 'faces.js', 'eras.js', 'minimums.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'game.js', 'player.js', 'form.js', 'headlines.js', 'candidates.js', 'claims.js', 'tools.js', 'team.js', 'play.js', 'board.js']) vm.runInContext(read(f), ctx);
+for (const f of ['core.js', 'faces.js', 'eras.js', 'minimums.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'box.js', 'game.js', 'player.js', 'form.js', 'headlines.js', 'candidates.js', 'claims.js', 'tools.js', 'team.js', 'play.js', 'board.js']) vm.runInContext(read(f), ctx);
 const run = code => vm.runInContext(code, ctx);
 const plain = x => JSON.parse(JSON.stringify(x));
 
@@ -128,7 +128,7 @@ test('the trend compares the latest games with the ones before them, using total
 });
 
 test('every "Make a graphic" button opens a graphic that exists', () => {
-  const files = ['app.js', 'game.js', 'player.js', 'form.js', 'savant.js', 'trade.js', 'tools.js', 'team.js', 'play.js', 'graphics.js', 'versus.js', 'board.js'], used = new Set();
+  const files = ['app.js', 'box.js', 'game.js', 'player.js', 'form.js', 'savant.js', 'trade.js', 'tools.js', 'team.js', 'play.js', 'graphics.js', 'versus.js', 'board.js'], used = new Set();
   for (const f of files) for (const m of read(f).matchAll(/(?:makeButton\('|data-make="|make:\['|make = \['|\[\[?')([a-z]+)'?(?:"|'|\)|,)/g)) if (!/^\[/.test(m[0]) || f === 'graphics.js' && /^\[\[?'[a-z]+',$/.test(m[0]) && read(f).includes(`['${m[1]}', {`)) used.add(m[1]);
   vm.runInContext(read('cards.js') + read('graphics.js'), ctx);
   const made = new Set(plain(run('Object.keys(GRAPHICS)')));
