@@ -93,7 +93,7 @@ ${page.ranks?.length ? `<section class="block"><h2 class="mid">Where they rank</
 ${scheduleSection(code, games)}`,
   roster: ({ code, roster }) => {
     const deal = deals().filter(x => x.codes.includes(code)).slice(0, 4);
-    return `${roster.length ? `<div class="roster" data-keep="roster">${[...roster].sort((a, b) => (b.stats?.ppg || 0) - (a.stats?.ppg || 0)).map(p => `<${p.stats ? `a href="#savant/${esc(p.stats.id)}"` : 'div'} class="man">${cutout({ ...p, head: p.stats?.head }, { tile: true })}<b>${esc(p.name)}</b><small>${hurtTag(p.name)}${esc([p.pos, p.twoWay ? 'two-way' : '', p.stats ? savFmt(p.stats.ppg) + ' points' : 'No stats yet'].filter(Boolean).join(' · '))}</small></${p.stats ? 'a' : 'div'}>`).join('')}</div>` : leagueWait('Loading the roster')}
+    return `${roster.length ? `<div class="roster" data-keep="roster">${[...roster].sort((a, b) => (b.stats?.ppg || 0) - (a.stats?.ppg || 0)).map(p => `<${p.stats ? `a href="#savant/${esc(p.stats.id)}"` : 'div'} class="man">${cutout({ ...p, code, head: p.stats?.head }, { tile: true })}<b>${esc(p.name)}</b><small>${hurtTag(p.name)}${esc([p.pos, p.twoWay ? 'two-way' : '', p.stats ? savFmt(p.stats.ppg) + ' points' : 'No stats yet'].filter(Boolean).join(' · '))}</small></${p.stats ? 'a' : 'div'}>`).join('')}</div>` : leagueWait('Loading the roster')}
 ${depthSection(roster)}
 ${deal.length ? `<section class="block"><h2 class="mid">Latest moves</h2><ul class="moves">${deal.map(moveLine).join('')}</ul><p class="line"><a href="#moves">Around the league</a></p></section>` : ''}`;
   },

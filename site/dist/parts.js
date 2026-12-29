@@ -15,6 +15,7 @@ const PARTS = { lost: [] };
     'featured.js': () => ({ HOME_LEAD: null, FEATURED_TRADE: null, TEAM_PHOTOS: {}, TEAM_SPONSORS: {} }),
     'instagram-tags.js': () => ({ IG_TAG_FIXES: {}, IG_PLAYER_NICKNAMES: {}, IG_TEAM_NICKNAMES: {} }),
     'instagram.js': () => ({ igSection: () => sorry('Our posts'), refreshInstagram: later }),
+    'faces.js': () => ({ nbaNumber: p => p.nba || 0, facePics: p => (p.head ? [p.head] : []) }),
     'savant.js': () => ({ SAV: { data: [], currentData: [], logs: {}, year: 0, season: '', status: 'error', mode: 'explore' }, SAV_METRICS: [], SAV_COLUMNS: [], savFmt: v => (Number.isFinite(v) ? v.toFixed(1) : '-'), regulars: () => [], savPlayer: none, savScope: none, openSavant: none, refreshSavant: later }),
     'alltime.js': () => ({ ALL_TIME: { raw: null, players: null, failed: true }, ALL_MIN: {}, loadAllTime: later, buildAllTime: none, allTimeDefaults: none, savScope: none }),
     'minimums.js': () => ({ leagueLeaders: () => [], qualifies: () => false }),
