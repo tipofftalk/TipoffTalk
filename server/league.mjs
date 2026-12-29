@@ -59,6 +59,22 @@ function player(p) {
   return out;
 }
 
+// Pay that only counts toward the aprons (bonuses he probably won't earn), minimum deals signed mid-season,
+// and, for players with a trade bonus, how much of each season is guaranteed.
+function extras(out, raw, unlikely) {
+  const last = n => n.toLowerCase().split(' ').pop(); // their bonus list says Nicolas where the roster says Nic
+  const bonus = unlikely.filter(x => x.name === raw.name || (last(x.name) === last(raw.name) && x.pos === raw.pos && x.age === raw.age)).reduce((n, x) => n + (number(x.s26) || 0), 0);
+  if (bonus) out.unlikely = bonus;
+  if (raw.min_exc) out.minimum = true;
+  const sure = out.years.map((v, i) => (!v || out.options[i] ? 1 : Math.min(1, (number(raw.gtd?.[i]) ?? (raw.ng?.[i] ? 0 : v)) / v)));
+  if (out.kicker && sure.some((v, i) => i && v < 1)) out.sure = sure;
+  return out;
+}
+
+// What's left of each mid-level is listed, but not that a team spent its taxpayer one. Locked at the second apron, none left,
+// and someone paid exactly that amount: they used it, which rules out every first-apron move this season (VII, 2(e)(2)(iii)(B)).
+const TAX_MID_LEVEL = Math.round(5e6 * RULES.cap / 136021000 / 1000) * 1000;
+
 export function buildLeague({ teams, summary, draft, exceptions }) {
   const kinds = { 'Non-taxpayer Mid-Level': 'mle', 'Room Mid-Level': 'room', 'Taxpayer Mid-Level': 'tax' }, held = Object.fromEntries((exceptions.teams || []).map(x => [x.team, x]));
   const league = { asOf: exceptions.as_of, source: { name: 'JJNBA', url: 'https://jjnba.com/', licence: 'CC BY 4.0' }, rules: RULES, teams: {} };
@@ -68,8 +84,9 @@ export function buildLeague({ teams, summary, draft, exceptions }) {
     if (!t?.players?.length || !number(apron) || !number(tax) || !number(t.cap_space)) throw new Error(`incomplete data for ${name}`);
     league.teams[code] = {
       name, apron, tax, capRoom: t.cap_space, hardCap: { '1st Apron': 1, '2nd Apron': 2 }[t.hard_cap] || 0,
+      ...(t.hard_cap === '2nd Apron' && held[name] && !held[name].mle && t.players.some(p => p.s26 === TAX_MID_LEVEL) && { usedTax: true }),
       active: s.active, dead: s.dead,
-      players: t.players.map(player),
+      players: t.players.map(p => extras(player(p), p, t.unlikely_incentives || [])),
       ...(held[name]?.mle?.amount > 0 && { mle: { kind: kinds[held[name].mle.kind], amount: held[name].mle.amount } }),
       ...(held[name]?.bae?.amount > 0 && { bae: held[name].bae.amount }),
       tpes: exceptions.tpes.filter(x => x.team === name && !x.expired).map(({ from, amount, expires }) => ({ from, amount, expires, ...(t.spending_tools?.some?.(s => s.snt && s.source === `TPE (${from})`) && { signTrade: true }) })),
