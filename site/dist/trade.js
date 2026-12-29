@@ -185,13 +185,13 @@ async function drawTradeGraphic(result) {
     const left = i * (w + gap), [base, trim] = TEAM_COLORS[code], r = result.teams[code], center = left + w / 2;
     const mark2 = (size, y, alpha) => { if (logos[i]) { x.globalAlpha = alpha; x.drawImage(logos[i], center - size / 2, y - size / 2, size, size); x.globalAlpha = 1; } };
     box(left, 0, w, photoH, () => {
-      x.fillStyle = base; x.fillRect(left, 0, w, photoH); mark2(w * 1.25, 330, .28);
+      x.fillStyle = base; x.fillRect(left, 0, w, photoH);
       const f = faces[i];
       if (f) { const h = Math.max(560, Math.min(680, w * 1.15)), fw = h * f.width / f.height; x.drawImage(f, center - fw / 2, photoH - h, fw, h); }
       const g = x.createLinearGradient(0, photoH - 190, 0, photoH); g.addColorStop(0, base + '00'); g.addColorStop(1, base); x.fillStyle = g; x.fillRect(left, photoH - 190, w, 190);
     });
     box(left, panelY, w, panelH, () => {
-      x.fillStyle = base; x.fillRect(left, panelY, w, panelH); mark2(w * 1.15, panelY + panelH / 2, .13);
+      x.fillStyle = base; x.fillRect(left, panelY, w, panelH);
       const rows = [...r.ins.map(p => [p.name, p.twoWay ? '(two-way)' : `(${millions(p.salary)})`]), ...r.picksIn.map(p => { const [, name, note = ''] = pickLabel('', p).match(/^(.*?)(?: (\(.*\)))?$/); return [name, note]; }), ...r.swapsIn.map(p => [`${p.year} 1st swap`, `(with ${teamShort(p.with)})`])];
       const pad = n > 2 ? 20 : 34, room = panelH - 110;
       let size = Math.min(58, room / Math.max(rows.length, 1) / 1.14);

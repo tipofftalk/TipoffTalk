@@ -46,7 +46,7 @@ function shotSection(data, codes) {
   const code = codes[GAME_VIEW.side], mine = all.filter(s => s.team === code), shooters = boxRows(data).find(t => t.code === code)?.rows.filter(p => mine.some(s => s.player === p.id)) || [];
   const shown = GAME_VIEW.player ? mine.filter(s => s.player === GAME_VIEW.player) : mine;
   return `<section class="block" style="${teamStyle(code)}">${headline('Shot chart', { lines: 1, max: 200 })}<div class="pick" role="group" aria-label="Team">${codes.map((c, i) => `<button data-shot-side="${i}" aria-pressed="${i === GAME_VIEW.side}">${esc(teamNick(c))}</button>`).join('')}</div>
-<select id="shot-player" aria-label="Player"><option value="">Everyone</option>${shooters.map(p => `<option value="${p.id}" ${p.id === GAME_VIEW.player ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select><div class="court-wrap">${court(shown)}<div>${shotSplit(shown)}<p class="note">Filled dots went in. Spots are from ESPN, to the nearest foot.</p></div></div><p class="line">${makeButton('gameshots', { id: state.game.id, side: code, who: GAME_VIEW.player })}</p></section>`;
+<select id="shot-player" aria-label="Player"><option value="">Everyone</option>${shooters.map(p => `<option value="${p.id}" ${p.id === GAME_VIEW.player ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select><div class="court-wrap">${court(shown)}<div>${shotSplit(shown)}<p class="note">Filled dots went in. Spots are from ESPN, to the nearest foot.</p></div></div>${GAME_VIEW.player ? `<p class="line">${makeButton('gameshots', { id: state.game.id, who: GAME_VIEW.player })}</p>` : ''}</section>`;
 }
 
 /* Lead over time. Above the line the home team is ahead, below it the away team. */
@@ -65,7 +65,7 @@ function gameFlow(data, away, home) {
   const { points, last, end, high, low, changes } = f, [awayInk, homeInk] = chartInks(away, home), span = Math.max(high, -low, 6) * 1.12, X = t => (t / end * 100).toFixed(2), Y = m => (30 - m / span * 30).toFixed(2);
   const area = keep => `M0 30${points.map(([t, m]) => `L${X(t)} ${Y(keep(m))}`).join('')}L${X(last)} 30Z`;
   return `<section class="block">${headline('How it went', { lines: 1, max: 200 })}<div class="flow"><b style="color:${homeInk}">${esc(teamNick(home))} up</b><svg viewBox="0 0 100 60" preserveAspectRatio="none" role="img" aria-label="Lead through the game"><path d="${area(m => Math.max(m, 0))}" fill="${homeInk}"/><path d="${area(m => Math.min(m, 0))}" fill="${awayInk}"/>${[1, 2, 3, 4].map(q => `<path d="M${X(q * 720)} 0V60" class="tick"/>`).join('')}<path d="M0 30H100" class="zero"/></svg><b style="color:${awayInk}">${esc(teamNick(away))} up</b></div>
-<div class="stats">${bigStat(high > 0 ? high : 0, `${teamShort(home)} biggest lead`)}${bigStat(low < 0 ? -low : 0, `${teamShort(away)} biggest lead`)}${bigStat(changes, 'Lead changes')}</div><p class="line">${makeButton('flow', { id: state.game.id })}</p></section>`;
+<div class="stats">${bigStat(high > 0 ? high : 0, `${teamShort(home)} biggest lead`)}${bigStat(low < 0 ? -low : 0, `${teamShort(away)} biggest lead`)}${bigStat(changes, 'Lead changes')}</div>${phase({ competitions: data.header?.competitions }) === 'post' ? `<p class="line">${makeButton('flow', { id: state.game.id }, 'Make this a graphic')}</p>` : ''}</section>`;
 }
 /* [[label, away, home, away leads, home leads]] */
 function teamCompareRows(data, codes) {
@@ -75,7 +75,7 @@ function teamCompareRows(data, codes) {
 }
 function teamCompare(data, codes) {
   const rows = teamCompareRows(data, codes);
-  return rows ? `<section class="block"><h2 class="mid">Side by side</h2><table class="duel"><thead><tr><th>${esc(teamShort(codes[0]))}</th><th></th><th>${esc(teamShort(codes[1]))}</th></tr></thead><tbody>${rows.map(([l, a, b, up, down]) => `<tr><td class="${down ? 'dim' : ''}">${esc(a)}</td><th>${l}</th><td class="${up ? 'dim' : ''}">${esc(b)}</td></tr>`).join('')}</tbody></table><p class="line">${makeButton('sides', { id: state.game.id })}</p></section>` : '';
+  return rows ? `<section class="block"><h2 class="mid">Side by side</h2><table class="duel"><thead><tr><th>${esc(teamShort(codes[0]))}</th><th></th><th>${esc(teamShort(codes[1]))}</th></tr></thead><tbody>${rows.map(([l, a, b, up, down]) => `<tr><td class="${down ? 'dim' : ''}">${esc(a)}</td><th>${l}</th><td class="${up ? 'dim' : ''}">${esc(b)}</td></tr>`).join('')}</tbody></table></section>` : '';
 }
 
 /* Before tipoff: how each team is coming in, and who to watch. Nothing about odds. */

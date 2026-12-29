@@ -49,7 +49,10 @@ function cardKit(x) {
     },
     clip(left, top, w, h, fn) { x.save(); x.beginPath(); x.rect(left, top, w, h); x.clip(); fn(); x.restore(); },
     fill(color, left, top, w, h) { x.fillStyle = color; x.fillRect(left, top, w, h); },
-    ghost(i, center, middle, size, alpha = .22) { if (i) { x.save(); x.globalAlpha = alpha; x.drawImage(i, center - size / 2, middle - size / 2, size, size); x.restore(); } },
+    /* A team logo: always whole, full strength, and never under anything else. */
+    logo(i, center, middle, size) { if (i) x.drawImage(i, center - size / 2, middle - size / 2, size, size); },
+    /* The team's logo beside ours, top left. */
+    badge(i) { k.logo(i, 306, 112, 132); },
     /* A cutout that melts into whatever is behind it. `from` and `to` are how far down the photo the fade runs, 0 to 1. */
     photo(i, center, bottom, h, { from = .62, to = .97 } = {}) {
       if (!i) return;
@@ -59,7 +62,8 @@ function cardKit(x) {
       x.drawImage(c, center - w / 2, bottom - h, w, h);
     },
     /* Team colour that gets deeper toward the bottom. */
-    ground(code, left = 0, w = W, from = 560, keep = .3) { const base = cardColors(code)[0], g = x.createLinearGradient(0, from, 0, H); g.addColorStop(0, base); g.addColorStop(1, shade(base, keep)); x.fillStyle = g; x.fillRect(left, 0, w, H); },
+    ground(code, left = 0, w = W, from = 560, keep = .3) { const base = cardColors(code)[0], g = x.createLinearGradient(0, from, 0, H); g.addColorStop(0, base); g.addColorStop(1, shade(base, keep)); x.fillStyle = g; x.fillRect(left, 0, w, H);
+      const mid = left + w / 2, light = x.createRadialGradient(mid, 380, 40, mid, 380, w * .72); light.addColorStop(0, 'rgba(255,255,255,.16)'); light.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = light; x.fillRect(left, 0, w, H); },
     /* A row of numbers in equal columns, all one size. cells: [[value, label, second label]]. `y` is the bottom of the row. Returns its top. */
     row(cells, y, size, { trim = '#fff', left = L, right = R, label = 34 } = {}) {
       const col = (right - left) / cells.length, sub = cells.some(c => c[2]), fits = k.fit(cells.map(c => c[0]), col - gutter(cells), size), text = k.fit(cells.map(c => c[1]), col - 14, label, true), under = Math.max(30, Math.min(34, text));
@@ -73,7 +77,10 @@ function cardKit(x) {
       lines.forEach((l, i) => k.tall(l, at, y - step * (lines.length - 1 - i), s, { align, shadow })); return y - step * (lines.length - 1) - s * TALL_CAP;
     },
     /* Title at the top right, across from the logo. */
-    header(title, sub, { size = 158 } = {}) { k.small(sub, R, 122, 36, { align: 'right', max: 760, color: SOFT }); k.tall(title, R, 282, size, { align: 'right', max: 790 }); },
+    header(title, sub) {
+      const one = k.fit(title, 740, 158), lines = one >= 112 ? [title] : twoLines(title), s = one >= 112 ? one : k.fit(lines, 740, 118), step = s * TALL_CAP + 16;
+      lines.forEach((l, i) => k.tall(l, R, 290 - step * (lines.length - 1 - i), s, { align: 'right' })); k.small(sub, R, lines.length > 1 ? 290 - step - s * TALL_CAP - 22 : 122, 34, { align: 'right', max: 740, color: SOFT });
+    },
     note(text) { k.small(text, MID, CARD.NOTE, 31, { align: 'center', max: ROOM, color: SOFT }); },
   };
   return k;
@@ -89,27 +96,28 @@ async function newCard(paint) {
 }
 
 /* One player: name, a line about it, then one or two rows of numbers. The first row is the big one. */
-const playerCard = (p, { word, title, rows, note }) => async k => {
+const playerCard = (p, { word, title, sub, rows, note }) => async k => {
   const { MID, ROOM } = CARD, [base, trim] = cardColors(p.team), [face, badge] = await Promise.all([facePhoto(p), p.oldTeam ? null : markOf(p.team)]);
-  k.ground(p.team); k.ghost(badge, MID, 400, 1080, .26);
+  k.ground(p.team);
   let y = CARD.BOTTOM; const spots = [];
   // Work out the heights first, so the photo can sit right behind the name.
   const heights = rows.map((r, i) => { const size = i === 0 ? (rows.length > 1 ? 172 : 230) : 112, sub = r.some(c => c[2]); return k.fit(r.map(c => c[0]), ROOM / r.length - gutter(r), size) * TALL_CAP + 18 + 34 * SMALL_CAP + (sub ? 34 * SMALL_CAP + 15 : 0); });
   // The photo sits so the chin (two thirds of the way down) lands just above the name.
   const text = word || p.name, one = k.fit(text, ROOM, 190) >= 124 || !text.includes(' '), high = one ? k.fit(text, ROOM, 190) * TALL_CAP : k.fit(nameLines(text), ROOM, 150) * (TALL_CAP * 2 + .13);
-  const nameTop = CARD.BOTTOM - heights.reduce((n, h) => n + h + 44, 0) - k.fit(title, ROOM, 80) * TALL_CAP - 26 - high, h = Math.min(760, (nameTop - 44) / .655);
+  const nameTop = CARD.BOTTOM - heights.reduce((n, h) => n + h + 44, 0) - (sub ? 50 : 0) - k.fit(title, ROOM, 80) * TALL_CAP - 26 - high, h = Math.min(760, (nameTop - 44) / .655);
   const end = Math.min(.97, .655 + high / h);
   k.photo(face, MID, nameTop + h * .345, h, { from: Math.min(.66, end - .14), to: end });
   for (let i = rows.length - 1; i >= 0; i--) { spots.unshift(y); y = k.row(rows[i], y, i === 0 ? (rows.length > 1 ? 172 : 230) : 112, { trim }) - 44; }
+  if (sub) { k.small(sub, MID, y, 34, { align: 'center', max: ROOM, color: SOFT }); y -= 50; }
   const line = k.tall(title, MID, y, 80, { align: 'center', max: ROOM, color: trim, shadow: base });
-  k.name(text, MID, line.top - 26, { shadow: base }); k.note(note);
+  k.name(text, MID, line.top - 26, { shadow: base }); k.badge(badge); k.note(note);
 };
 
 /* The trend chart */
-const trendCard = (p, { line, read, season, key, n, note }) => async k => {
+const trendCard = (p, { head, line, read, season, key, n, note }) => async k => {
   const { L, R, BOTTOM, MIN } = CARD, [base, trim] = cardColors(p.team), [face, badge] = await Promise.all([facePhoto(p), markOf(p.team)]), [, words, pct] = TRENDS[key], f = v => savFmt(v, pct), x = k.x;
-  k.ground(p.team); k.ghost(badge, 800, 330, 860, .24); k.photo(face, 800, 668, 620);
-  const [one, two] = (read.word || `Last ${n}`).split(/ (?=\S+$)/), size = k.fit([one, two || ''], 520, 184), step = size * (TALL_CAP + .11);
+  k.ground(p.team); k.photo(face, 800, 668, 620); k.badge(badge);
+  const [one, two] = twoLines(head || read.word || `Last ${n}`), size = k.fit([one, two || ''], 520, 184), step = size * (TALL_CAP + .11);
   const nameSize = k.fit(p.name, 520, 62), y2 = 640, y1 = y2 - step, at = y1 - size * TALL_CAP - 26;
   k.tall(p.name, L, at, nameSize, { shadow: base }); k.tall(one, L, y1, size, { shadow: base }); k.tall(two || '', L, y2, size, { color: trim, shadow: base });
   // Now against before, same size, so the gap is easy to see
@@ -130,7 +138,7 @@ const trendCard = (p, { line, read, season, key, n, note }) => async k => {
 /* Percentile bars. bars: [{ name, pct, value }] */
 const barsCard = (p, { title, cells, bars, note }) => async k => {
   const { L, R, BOTTOM, MIN } = CARD, [base, trim] = cardColors(p.team), [face, badge] = await Promise.all([facePhoto(p), p.oldTeam ? null : markOf(p.team)]), x = k.x;
-  k.ground(p.team); k.ghost(badge, 800, 300, 800, .24); k.photo(face, 800, 520, 480, { from: .6 });
+  k.ground(p.team); k.photo(face, 800, 520, 480, { from: .6 }); k.badge(badge);
   const lines = nameLines(p.name), size = k.fit(lines, 500, 126), step = size * (TALL_CAP + .12); lines.forEach((l, i) => k.tall(l, L, 426 - step * (lines.length - 1 - i), size, { shadow: base }));
   k.small(title, L, 484, 34, { color: trim, max: 640, }); k.row(cells, 676, 118, { trim, label: 32 });
   const top = 770, h = Math.min(84, (BOTTOM - top) / bars.length), text = 44, left = 372, width = 470;
@@ -146,7 +154,7 @@ const barsCard = (p, { title, cells, bars, note }) => async k => {
 /* Seasons side by side. cols: [{ label, value, peak }] */
 const seasonsCard = (p, { big, words, title, cols, digits = 1, note }) => async k => {
   const { L, R, BOTTOM, MIN } = CARD, [base, trim] = cardColors(p.team), [face, badge] = await Promise.all([facePhoto(p), p.oldTeam ? null : markOf(p.team)]);
-  k.ground(p.team); k.ghost(badge, 800, 330, 860, .24); k.photo(face, 800, 668, 620);
+  k.ground(p.team); k.photo(face, 800, 668, 620); k.badge(badge);
   const lines = nameLines(p.name), size = k.fit(lines, 510, 170), step = size * (TALL_CAP + .12); lines.forEach((l, i) => k.tall(l, L, 596 - step * (lines.length - 1 - i), size, { shadow: base }));
   k.tall(title, L, 678, 70, { color: trim, max: 560, shadow: base });
   const n = k.tall(big, L, 846, 180, { max: 440 }); words.forEach((w, i) => k.small(w, L + n.width + 24, 846 - (words.length - 1 - i) * 42, 36));
@@ -164,7 +172,7 @@ const seasonsCard = (p, { big, words, title, cols, digits = 1, note }) => async 
 /* A shot chart. shots: [{ x, y, made }], feet, hoop at (25, 0) */
 const shotsCard = ({ team, name, sub, shots, cells, note }) => async k => {
   const { L, R, W, BOTTOM } = CARD, [, trim] = cardColors(team), badge = await markOf(team), x = k.x;
-  k.ground(team, 0, W, 300, .25); k.ghost(badge, 830, 240, 620, .3);
+  k.ground(team, 0, W, 300, .25); k.badge(badge);
   k.tall(name, L, 318, 150, { max: CARD.ROOM }); k.small(sub, L, 372, 38, { color: trim, max: CARD.ROOM });
   const s = (R - L) / 50, top = 412, deep = 36, X = v => L + v * s, Y = v => top + (v + 5.2) * s, far = deep - 6.4;
   k.clip(L - 3, top - 3, R - L + 6, deep * s + 6, () => {
@@ -186,11 +194,12 @@ const versusCard = (a, b, title, rows, note) => async k => {
   const names = [a, b].map(p => (p.crest ? [p.name] : nameLines(p.name))), size = k.fit(names.flat(), 452, 112), step = size * (TALL_CAP + .12), W = 536, bottom = [a, b].some(p => p.sub) ? 640 : 690;
   [a, b].forEach((p, i) => {
     const left = i * 544, mid = i ? 800 : 280, base = cardColors(p.team)[0];
-    k.clip(left, 0, W, 1440, () => { k.ground(p.team, left, W, 420, .22); if (p.crest) k.ghost(art[i][1], mid, 330, 400, 1); else { k.ghost(art[i][1], mid, 300, 640, .26); k.photo(art[i][0], mid, 610, 540, { from: .58, to: .9 }); } });
+    k.clip(left, 0, W, 1440, () => { k.ground(p.team, left, W, 420, .22); if (p.crest) k.logo(art[i][1], mid, 330, 400); else k.photo(art[i][0], mid, 610, 468, { from: .62, to: .95 }); });
     names[i].forEach((l, j) => k.tall(l, mid, bottom - step * (names[i].length - 1 - j), size, { align: 'center', shadow: base }));
     if (p.sub) k.small(p.sub, mid, 692, 32, { align: 'center', color: SOFT, max: 450 });
   });
-  k.fill('#050505', 536, 0, 8, 1440); k.fill('#050505', 0, 722, 1080, 78); k.small(title, MID, 776, 38, { align: 'center', max: 880 });
+  k.fill('#050505', 536, 0, 8, 1440); [a, b].forEach((p, i) => { if (!p.crest) k.logo(art[i][1], i ? 626 : 454, 112, 124); });
+  k.fill('#050505', 0, 722, 1080, 78); k.small(title, MID, 777, 42, { align: 'center', max: 960 });
   k.fill('rgba(0,0,0,.58)', 0, 800, 1080, 640); k.fill('#050505', 0, FOOT, 1080, 1440 - FOOT); // green and red need a dark background on every team colour
   const top = 816, h = Math.min(92, (BOTTOM + 8 - top) / rows.length), num = k.fit(rows.flatMap(r => [r[1], r[2]]), 250, h * .92), text = Math.max(MIN, k.fit(rows.map(r => r[0]), 300, Math.min(36, h * .62), true)), tint = (up, down) => (up ? '#35e06f' : down ? '#ff6b78' : '#fff');
   rows.forEach(([label, l, r, lw, rw], i) => {
@@ -208,7 +217,7 @@ const listCard = ({ title, sub, rows, note }) => async k => {
   const numbered = rows.some(r => r.n !== undefined), two = rows.some(r => r.small), face = Math.min(h, 230) * .72, pic = few ? 40 + h * .42 : numbered ? 268 : Math.max(158, face * .9), left = few ? pic + h * .42 + 24 : pic + face + 22;
   k.header(title, sub);
   const back = r => { const [base] = cardColors(r.code); return base; };
-  const picture = (r, i, y) => k.clip(0, y, 1080, box, () => { k.fill(back(r), 0, y, 1080, box); k.ghost(art[i][0], 760, y + box / 2, h * (few ? 1.7 : 2.6), .18); if (art[i][1]) k.photo(art[i][1], pic, y + box, h * 1.02, { from: 1 }); else k.ghost(art[i][0], pic, y + box / 2, box * (few ? .74 : .92), 1); });
+  const picture = (r, i, y) => k.clip(0, y, 1080, box, () => { k.fill(back(r), 0, y, 1080, box); if (art[i][1]) k.photo(art[i][1], pic, y + box, h * 1.02, { from: 1 }); else k.logo(art[i][0], pic, y + box / 2, box * (few ? .74 : .86)); });
   if (few) {
     const room = R - left, name = k.fit(rows.flatMap(r => (k.fit(r.name, room, 96) < 64 ? twoLines(r.name) : [r.name])), room, 104), num = Math.min(96, k.fit(rows.map(r => r.value), room, 96)), step = name * (TALL_CAP + .13);
     rows.forEach((r, i) => {
@@ -236,12 +245,12 @@ const listCard = ({ title, sub, rows, note }) => async k => {
 const gamesCard = ({ title, sub, games, note }) => async k => {
   const { BOTTOM, MID } = CARD, top0 = 336, h = Math.min(games.length < 4 ? 300 : 220, (BOTTOM + 6 - top0) / games.length), top = top0 + (BOTTOM + 6 - top0 - h * games.length) / 2, gap = 6, art = await Promise.all(games.map(g => Promise.all([g.away, g.home].map(c => markOf(c)))));
   k.header(title, sub);
-  const mark = Math.min(games.some(g => Number.isNaN(Number(g.awayText))) ? 170 : 130, h * 1.1), size = k.fit(games.flatMap(g => [g.awayText, g.homeText]), 448 - 155 - mark / 2 - 16, Math.min(118, h * .8)), text = Math.max(24, Math.min(32, h * .36)), short = Math.max(28, Math.min(44, h * .5));
+  const mark = Math.min(games.some(g => Number.isNaN(Number(g.awayText))) ? 170 : 130, h - 14), size = k.fit(games.flatMap(g => [g.awayText, g.homeText]), 448 - 155 - mark / 2 - 16, Math.min(118, h * .8)), text = Math.max(24, Math.min(32, h * .36)), short = Math.max(28, Math.min(44, h * .5));
   games.forEach((g, i) => {
     const y = top + i * h, mid = y + (h - gap) / 2;
     [g.away, g.home].forEach((c, s) => {
       const left = s ? 543 : 0, off = g.pick && g.pick !== c;
-      k.clip(left, y, 537, h - gap, () => { k.fill(cardColors(c)[0], left, y, 537, h - gap); k.ghost(art[i][s], s ? 925 : 155, mid, mark, 1); if (off) k.fill('rgba(0,0,0,.72)', left, y, 537, h - gap); });
+      k.clip(left, y, 537, h - gap, () => { k.fill(cardColors(c)[0], left, y, 537, h - gap); if (off) k.fill('rgba(0,0,0,.72)', left, y, 537, h - gap); k.logo(art[i][s], s ? 925 : 155, mid, mark); });
       k.tall(s ? g.homeText : g.awayText, s ? 632 : 448, mid + size * TALL_CAP / 2, size, { align: s ? 'left' : 'right', color: off ? 'rgba(255,255,255,.45)' : g.won && g.won !== c ? 'rgba(255,255,255,.7)' : '#fff' });
     });
     if (!Number.isNaN(Number(g.awayText))) [g.away, g.home].forEach((c, s) => k.small(c, s ? 925 - mark / 2 - 14 : 155 + mark / 2 + 14, mid + short * SMALL_CAP / 2, short, { align: s ? 'right' : 'left', color: g.won && g.won !== c ? 'rgba(255,255,255,.7)' : '#fff' }));
@@ -251,29 +260,46 @@ const gamesCard = ({ title, sub, games, note }) => async k => {
 };
 
 /* One game. teams: [{ code, big, dim, star, rows: [[name, line]] }], away team first */
-const gameCard = ({ band, teams, note }) => async k => {
+const gameCard = ({ band, teams, decider, note }) => async k => {
   const { MID, BOTTOM } = CARD, art = await Promise.all(teams.map(t => Promise.all([t.star ? facePhoto(t.star) : null, markOf(t.code)]))), W = 536;
   const big = k.fit(teams.map(t => t.big), 440, 300), rows = Math.max(...teams.map(t => t.rows.length)), h = Math.min(120, (BOTTOM + 6 - 896) / Math.max(rows, 1)), name = Math.min(66, k.fit(teams.flatMap(t => t.rows.map(r => lastName(r[0]))), 430, 66)), line = Math.max(26, k.fit(teams.flatMap(t => t.rows.map(r => r[1])), 440, 32, true));
   teams.forEach((t, i) => {
     const left = i * 544, mid = i ? 800 : 280, [base, trim] = cardColors(t.code);
-    k.clip(left, 0, W, 1440, () => { k.ground(t.code, left, W, 420, .24); k.ghost(art[i][1], mid, art[i][0] ? 300 : 320, art[i][0] ? 640 : 420, art[i][0] ? .28 : 1); k.photo(art[i][0], mid, 610, 540, { from: .56, to: .86 }); });
+    k.clip(left, 0, W, 1440, () => { k.ground(t.code, left, W, 420, .24); if (!art[i][0]) k.logo(art[i][1], mid, 340, 400); k.photo(art[i][0], mid, 610, 468, { from: .62, to: .95 }); });
     k.tall(t.big, mid, 756, big, { align: 'center', shadow: base, color: t.dim ? 'rgba(255,255,255,.72)' : '#fff' });
     t.rows.forEach(([n, l], j) => { const y = 902 + h * j; k.tall(lastName(n), mid, y + name * TALL_CAP + 4, name, { align: 'center', max: 450 }); k.small(l, mid, y + name * TALL_CAP + 16 + line * SMALL_CAP, line, { align: 'center', color: trim, max: 460 }); });
   });
-  k.fill('#050505', 536, 0, 8, 1440); k.fill('#050505', 0, 792, 1080, 78); k.small(band, MID, 846, 40, { align: 'center', max: 900 }); k.fill('#050505', 0, FOOT, 1080, 1440 - FOOT); k.note(note);
+  k.fill('#050505', 536, 0, 8, 1440); k.fill('#050505', 0, 792, 1080, 78); k.small(band, MID, 848, 46, { align: 'center', max: 980 }); k.fill('#050505', 0, FOOT, 1080, 1440 - FOOT);
+  teams.forEach((t, i) => { if (art[i][0]) k.logo(art[i][1], i ? 626 : 454, 112, 124); });
+  if (decider) { k.small(decider, MID, 1326, 38, { align: 'center', max: CARD.ROOM }); k.small(note, MID, 1384, 28, { align: 'center', max: CARD.ROOM, color: SOFT }); } else k.note(note);
 };
 
-/* Lead over time. points: [[seconds, home lead]] */
-const flowCard = ({ away, home, title, sub, points, end, cells, note }) => async k => {
-  const { L, R, BOTTOM, MIN } = CARD, x = k.x, art = await Promise.all([home, away].map(c => markOf(c))), [awayInk, homeInk] = chartInks(away, home);
-  k.header(title, sub);
-  const top = 420, bottom = 990, mid = (top + bottom) / 2, most = Math.max(...points.map(p => Math.abs(p[1])), 6) * 1.08, X = t => t / end * 1080, Y = m => mid - m / most * (bottom - top) / 2, last = points.at(-1)[0];
-  [[home, m => Math.max(m, 0), top, 0], [away, m => Math.min(m, 0), mid, 1]].forEach(([code, keep, y, i]) => {
-    k.fill(shade(cardColors(code)[0], .42), 0, y, 1080, (bottom - top) / 2); k.ghost(art[i], 930, y + (bottom - top) / 4, 210, .3);
-    x.beginPath(); x.moveTo(0, mid); points.forEach(([t, m]) => x.lineTo(X(t), Y(keep(m)))); x.lineTo(X(last), mid); x.closePath(); x.fillStyle = i ? awayInk : homeInk; x.fill();
-  });
-  k.fill('#fff', 0, mid - 2, 1080, 4); [1, 2, 3, 4].map(q => q * 720).filter(t => t < end).forEach(t => k.fill('rgba(255,255,255,.35)', X(t) - 1, top, 2, bottom - top));
-  Array.from({ length: Math.ceil(end / 720 - .01) }, (_, q) => (q < 4 ? [q * 720, (q + 1) * 720, `Q${q + 1}`] : [2880 + (q - 4) * 300, 2880 + (q - 3) * 300, q === 4 ? 'OT' : `${q - 3}OT`])).filter(([a]) => a < end - 1).forEach(([a, b, l]) => k.small(l, X((a + Math.min(b, end)) / 2), bottom - 16, 30, { align: 'center' }));
-  k.small(`${teamNick(home)} ahead`, L, top - 20, 34, { color: homeInk }); k.small(`${teamNick(away)} ahead`, L, bottom + 46, 34, { color: awayInk });
-  k.row(cells, BOTTOM, 130); k.note(note);
+/* How a game was won: one headline, the winner's best player, and the lead with the winner always on top.
+   points: [[seconds, winner's lead]]. run: { from, to, label, sub } or null, in game seconds. */
+const flowCard = ({ win, lose, head, score, star, points, end, run, note }) => async k => {
+  const { L, R, W } = CARD, x = k.x, [base, trim] = cardColors(win), [loseInk, winInk] = chartInks(lose, win), [face, ...logos] = await Promise.all([star ? facePhoto(star) : null, markOf(win), markOf(lose)]);
+  const g = x.createLinearGradient(0, 300, 0, 830); g.addColorStop(0, base); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, W, 1440);
+  k.photo(face, 800, 724, 690, { from: .6, to: .98 }); if (!face) k.logo(logos[0], 800, 400, 380);
+  const size = k.fit(head, 610, 206), step = size * (TALL_CAP + .13); head.forEach((h, i) => k.tall(h, L, 694 - step * (head.length - 1 - i), size, { color: i ? trim : '#fff', shadow: 'rgba(0,0,0,.45)' }));
+  k.small(score, L, 768, 46, { max: CARD.ROOM });
+  // Both sides of the line keep room for a whole logo, and nothing on the chart starts before x 250.
+  const left = 250, T = 856, B = 1122, last = points.at(-1)[0], up = Math.max(...points.map(p => p[1]), 0), down = -Math.min(...points.map(p => p[1]), 0), high = Math.max(118, Math.min(B - T - 118, (B - T) * up / ((up + down) || 1))), zero = T + high, one = Math.min(up ? high / up : 99, down ? (B - T - high) / down : 99);
+  const X = t => left + t / end * (R - left), Y = m => zero - m * one, area = (keep, color, from = 0, to = last) => { x.beginPath(); x.moveTo(X(from), zero); let m0 = 0; for (const [t, m] of points) { if (t < from) { m0 = m; continue; } if (t > to) break; if (m0 !== null) { x.lineTo(X(from), Y(keep(m0))); m0 = null; } x.lineTo(X(t), Y(keep(m))); } const end2 = Math.min(to, last), at = points.filter(p => p[0] <= end2).at(-1)[1]; x.lineTo(X(end2), Y(keep(at))); x.lineTo(X(end2), zero); x.closePath(); x.fillStyle = color; x.fill(); };
+  const over = m => Math.max(m, 0), under = m => Math.min(m, 0);
+  area(over, winInk); area(under, loseInk); if (run) { area(over, '#fff', run.from, run.to); area(under, '#fff', run.from, run.to); }
+  k.fill('#fff', left, zero - 2, R - left, 4); k.logo(logos[0], 158, zero - Math.max(72, high / 2), 124); k.logo(logos[1], 158, zero + Math.max(72, (B - T - high) / 2), 124);
+  // The biggest lead each way sits on its own peak
+  const taken = [], label = (text, m) => { const [t] = points.find(p => p[1] === m), s = 58; x.font = `900 ${s}px "Tipoff Display"`; const w = x.measureText(text).width, c = Math.max(left + w / 2, Math.min(R - w / 2, X(t))), y = m > 0 ? Y(m) - 14 : Y(m) + 16 + s * TALL_CAP; k.tall(text, c, y, s, { align: 'center' }); taken.push([c - w / 2 - 14, y - s * TALL_CAP - 10, c + w / 2 + 14, y + 10]); };
+  if (up >= 3) label('+' + up, up); if (down >= 3) label('-' + down, -down);
+  if (run) for (const s of [68, 56, 46]) {
+    x.font = `900 ${s}px "Tipoff Display"`; const w1 = x.measureText(run.label.toUpperCase()).width; x.font = `${Math.max(CARD.MIN, s * .5)}px "Tipoff Label"`; const w = Math.max(w1, run.sub ? x.measureText(run.sub.toUpperCase()).width : 0), h = s * TALL_CAP + (run.sub ? 16 + s * .5 * SMALL_CAP : 0), mid = X((run.from + run.to) / 2), spots = [];
+    for (let a = left + 6; a + w <= R; a += 12) for (const side of [1, -1]) {
+      const far = Math.max(0, ...points.filter(([t], i) => X(points[Math.min(i + 1, points.length - 1)][0]) >= a - 16 && X(t) <= a + w + 16).map(p => p[1] * side)) * one, y = side > 0 ? zero - far - 18 - h : zero + far + 18;
+      if (y >= 800 && y + h <= 1192 && !taken.some(b => a < b[2] && a + w > b[0] && y < b[3] && y + h > b[1])) spots.push([Math.abs(a + w / 2 - mid) + far * .4, a, y]);
+    }
+    if (!spots.length) continue;
+    const [, a, y] = spots.sort((m, n) => m[0] - n[0])[0]; k.tall(run.label, a, y + s * TALL_CAP, s); if (run.sub) k.small(run.sub, a, y + h, s * .5); break;
+  }
+  Array.from({ length: Math.ceil(end / 720 - .01) }, (_, q) => (q < 4 ? [q * 720, (q + 1) * 720, `Q${q + 1}`] : [2880 + (q - 4) * 300, 2880 + (q - 3) * 300, q === 4 ? 'OT' : `${q - 3}OT`])).filter(([a]) => a < end - 1).forEach(([a, b, l], i) => { if (i) k.fill('rgba(255,255,255,.4)', X(a) - 1, 1214, 2, 24); k.small(l, X((a + Math.min(b, end)) / 2), 1238, 32, { align: 'center', color: SOFT }); });
+  k.note(note);
 };

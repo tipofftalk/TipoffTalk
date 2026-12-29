@@ -58,7 +58,7 @@ function pickSection(code) {
   const t = LEAGUE?.teams[code]; if (!t) return '';
   const firsts = t.picks.filter(p => p.round === 1), seconds = t.picks.filter(p => p.round === 2);
   return `<section class="block"><h2 class="mid">Draft picks</h2><p class="say">First-rounders through 2033. Some are swaps or protected, so read the fine print.</p><ul class="picks">${firsts.map(p => `<li>${esc(pickLabel(code, p))}${/^no/i.test(p.status) ? ' <small>Can\'t be traded right now</small>' : ''}</li>`).join('') || '<li>No first-round picks through 2033</li>'}</ul>${seconds.length ? `<details><summary>${seconds.length} second-rounders</summary><ul class="picks small">${seconds.map(p => `<li>${esc(pickLabel(code, p))}</li>`).join('')}</ul></details>` : ''}
-${firsts.length ? `<p class="line">${makeButton('picks', { code })}</p>` : ''}${jjNote()}</section>`;
+${jjNote()}</section>`;
 }
 
 function teamPage() {
@@ -89,7 +89,7 @@ ${igSection({ team: code, limit: 6, title: 'Our posts' })}
 ${page.news?.some(a => a.type !== 'Recap') ? `<section class="block"><h2 class="mid">${esc(nick)} news</h2>${page.news.filter(a => a.type !== 'Recap').slice(0, 3).map(storyLine).join('')}</section>` : ''}`;
   },
   season: ({ code, page, s, games, signed }) => `${s || page.ranks || games.length ? '' : page.gamesDown ? empty('Stats are down', "ESPN's feed isn't answering. Try again in a minute.") : '<p class="wait">Loading the season</p>'}${s ? `<section class="block"><div class="stats">${bigStat(s['Last Ten Games'], 'Last 10')}${bigStat(s.streak, 'Streak')}${bigStat(s.Home, 'At home')}${bigStat(s.Road, 'On the road')}${bigStat(signed(s.differential), 'Point margin')}</div></section>` : ''}
-${page.ranks?.length ? `<section class="block"><h2 class="mid">Where they rank</h2><ul class="rank-list">${[...page.ranks].sort((a, b) => a.rank - b.rank).map(r => `<li class="${r.rank <= 5 ? 'peak' : ''}"><b>${ordinal(r.rank)}</b><span>${r.label}</span><small>${r.value}</small></li>`).join('')}</ul><p class="note">Out of 30, best to worst. From ESPN's team averages.</p><p class="line">${makeButton('ranks', { code })}</p></section>` : ''}
+${page.ranks?.length ? `<section class="block"><h2 class="mid">Where they rank</h2><ul class="rank-list">${[...page.ranks].sort((a, b) => a.rank - b.rank).map(r => `<li class="${r.rank <= 5 ? 'peak' : ''}"><b>${ordinal(r.rank)}</b><span>${r.label}</span><small>${r.value}</small></li>`).join('')}</ul><p class="note">Out of 30, best to worst. From ESPN's team averages.</p></section>` : ''}
 ${scheduleSection(code, games)}`,
   roster: ({ code, roster }) => {
     const deal = deals().filter(x => x.codes.includes(code)).slice(0, 4);
