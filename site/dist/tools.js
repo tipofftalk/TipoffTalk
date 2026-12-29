@@ -183,7 +183,7 @@ function oneEach(list, names) {
     const text = plainName(x.text), who = names.filter(n => text.includes(n)), deal = DEAL.test(x.text);
     const twin = kept.find(k => k.deal === deal && Math.abs(Date.parse(k.date) - Date.parse(x.date)) < 5 * 864e5 && (k.text === x.text || k.who.some(n => who.includes(n))));
     if (!twin) kept.push({ ...x, who, deal, codes: [x.code] });
-    else { if (!twin.codes.includes(x.code)) twin.codes.push(x.code); if (x.text.length > twin.text.length) twin.text = x.text; }
+    else { if (!twin.codes.includes(x.code)) twin.codes.push(x.code); if (x.text.length > twin.text.length) { twin.text = x.text; twin.code = x.code; } }
   }
   return kept;
 }
@@ -192,10 +192,10 @@ async function loadMoves() {
   try { TOOL.moves = tidyMoves((await fetchJSON(`${api}/transactions?limit=100`)).transactions); TOOL.movesError = false; } catch { TOOL.movesError = true; }
   if (['moves', 'team'].includes(state.page)) render();
 }
-const moveLine = x => `<li style="${teamStyle(x.code)}">${img(logo(x.code), 'mark')}<p>${esc(x.text)}</p><small>${esc(new Date(x.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}</small></li>`;
+const moveLine = x => `<li style="${teamStyle(x.code)}">${img(logo(x.code), 'mark')}<p>${esc(plainMove(x.text, x.code))}</p><small>${esc(new Date(x.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}</small></li>`;
 function movesPage() {
   const all = deals(), part = (title, l) => (l.length ? `<section class="block"><h2 class="mid">${title}</h2><ul class="moves">${l.map(moveLine).join('')}</ul></section>` : '');
-  return `${pageTop('Latest trades', TOOL.moves ? '' : `<p class="wait">${TOOL.movesError ? "ESPN's transaction feed isn't answering." : 'Loading moves'}</p>`, 2)}${part('Trades', all.filter(x => x.deal).slice(0, 10))}${part('Signings and firings', all.filter(x => !x.deal).slice(0, 10))}<p class="note block">Completed moves only, in ESPN's words. No rumours. Two-way deals, 10-day contracts and waivers are left out.</p>`;
+  return `${pageTop('Latest trades', TOOL.moves ? '' : `<p class="wait">${TOOL.movesError ? "ESPN's transaction feed isn't answering." : 'Loading moves'}</p>`, 2)}${part('Trades', all.filter(x => x.deal).slice(0, 10))}${part('Signings and firings', all.filter(x => !x.deal).slice(0, 10))}<p class="note block">Completed moves only, from ESPN. No rumours. Two-way deals, 10-day contracts and waivers are left out.</p>`;
 }
 
 document.addEventListener('click', e => {

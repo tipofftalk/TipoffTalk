@@ -74,13 +74,13 @@ function whatTheyGet(r) {
 }
 const savedTrades = () => load('tt-trades', []).filter(t => t?.hash?.startsWith('#trade/'));
 
-function whyPanel(r) {
+function whyPanel(r, trade) {
   const word = { works: 'Good to go', fails: 'Not allowed', check: 'Depends', empty: 'Not finished' }[r.verdict], rules = LEAGUE.rules;
   const line = r.apronAfter > rules.apron2 ? 'Over the second apron' : r.apronAfter > rules.apron1 ? 'Over the first apron' : r.taxAfter > rules.tax ? 'In the luxury tax' : r.capRoomAfter > 0 ? 'Under the cap' : 'Under the tax';
   const broke = r.lines.find(l => l.level === 'fail')?.big, bonus = Math.abs(r.apronAfter - r.taxAfter) > 50000;
   return `<section class="why" style="${teamStyle(r.code)}"><header>${img(logo(r.code), 'by')}<h3>${esc(teamNick(r.code))}</h3><b class="tag ${r.verdict}">${word}</b></header>
 ${broke ? `<div class="mega broke"><b>${esc(broke[0])}</b><small>${esc(broke[1])}</small></div>` : ''}<ul class="reasons">${r.lines.map(l => `<li class="${l.level}">${esc(l.text)}${l.rule ? ` <small>${esc(l.rule)}</small>` : ''}</li>`).join('')}</ul>
-<div class="stats">${bigStat(millions(r.outSalary), 'Salary out')}${bigStat(millions(r.inSalary), 'Salary in')}${bigStat(millions(r.taxAfter), 'Payroll after')}${bonus ? bigStat(millions(r.apronAfter), 'With possible bonuses, for the aprons') : ''}${bigStat(r.roster, 'Players after')}</div><p class="after">${line} after this trade.</p>${whatTheyGet(r).length ? `<h4>What it means for them</h4><ul class="gets">${whatTheyGet(r).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`;
+<div class="stats">${bigStat(millions(r.outSalary), 'Salary out')}${bigStat(millions(r.inSalary), 'Salary in')}${bigStat(millions(r.taxAfter), 'Payroll after')}${bonus ? bigStat(millions(r.apronAfter), 'With possible bonuses, for the aprons') : ''}${bigStat(r.roster, 'Players after')}</div><p class="after">${line} after this trade.</p>${storyPanel(r, trade) ?? (whatTheyGet(r).length ? `<h4>What it means for them</h4><ul class="gets">${whatTheyGet(r).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '')}</section>`;
 }
 
 function tradePage() {
@@ -94,7 +94,7 @@ function tradePage() {
   return `${start || `<div class="band page"><h1>Mock trade*</h1><small>*Checked against the NBA's trade rules</small></div>`}${warn}
 ${n ? `<div class="sends" style="--n:2">${TR.teams.map(sendPanel).join('')}${n < 2 ? teamChooser(n) : ''}</div>` : ''}
 ${ready ? `<section class="verdict ${r.verdict}" id="verdict" aria-live="polite">${headline(words[0], { lines: 1, max: 330 })}${[first, ...also].filter(Boolean).map(x => `<p class="say">${esc(x)}</p>`).join('')}</section>
-<div class="whys" style="--n:${n}">${Object.values(r.teams).map(whyPanel).join('')}</div>
+<div class="whys" style="--n:${n}">${Object.values(r.teams).map(t => whyPanel(t, r)).join('')}</div>
 <section class="block"><div class="actions">${makeButton('trade')}<button id="trade-link">Copy link</button><button id="trade-save">${savedTrades().some(t => t.hash === tradeHash()) ? 'Saved' : 'Save this trade'}</button></div><p id="trade-feedback" role="status"></p></section>${more}`
     : r ? `<div class="block"><p class="say">${esc(Object.values(r.teams).filter(t => t.verdict === 'empty').map(t => 'The ' + teamNick(t.code)).join(' and '))} still ${Object.values(r.teams).filter(t => t.verdict === 'empty').length > 1 ? 'have' : 'has'} to give and get something.</p></div>${more}`
     : n ? `<div class="block"><p class="say">${n < 2 ? 'Now pick who they trade with.' : 'Add what each team is sending.'}</p></div>${more}` : ''}
