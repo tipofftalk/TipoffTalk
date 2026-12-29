@@ -115,15 +115,17 @@ function swapSearch(name) {
   const p = leaguePlayer(name);
   if (!p) return null;
   const date = localDate(), from = p.team, works = [], maybe = [];
+  // A team can't get back a player it traded away this season, so those never even get checked.
+  const banned = (q, code) => q.notTo?.some(x => x.team === code && x.until >= date);
   const test = (to, back) => {
     const r = checkTrade(LEAGUE, { date, teams: [from, to], moves: [{ player: p.id, from, to }, ...back.map(q => ({ player: q.id, from: to, to: from }))] });
     if (r.verdict === 'works' || r.verdict === 'check') (r.verdict === 'works' ? works : maybe).push({ to, back, points: back.reduce((n, q) => n + (statsOf(q.name)?.ppg || 0), 0) });
   };
   for (const [to, t] of Object.entries(LEAGUE.teams)) {
-    if (to === from) continue;
-    const list = t.players.filter(q => !q.twoWay && q.salary);
+    if (to === from || p.until > date || banned(p, to)) continue;
+    const list = t.players.filter(q => !q.twoWay && q.salary && !(q.until > date) && !banned(q, from));
     if (!TOOL.two) list.forEach(q => test(to, [q]));
-    else list.forEach((q, i) => list.slice(i + 1).forEach(z => { if (Math.min(q.salary, z.salary) > 4e6 && q.salary + z.salary < p.salary * 2 + 1e7) test(to, [q, z]); }));
+    else list.forEach((q, i) => list.slice(i + 1).forEach(z => { if (Math.min(q.salary, z.salary) > 4e6) test(to, [q, z]); }));
   }
   const gap = s => Math.abs(s.back.reduce((n, q) => n + q.salary, 0) - p.salary), order = l => l.sort((a, b) => gap(a) - gap(b));
   return { p, works: order(works), maybe: order(maybe) };
