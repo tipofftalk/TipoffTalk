@@ -111,7 +111,7 @@ function slimGame(g) {
   const pre = phase(g) === 'pre', open = pre && canPick(g), mine = PLAY.picks[g.id]?.pick;
   const side = s => `${img(logo(s.code), 'by')}<b>${esc(teamShort(s.code))}<small>${pre ? esc(s.record || '') : ''}</small></b>${pre ? '' : `<strong>${esc(s.score)}</strong>`}`;
   const look = s => `style="${teamStyle(s.code)}" class="${(mine && pre && mine !== s.code) || (phase(g) === 'post' && !s.won) ? 'dim' : ''}"`;
-  return `<li class="slim ${pre ? '' : 'on'}">${sides(g).map(s => (open ? `<button ${look(s)} data-game="${esc(g.id)}" data-side="${s.code}" aria-pressed="${mine === s.code}" aria-label="${esc(teamNick(s.code))} win">${side(s)}</button>` : `<a ${look(s)} href="#game/${esc(g.id)}">${side(s)}</a>`)).join('')}<a class="when ${phase(g) === 'in' ? 'live' : ''}" href="#game/${esc(g.id)}" aria-label="Open the game">${esc(phase(g) === 'in' ? gameLabel(g).replace(/^Live · /, '').split(' - ').reverse().join(' ') : gameLabel(g))}</a></li>`;
+  return `<li class="slim ${pre ? '' : 'on'}">${sides(g).map(s => (open ? `<button ${look(s)} data-game="${esc(g.id)}" data-side="${s.code}" aria-pressed="${mine === s.code}" aria-label="${esc(teamNick(s.code))} win">${side(s)}</button>` : `<a ${look(s)} href="#game/${esc(g.id)}">${side(s)}</a>`)).join('')}<a class="when ${phase(g) === 'in' ? 'live' : ''}" href="#game/${esc(g.id)}" aria-label="${esc(gameLabel(g))}. Open ${esc(sides(g).map(s => teamNick(s.code)).join(' at '))}">${esc(phase(g) === 'in' ? gameLabel(g).replace(/^Live · /, '').split(' - ').reverse().join(' ') : gameLabel(g))}</a></li>`;
 }
 function tonight() {
   if (!state.today) return `<section class="block" id="tonight"><p class="wait">Loading tonight's games</p></section>`;
@@ -348,3 +348,5 @@ setInterval(() => {
   if (state.page === 'scores' && (state.date === gameDay() || state.games?.some(g => phase(g) === 'in'))) refreshScores(state.date, true);
   if (state.page === 'game' && state.game.data && phase({ competitions: state.game.data.header?.competitions }) === 'in') loadGame(state.arg);
 }, 60000);
+/* "Skip to content" moves to the page you're on. As a plain link it would go home. */
+document.addEventListener('click', e => { if (e.target.closest('.skip')) { e.preventDefault(); $('#main').focus(); $('#main').scrollIntoView(); } });

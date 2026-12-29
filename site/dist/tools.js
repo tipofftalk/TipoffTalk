@@ -16,7 +16,7 @@ const statsOf = name => SAV.currentData.find(x => playerKey(x.name) === playerKe
 /* A ranked row with a player's photo. */
 /* While the player stats load, or when they can't. */
 const statsWait = text => (SAV.status === 'error' || (LEAGUE === null && SAV.currentData.length && Date.now() - PAGE_START > 30000) ? '<p class="say">Stats are down. ESPN\'s feed isn\'t answering.</p><p class="line"><button id="sav-retry">Try again</button></p>' : `<p class="wait">${esc(text)}</p>`), PAGE_START = Date.now();
-const manRow = ({ n, code, name, p, value, small, href, tag }) => `<li style="${teamStyle(code)}"><${href ? `a href="${href}"` : 'div'} class="rank-man">${n ? `<i>${n}</i>` : ''}${p ? cutout(p, { tile: true, w: 260 }) : `<img class="cutout" src="${esc(logo(code))}" alt="" loading="lazy" style="object-fit:contain">`}<b class="${/\S{10}/.test(name) ? 'long' : ''}">${esc(name)}<small>${p && !p.all ? hurtTag(name) : ''}${esc(small)}</small></b><span>${esc(value)}${tag ? `<small>${esc(tag)}</small>` : ''}</span></${href ? 'a' : 'div'}></li>`;
+const manRow = ({ n, code, name, p, value, small, href, tag }) => `<li style="${teamStyle(code)}"><${href ? `a href="${href}"` : 'div'} class="rank-man">${n ? `<i>${n}</i>` : ''}${p ? cutout({ code, ...p }, { tile: true, w: 260 }) : `<img class="cutout" src="${esc(logo(code))}" alt="" loading="lazy" style="object-fit:contain">`}<b class="${/\S{10}/.test(name) ? 'long' : ''}">${esc(name)}<small>${p && !p.all ? hurtTag(name) : ''}${esc(small)}</small></b><span>${esc(value)}${tag ? `<small>${esc(tag)}</small>` : ''}</span></${href ? 'a' : 'div'}></li>`;
 /* Small links to related pages, at the bottom of a page. */
 const moreLinks = ids => `<section class="block"><p class="line more">${TOOLS.filter(t => ids.includes(t[0])).map(([id, t]) => `<a href="#${id}">${esc(t)}</a>`).join('')}</p></section>`;
 const toolLinks = list => `<ul class="tool-list">${list.map(([id, t, d], i) => `<li style="${teamStyle(['TOR', 'LAL', 'BOS', 'DEN', 'OKC', 'MIA', 'PHX', 'CHI', 'NY'][i % 9])}"><a href="#${id}"><h2 class="mid">${esc(t)}</h2><p>${esc(d)}</p></a></li>`).join('')}</ul>`;
@@ -180,24 +180,26 @@ function readInjury(i, code) {
   const soft = /gtd|day/i.test(i.details?.fantasyStatus?.description || ''), word = (i.shortComment || '').match(/\b(questionable|doubtful|probable)\b/i)?.[1];
   const ruled = /\bruled out\b/i.test(i.shortComment || '') && Date.now() - Date.parse(i.date) < 36 * 36e5 && !gamePassed(i); // the status can lag behind the note
   const out = (/^out/i.test(i.status || '') && !soft) || (ruled && !word), label = out ? 'Out' : word ? word[0].toUpperCase() + word.slice(1).toLowerCase() : 'Day-to-day';
-  return { code, name: i.athlete?.displayName, kind: out ? 'out' : 'maybe', label, part: i.details?.type || '', note: unsafeStory({ headline: i.shortComment || '' }) ? '' : i.shortComment || '', date: i.date, back: i.details?.returnDate || '' };
+  return { code, name: i.athlete?.displayName, espn: /\/id\/(\d+)/.exec(i.athlete?.links?.[0]?.href)?.[1] || '', kind: out ? 'out' : 'maybe', label, part: i.details?.type || '', note: unsafeStory({ headline: i.shortComment || '' }) ? '' : i.shortComment || '', date: i.date, back: i.details?.returnDate || '' };
 }
 async function loadInjuries() {
   try {
     TOOL.injuries = (await fetchJSON(`${api}/injuries`, FEED_OK.injuries)).injuries.flatMap(t => t.injuries.map(i => readInjury(i, teamById(t.id)?.[0]))).filter(i => i.code && i.name);
     TOOL.hurt = new Map(TOOL.injuries.map(i => [playerKey(i.name), i])); TOOL.injuriesAt = Date.now(); TOOL.hurtError = false;
   } catch { TOOL.hurtError = true; }
-  if (['home', 'team', 'savant', 'awards', 'injuries', 'trade', 'rookies', 'swaps', 'freeagents'].includes(state.page)) render();
+  if (['home', 'game', 'team', 'savant', 'awards', 'injuries', 'trade', 'rookies', 'swaps', 'freeagents'].includes(state.page)) render();
 }
 const hurtOf = name => TOOL.hurt?.get(playerKey(name || ''));
 const hurtTag = (name, long) => { const h = hurtOf(name); return h ? `<em class="hurt-tag ${h.kind}">${h.label}${long ? `${h.part ? `. ${esc(h.part)}` : ''}. ${esc(shortDate(h.date))}` : ''}</em>` : ''; };
 /* One team's list, or the whole league's: who's out, then day-to-day, biggest scorers first. */
-const hurtOn = code => (TOOL.injuries || []).filter(i => !code || i.code === code).sort((a, b) => (b.kind === 'out') - (a.kind === 'out') || (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0));
-const hurtList = (list, league) => `<ul class="hurt">${list.map(r => { const s = statsOf(r.name); return `<li><b>${s ? `<a href="#savant/${esc(s.id)}">${esc(r.name)}</a>` : esc(r.name)}</b><em class="hurt-tag ${r.kind}">${r.label}</em><p>${league ? esc(teamNick(r.code)) + '. ' : ''}<b class="when-hurt">${esc(shortDate(r.date))}</b> ${esc(r.note)}</p></li>`; }).join('')}</ul>`;
+/* Biggest names first: his points, or his pay if he hasn't played yet ($2M counts like a point). */
+const hurtSize = name => statsOf(name)?.ppg || (leaguePlayer(name)?.salary || 0) / 2e6;
+const hurtOn = code => (TOOL.injuries || []).filter(i => !code || i.code === code).sort((a, b) => (b.kind === 'out') - (a.kind === 'out') || hurtSize(b.name) - hurtSize(a.name));
+const hurtList = (list, league) => `<ul class="hurt">${list.map(r => { const s = statsOf(r.name); return `<li style="${teamStyle(r.code)}">${cutout(r, { tile: true, w: 260 })}<b>${s ? `<a href="#savant/${esc(s.id)}">${esc(r.name)}</a>` : esc(r.name)}</b><em class="hurt-tag ${r.kind}">${r.label}</em><p>${league ? esc(teamNick(r.code)) + '. ' : ''}<b class="when-hurt">${esc(shortDate(r.date))}</b> ${esc(r.note)}</p></li>`; }).join('')}</ul>`;
 function injuriesPage() {
   const rows = hurtOn();
   if (!rows.length) return pageTop("Who's out", `<p class="wait">${TOOL.hurtError ? "ESPN's injury report isn't answering." : 'Loading the injury report'}</p>`);
-  return `${pageTop("Who's out", `<div class="stats">${bigStat(rows.filter(r => r.kind === 'out').length, 'Out')}${bigStat(rows.filter(r => r.kind !== 'out').length, 'Day-to-day')}</div><p class="line">${makeButton('hurt')}</p>`)}<section class="block">${hurtList(rows.slice(0, 25), true)}<p class="note">From ESPN's injury report. The date is when each note was written, so an old "two more weeks" may nearly be up. Out first, then day-to-day, biggest scorers first${rows.length > 25 ? ', top 25 shown' : ''}. Every team page has its full list.</p>${TOOL.hurtError ? staleNote(TOOL.injuriesAt) : ''}</section>`;
+  return `${pageTop("Who's out", `<div class="stats">${bigStat(rows.filter(r => r.kind === 'out').length, 'Out')}${bigStat(rows.filter(r => r.kind !== 'out').length, 'Day-to-day')}</div><p class="line">${makeButton('hurt')}</p>`)}<section class="block">${hurtList(rows.filter(r => r.kind === 'out').slice(0, 20), true)}</section><section class="block"><h2 class="mid">Day-to-day</h2>${hurtList(rows.filter(r => r.kind !== 'out').slice(0, 15), true)}<p class="note">From ESPN's injury report. The date is when each note was written, so an old "two more weeks" may nearly be up. Biggest scorers first. Every team page has its full list.</p>${TOOL.hurtError ? staleNote(TOOL.injuriesAt) : ''}</section>`;
 }
 
 /* Trades and signings that matter. Both teams announce the same trade, so each deal is shown once. */
@@ -238,5 +240,5 @@ document.addEventListener('change', e => { if (e.target.id === 'free-team') { TO
 document.addEventListener('input', e => {
   if (e.target.id !== 'swap-search') return;
   const q = plainName(e.target.value), box = $('#swap-results'); box.hidden = !q;
-  if (q) box.innerHTML = findPeople(q, SAV.currentData.filter(p => leaguePlayer(p.name)?.salary)).slice(0, 8).map(p => `<a class="search-item" href="#swaps/${esc(p.id)}">${img(p.head)}${esc(p.name)}<small>${esc(p.team)}</small></a>`).join('') || '<div class="wait">No matching players.</div>';
+  if (q) box.innerHTML = findPeople(q, SAV.currentData.filter(p => leaguePlayer(p.name)?.salary)).slice(0, 8).map(p => `<a class="search-item" href="#swaps/${esc(p.id)}">${img(facePics(p, { tile: true, w: 200 })[0])}${esc(p.name)}<small>${esc(p.team)}</small></a>`).join('') || '<div class="wait">No matching players.</div>';
 });

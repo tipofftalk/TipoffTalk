@@ -92,13 +92,13 @@ const GRAPHICS = {
   },
   compare(g) {
     const a = savPlayer(SAV.player), b = savPlayer(SAV.opponent), sub = p => (p.all ? p.span : `${p.gp} games`), plain = a.all ? 'Career head to head' : `${SAV.season} head to head`, h = pickHead(g, HEADS.two(a, b), plain);
-    return { name: `${a.name}-vs-${b.name}`, heads: h, paint: versusCard({ ...a, sub: sub(a) }, { ...b, sub: sub(b) }, h.head, compareRows(a, b), `Per game. Stats: ESPN${a.wiki || b.wiki ? ' and Wikipedia (CC BY-SA)' : ''}  ·  @tipofftalk`) };
+    return { name: `${a.name}-vs-${b.name}`, heads: h, paint: versusCard({ ...a, sub: sub(a) }, { ...b, sub: sub(b) }, h.head, compareRows(a, b), `Per game. Stats: ESPN${a.wiki || b.wiki ? ' and Wikipedia (CC BY-SA)' : ''}  ·  @tipofftalk`), video: () => compareReel(a, b) };
   },
   age(g) {
     const a = savPlayer(SAV.player), b = savPlayer(SAV.opponent), at = p => PLAYER.career[p.id]?.seasons?.find(s => s.age === PLAYER.age), x = at(a), y = at(b);
     if (!x || !y) throw miss('Their careers are still loading. Try again in a second.');
     const plain = `Both in their age ${PLAYER.age} season`, h = pickHead(g, HEADS.two(a, b, ` at ${PLAYER.age}`), plain);
-    return { name: `${a.name}-vs-${b.name}-age-${PLAYER.age}`, heads: h, paint: versusCard({ ...eraPlayer(a, x), sub: x.label }, { ...eraPlayer(b, y), sub: y.label }, h.head, ageRows(x, y), `Per game. ${ESPN_LINE}`) };
+    return { name: `${a.name}-vs-${b.name}-age-${PLAYER.age}`, heads: h, paint: versusCard({ ...eraPlayer(a, x), sub: x.label }, { ...eraPlayer(b, y), sub: y.label }, h.head, ageRows(x, y), `Per game. ${ESPN_LINE}`), video: () => compareReel(eraPlayer(a, x), eraPlayer(b, y), ageRows(x, y), `Both at ${PLAYER.age}. ${ESPN_LINE}`, ` at ${PLAYER.age}`) };
   },
   /* Any two players, any year (versus.js), each dressed for the team he played for that season. */
   versus(g) {
@@ -106,7 +106,8 @@ const GRAPHICS = {
     const dress = i => { const p = now.pair[i].all || now.pair[i].cur, s = now.lines[i], own = now.mode === 'career' ? null : s, d = eraPlayer(own ? now.pair[i].cur || p : p, own); return { ...d, name: now.pair[i].name, sub: own ? `${s.label}, age ${s.age}` : p.span || 'Career' }; };
     const [a, b] = [dress(0), dress(1)], ages = now.lines.map(l => l.age), plain = now.mode === 'career' ? 'Whole careers' : now.mode === 'age' && ages[0] === ages[1] ? `Both at ${ages[0]}` : `${now.names[0]} at ${ages[0]}, ${now.names[1]} at ${ages[1]}`;
     const wiki = now.pair.some(p => p.all?.wiki);
-    return { name: `${a.name}-vs-${b.name}`, heads: pickHead(g, [], plain), paint: versusCard(a, b, g.head || plain, now.rows.filter(r => r[0] !== 'Minutes' && [r[1], r[2]].some(v => /\d/.test(v))), `Per game. ${wiki ? 'Stats: ESPN and Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE}`) };
+    const rows = now.rows.filter(r => r[0] !== 'Minutes' && [r[1], r[2]].some(v => /\d/.test(v))), from = wiki ? 'Stats: ESPN and Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE;
+    return { name: `${a.name}-vs-${b.name}`, heads: pickHead(g, [], plain), paint: versusCard(a, b, g.head || plain, rows, `Per game. ${from}`), video: () => compareReel(a, b, rows, `${plain}. ${from}`, plain.startsWith('Both') ? ` at ${ages[0]}` : '') };
   },
   top(g) {
     const col = SAV_COLUMNS.find(x => x[0] === SAV.sort), metric = SAV_METRICS.find(m => m.key === SAV.sort), name = { ppg: 'Points a game', rpg: 'Rebounds a game', apg: 'Assists a game', gp: 'Games played', mpg: 'Minutes a game' }[SAV.sort] || metric?.label || col[1];
@@ -139,7 +140,7 @@ const GRAPHICS = {
     let why = ''; const { id, who, team } = a, data = await cardGame(id), { comp, g, s, now, box } = gameParts(id, data), players = needRows(box.flatMap(t => t.rows).filter(p => !p.dnp).sort((a, b) => b.pts - a.pts), 'No box score yet. It shows up after tipoff.'), p = players.find(x => x.id === who) || players.find(x => x.team === team) || players[0];
     const me = s.find(x => x.code === p.team), them = s.find(x => x.code !== p.team), done = now === 'post', plain = `${done ? (me.won ? 'W' : 'L') : 'Live'} ${me.score}-${them.score} ${signedPlace(me, them)}`, h = pickHead(a, HEADS.night(p, me, them), plain);
     if (done && SAV.currentData.some(x => x.id === String(p.id))) try { why = whyItMatters(await cardLog({ id: String(p.id), team: p.team }), id); } catch {} // a nice extra, never worth losing the graphic over
-    return { name: `${p.name}-${p.pts}-points`, heads: h, set: gameSet(id, now), options: [['who', p.id, players.map(x => [x.id, lastName(x.name)])]], paint: playerCard(p, { title: h.head, sub: [h.head === plain ? '' : plain, why].filter(Boolean).join('.  '), rows: [nightTop(p), nightCells(p)].filter(r => r.length), note: `${done ? '' : cardLabel({ ...g, date: comp.date }) + '. '}${cardDay(comp.date)}. Box score: ESPN  ·  @tipofftalk` }) };
+    return { name: `${p.name}-${p.pts}-points`, heads: h, set: gameSet(id, now), options: [['who', p.id, players.map(x => [x.id, lastName(x.name)])]], paint: playerCard(p, { title: h.head, sub: [h.head === plain ? '' : plain, why].filter(Boolean).join('.  '), rows: [nightTop(p), nightCells(p)].filter(r => r.length), note: `${done ? '' : cardLabel({ ...g, date: comp.date }) + '. '}${cardDay(comp.date)}. Box score: ESPN  ·  @tipofftalk` }), video: done && (() => nightReel({ id, who: p.id, head: h.head === plain ? '' : h.head })) };
   },
   /* Live streaks, or who is about to pass whom */
   async board(a) {
@@ -156,8 +157,8 @@ const GRAPHICS = {
   async flow(a) {
     const { id } = a, data = await cardGame(id), { comp, s, now, box, g } = gameParts(id, data), f = flowPoints(data); if (!f) throw miss('Not enough of the game has been played yet.');
     if (now !== 'post') throw miss('This one is made when the game ends.');
-    const w = s.find(x => x.won), l = s.find(x => !x.won), sign = w.home ? 1 : -1, told = gameStory(data), story = told && [told, ...told.others].find(x => x.chart), list = [...(story ? [story.head] : []), ...HEADS.lead(s, f)], h = pickHead(a, list.map(x => x.join(' ')), `${teamShort(w.code)} win`);
-    return { name: `${s[0].code}-${s[1].code}-how-it-was-won`, set: gameSet(id, now), heads: h, paint: flowCard({ win: w.code, lose: l.code, head: list.find(x => x.join(' ') === h.head) || twoLines(h.head), score: `${teamShort(w.code)} ${w.score}, ${teamShort(l.code)} ${l.score}${/OT/.test(cardLabel(g)) ? ` in ${cardLabel(g).replace(/^Final\W*/, '')}` : ''}`, star: (box.find(t => t.code === w.code)?.rows || []).filter(p => !p.dnp).sort((x, y) => y.pts - x.pts)[0], points: f.points.map(([t, m]) => [t, m * sign]), end: f.end, run: story?.run || null, note: `${cardDay(comp.date)}. Play-by-play: ESPN  ·  @tipofftalk` }) };
+    const w = s.find(x => x.won), l = s.find(x => !x.won), sign = w.home ? 1 : -1, told = gameStory(data), story = told && [told, ...told.others].find(x => x.chart), list = [...(story ? [story.head] : []), ...HEADS.lead(s, f)], h = pickHead(a, list.map(x => x.join(' ')), `${teamShort(w.code)} win`), head = list.find(x => x.join(' ') === h.head) || twoLines(h.head);
+    return { name: `${s[0].code}-${s[1].code}-how-it-was-won`, set: gameSet(id, now), heads: h, paint: flowCard({ win: w.code, lose: l.code, head, score: `${teamShort(w.code)} ${w.score}, ${teamShort(l.code)} ${l.score}${/OT/.test(cardLabel(g)) ? ` in ${cardLabel(g).replace(/^Final\W*/, '')}` : ''}`, star: (box.find(t => t.code === w.code)?.rows || []).filter(p => !p.dnp).sort((x, y) => y.pts - x.pts)[0], points: f.points.map(([t, m]) => [t, m * sign]), end: f.end, run: story?.run || null, note: `${cardDay(comp.date)}. Play-by-play: ESPN  ·  @tipofftalk` }), video: () => leadReel({ id, lines: head }) };
   },
   scores() {
     const games = needRows(state.games?.slice(0, 15), 'No games that day.'), pre = games.every(g => phase(g) === 'pre'), done = games.every(g => phase(g) === 'post');
@@ -227,8 +228,10 @@ function decidingStat(data, s) {
 }
 
 /* The preview */
-const MAKE = { run: 0, kind: '', args: {}, blob: null, file: '' };
+const MAKE = { run: 0, kind: '', args: {}, spec: null, blob: null, file: '', size: 'post' }; // size is 'post' or 'story', and stays put until you change it
+const asStory = () => MAKE.size === 'story' && !!storyCard;
 const fileName = name => `tipofftalk-${String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.png`;
+const madeFile = name => fileName(name + (asStory() ? '-story' : ''));
 /* Saving itself is in save.js. This prints what it says. */
 const saveNow = (files, name, way) => savePicture(files, name, { way }).then(r => { if (r.say && $('#card-say')) $('#card-say').textContent = r.say; });
 const saveMore = can => `${can.share ? '<button class="plain" id="card-share">Share</button>' : ''}${can.hold ? '<button class="plain" id="card-hold">Hold to save</button>' : ''}`;
@@ -238,7 +241,8 @@ function carouselOf(kind, args, spec) {
   const set = spec.set || [], player = ['form', 'trend', 'bars', 'career'], pool = set.some(x => x[0] === 'form') ? set.filter(x => player.includes(x[0])) : set;
   return set.length < 2 ? [] : [[kind, args], ...pool.filter(x => x[0] !== kind)].slice(0, 10);
 }
-const drawOne = async spec => { const c = spec.canvas ? await spec.canvas() : await newCard(spec.paint), blob = await new Promise(done => c.toBlob(done, 'image/png')); if (!blob) throw new Error('No picture'); return blob; };
+/* The post is drawn once and kept, so switching to Story and back is quick. */
+const drawOne = async spec => { const post = await (spec.drawn ||= spec.canvas ? spec.canvas() : newCard(spec.paint)), c = asStory() ? checkedStory(post) : post, blob = await new Promise(done => c.toBlob(done, 'image/png')); if (!blob) throw new Error('No picture'); return blob; };
 async function openCarousel() {
   const run = ++MAKE.run, list = carouselOf(MAKE.kind, MAKE.args, MAKE.spec), slides = [];
   $('#card-view').classList.add('rolling'); $('#card-save').innerHTML = '';
@@ -250,16 +254,30 @@ async function openCarousel() {
   }
   MAKE.roll?.forEach(x => URL.revokeObjectURL(x.url)); MAKE.roll = slides; showCarousel();
 }
-const rollFiles = () => MAKE.roll.filter(x => x.on).map((x, i) => new File([x.blob], fileName(`${i + 1}-${x.name}`), { type: 'image/png' }));
+const rollFiles = () => MAKE.roll.filter(x => x.on).map((x, i) => new File([x.blob], madeFile(`${i + 1}-${x.name}`), { type: 'image/png' }));
 function showCarousel() {
   const files = rollFiles(), n = files.length, at = $('.roll')?.scrollLeft || 0, can = n && canSave(files); let k = 0;
-  $('#card-frame').innerHTML = `<div class="roll">${MAKE.roll.map((x, i) => `<button data-slide="${i}" aria-pressed="${x.on}" aria-label="Slide ${i + 1}, ${x.on ? 'in' : 'left out'}"><img src="${x.url}" alt=""><b>${x.on ? ++k : 'Out'}</b></button>`).join('')}</div>`; $('.roll').scrollLeft = at;
+  $('#card-frame').innerHTML = `<div class="roll${asStory() ? ' tall' : ''}">${MAKE.roll.map((x, i) => `<button data-slide="${i}" aria-pressed="${x.on}" aria-label="Slide ${i + 1}, ${x.on ? 'in' : 'left out'}"><img src="${x.url}" alt=""><b>${x.on ? ++k : 'Out'}</b></button>`).join('')}</div>`; $('.roll').scrollLeft = at;
   $('#card-save').innerHTML = `${n ? `<button class="make" id="roll-save">${can.button}</button>${saveMore(can)}` : ''}<button class="plain" id="roll-back">Back to one</button><p class="note" id="card-say" role="status">Tap a slide to leave it out.${n ? ` ${can.note}` : ''}</p>`;
 }
+/* Puts MAKE.spec on screen at the size that's picked. */
+async function showCard(run) {
+  const { kind, args, spec } = MAKE, blob = await drawOne(spec); if (run !== MAKE.run || !$('#card-view')) return;
+  if (MAKE.url) URL.revokeObjectURL(MAKE.url); Object.assign(MAKE, { blob, file: madeFile(spec.name), url: URL.createObjectURL(blob) });
+  const can = canSave(blob), story = asStory(), [w, h] = story ? [1080, 1920] : [1500, 2000];
+  $('#card-frame').innerHTML = `<button id="card-zoom" aria-label="See it full screen"><img src="${MAKE.url}" alt="Your graphic" width="${w}" height="${h}"></button>`;
+  $('#card-save').innerHTML = `<button class="make" id="card-download">${can.button}</button>${saveMore(can)}${carouselOf(kind, args, spec).length > 1 ? `<button class="plain" id="card-roll">${story ? 'Make a set of Stories' : 'Make a carousel'}</button>` : ''}${videoMaker(spec)}<p class="note" id="card-say" role="status">${can.how === 'download' ? `${w} x ${h}, sized for ${story ? 'Stories' : 'Instagram'}.` : can.note}</p>`;
+}
+const cardFailed = e => { $('#card-frame').innerHTML = `<p class="say">${esc(e.friendly ? e.message : "That graphic didn't work. Try again.")}</p>`; };
+async function pickSize(size) {
+  MAKE.size = size; $$('[data-card-size]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cardSize === size)); if (!MAKE.spec) return; // still loading, so it comes out at the new size
+  const run = ++MAKE.run; $('#card-save').innerHTML = ''; $('#card-frame').innerHTML = '<p class="wait">Making it</p>';
+  try { await showCard(run); } catch (e) { if (run === MAKE.run && $('#card-view')) cardFailed(e); }
+}
 async function openGraphic(kind, args = {}) {
-  const run = ++MAKE.run; Object.assign(MAKE, { kind, args, blob: null });
-  $('#card-view')?.classList.remove('rolling');
-  if (!$('#card-view') || !$('#dialog').open) dialog('Your graphic', '<div id="card-view"><div id="card-picks"></div><div class="card-frame" id="card-frame"></div><div class="card-save" id="card-save"></div></div>');
+  const run = ++MAKE.run; Object.assign(MAKE, { kind, args, spec: null, blob: null });
+  $('#card-view')?.classList.remove('rolling', 'filming');
+  if (!$('#card-view') || !$('#dialog').open) dialog('Your graphic', `<div id="card-view"><div id="card-picks"></div>${storyCard ? `<div class="pick card-size" role="group" aria-label="Size">${['post', 'story'].map(v => `<button data-card-size="${v}" aria-pressed="${v === MAKE.size}">${v}</button>`).join('')}</div>` : ''}<div class="card-frame" id="card-frame"></div><div class="card-save" id="card-save"></div></div>`);
   $('#card-frame').innerHTML = '<p class="wait">Making it</p>'; $('#card-save').innerHTML = ''; $('#dialog').scrollTop = 0;
   let spec;
   try {
@@ -267,17 +285,13 @@ async function openGraphic(kind, args = {}) {
     const at = $$('#card-picks .pick').map(el => el.scrollLeft);
     $('#card-picks').innerHTML = `${spec.set ? `<div class="pick scroll" role="group" aria-label="Graphic">${spec.set.map(([k, a, l]) => `<button data-card-kind="${k}" data-args="${esc(JSON.stringify(a))}" aria-pressed="${k === kind}">${esc(l)}</button>`).join('')}</div>` : ''}${spec.options?.length ? `<div class="pick scroll sub" role="group" aria-label="Options">${spec.options.map(([key, on, list]) => list.map(([v, l]) => `<button data-card-option="${esc(key)}" data-value="${esc(v)}" aria-pressed="${v === on}">${esc(l)}</button>`).join('')).join('<i></i>')}</div>` : ''}${spec.heads ? `<div class="pick scroll sub heads" role="group" aria-label="Headline">${spec.heads.heads.map(h => `<button data-card-head="${esc(h)}" aria-pressed="${!args.own && h === spec.heads.head}">${esc(h)}</button>`).join('')}<button id="card-own" aria-pressed="${!!args.own}">Write my own</button></div><form id="card-words" ${args.own ? '' : 'hidden'}><input class="find" id="card-text" maxlength="40" placeholder="Your headline" aria-label="Your headline" value="${esc(args.own ? args.head : '')}"><button class="plain">Use it</button></form>` : ''}`;
     $$('#card-picks .pick').forEach((el, i) => { el.scrollLeft = at[i] || 0; const on = el.querySelector('[aria-pressed="true"]'); if (on) { const box = el.getBoundingClientRect(), o = on.getBoundingClientRect(); if (o.left < box.left || o.right > box.right) el.scrollLeft += o.left - box.left - (box.width - o.width) / 2; } });
-    const blob = await drawOne(spec); if (run !== MAKE.run || !$('#card-view')) return;
-    if (MAKE.url) URL.revokeObjectURL(MAKE.url); Object.assign(MAKE, { blob, file: fileName(spec.name), url: URL.createObjectURL(blob) });
-    const can = canSave(blob);
-    $('#card-frame').innerHTML = `<button id="card-zoom" aria-label="See it full screen"><img src="${MAKE.url}" alt="Your graphic" width="1500" height="2000"></button>`;
-    $('#card-save').innerHTML = `<button class="make" id="card-download">${can.button}</button>${saveMore(can)}${carouselOf(kind, args, spec).length > 1 ? '<button class="plain" id="card-roll">Make a carousel</button>' : ''}<p class="note" id="card-say" role="status">${can.how === 'download' ? '1500 x 2000, sized for Instagram.' : can.note}</p>`;
+    await showCard(run);
   } catch (e) {
     if (run !== MAKE.run || !$('#card-view')) return;
     // Keep the other choices on screen, so a graphic we can't make is never a dead end.
     if (!spec) $$('#card-picks [data-card-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cardKind === kind)), $$('#card-picks .sub').forEach(el => el.remove());
     if (!spec && !$('#card-picks').children.length && args.id && ['form', 'trend', 'shots', 'career', 'bars', 'contract'].includes(kind)) $('#card-picks').innerHTML = `<div class="pick scroll" role="group" aria-label="Graphic">${playerSet(args).map(([k, a, l]) => `<button data-card-kind="${k}" data-args="${esc(JSON.stringify(a))}" aria-pressed="${k === kind}">${esc(l)}</button>`).join('')}</div>`;
-    $('#card-frame').innerHTML = `<p class="say">${esc(e.friendly ? e.message : "That graphic didn't work. Try again.")}</p>`;
+    cardFailed(e);
   }
 }
 document.addEventListener('click', e => {
@@ -286,6 +300,7 @@ document.addEventListener('click', e => {
   else if (d.cardKind) openGraphic(d.cardKind, JSON.parse(d.args));
   else if (d.cardOption) openGraphic(MAKE.kind, { ...MAKE.args, [d.cardOption]: d.value });
   else if (d.cardHead) openGraphic(MAKE.kind, { ...MAKE.args, head: d.cardHead, own: false });
+  else if (d.cardSize) pickSize(d.cardSize);
   else if (b.id === 'card-roll') openCarousel();
   else if (b.id === 'roll-back') openGraphic(MAKE.kind, MAKE.args);
   else if (b.id === 'roll-save') saveNow(rollFiles());

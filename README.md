@@ -9,6 +9,7 @@ Install [Node.js](https://nodejs.org) 20 or newer, then:
 ```sh
 npm run dev     # open http://localhost:8080
 npm test        # checks the trade rules, stat checker, Instagram feed and tagging
+npm run check-site  # opens every page on a phone-size screen and lists what is broken (see scripts/check-site.mjs)
 ```
 
 There is nothing else to install and no build step.

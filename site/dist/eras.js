@@ -105,7 +105,7 @@ function seasonPhoto(nbaId, team, year) {
    Hand the result to a graphic instead of the player: `team` is the colour, `oldTeam` leaves the logo off, `photo` is the only photo to use. */
 function eraPlayer(p, season) {
   const look = season ? eraLook(season.team, season.year) : careerTeam(p);
-  const nba = p.nba || leaguePlayer(p.name)?.nba, photo = season && season.year === SEASON && p.team === look.team && nba ? bigPhoto(nba) : season ? seasonPhoto(nba, look.team, look.year) : p.photo || (nba ? bigPhoto(nba) : p.head || '');
+  const nba = nbaNumber(p), photo = season && season.year === SEASON && p.team === look.team && nba ? facePics({ ...p, all: false })[0] : season ? seasonPhoto(nba, look.team, look.year) : p.photo || (nba ? bigPhoto(nba) : p.head || '');
   return { ...p, team: look.colors, oldTeam: !look.logo, nick: look.nick, teamName: look.name, photo, look };
 }
 

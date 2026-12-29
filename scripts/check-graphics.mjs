@@ -3,14 +3,15 @@
      node scripts/check-graphics.mjs --port 8116 --out /some/folder            all of it, four runs of under a minute
      node scripts/check-graphics.mjs --port 8116 --out /some/folder --part 2   just one run
      node scripts/check-graphics.mjs ... --only trend,flow                     just those kinds
-   Saves problems.json and sheet-1.jpg to sheet-4.jpg. Problem graphics have a red edge. Needs Playwright. */
+   Saves problems.json and sheet-1.jpg to sheet-4.jpg. Problem graphics have a red edge. Add --story to see them at Story size.
+   The Story safe areas are checked either way. Needs Playwright. */
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execSync, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 const arg = (name, or) => { const i = process.argv.indexOf('--' + name); return i < 0 ? or : process.argv[i + 1]; };
-const port = arg('port', process.env.PORT || '8080'), out = arg('out', 'graphics-check'), part = Number(arg('part', 0)), only = arg('only', '').split(',').filter(Boolean), PARTS = 4;
+const port = arg('port', process.env.PORT || '8080'), out = arg('out', 'graphics-check'), part = Number(arg('part', 0)), only = arg('only', '').split(',').filter(Boolean), story = process.argv.includes('--story'), PARTS = 4;
 mkdirSync(out, { recursive: true });
 if (!part) {
   for (let i = 1; i <= PARTS; i++) spawnSync(process.execPath, [process.argv[1], ...process.argv.slice(2), '--part', i], { stdio: 'inherit' });
@@ -66,7 +67,7 @@ async function cases() {
   return out;
 }
 /* Runs on the page. Makes one graphic the way the site does, and hands back a small picture and the problem list. */
-async function make({ kind, args, set }) {
+async function make({ kind, args, set, story }) {
   window.plain ||= { facePhoto, savFiltered, SAV: { ...SAV }, TR: { ...TR }, picks: PLAY.picks, games: state.games, today: state.today, date: state.date };
   const nights = window.nights ||= {}; Object.assign(SAV, plain.SAV, { data: SAV.currentData, year: 2027, sort: 'ppg', direction: 'desc', team: 'all', query: '' }, set.sav); Object.assign(TR, plain.TR, { date: gameDay() }); Object.assign(state, { games: plain.games, date: plain.date }); PLAY.picks = plain.picks; TOOL.freeTeam = set.free || '';
   window.facePhoto = set.noPhoto ? async () => null : plain.facePhoto; window.savFiltered = set.rows ? () => plain.savFiltered().slice(0, set.rows) : plain.savFiltered;
@@ -78,15 +79,15 @@ async function make({ kind, args, set }) {
   if (set.trade) { TR.teams = [...new Set(set.trade.flatMap(m => m.slice(0, 2)))]; TR.moves = set.trade.map(([from, to, what]) => { const T = LEAGUE.teams[from]; return typeof what === 'number' ? { pick: T.picks[what]?.id, from, to } : { player: T.players.find(p => p.name.includes(what))?.id, from, to }; }).filter(m => m.pick || m.player); }
   plain.whyYes ||= window.whyYes; window.whyYes = set.reasons ? () => Object.fromEntries(TR.teams.map(c => [c, ['They get the best shooter in the deal and he is only 24 years old', 'Nickeil Alexander-Walker is signed through 2030 and Kentavious Caldwell-Pope is not', 'It takes $24.5M off next year\'s payroll and gets them under the second apron'].map(text => ({ text }))])) : plain.whyYes;
   if (kind === 'versus') { const { ids } = readVersus(args.arg); for (const id of ids) if (!PLAYER.career[id]?.seasons) await loadCareer(id); }
-  const small = c => { const d = document.createElement('canvas'); d.width = 330; d.height = 440; const q = d.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, 330, 440); return d.toDataURL('image/jpeg', .85); };
+  const small = c => { if (story) c = storyCard(c); const d = document.createElement('canvas'); d.width = 330; d.height = story ? 587 : 440; const q = d.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, 330, d.height); return d.toDataURL('image/jpeg', .85); };
   try {
     const spec = await GRAPHICS[kind](args); let c, list, problems;
     if (spec.canvas) { // trades draw themselves, so watch the blank page they start from
       const P = HTMLCanvasElement.prototype, get = P.getContext; P.getContext = function (...a) { const x = get.apply(this, a); if (this.width === 1500 && !list) list = watchCard(Object.assign(x, x.scale(1500 / 1080, 2000 / 1440))), x.scale(1080 / 1500, 1440 / 2000); return x; };
-      try { c = await spec.canvas(); } finally { P.getContext = get; } problems = checkCard(list(), true).filter(p => p.type !== 'cut' || !/logo/.test(p.says)); /* Jay's own trade posts crop the big logos at the bottom */ return { name: spec.name, problems, held: false, pic: small(c) };
+      try { c = await spec.canvas(); } finally { P.getContext = get; } problems = checkCard(list(), true).filter(p => p.type !== 'cut' || !/logo/.test(p.says)); /* Jay's own trade posts crop the big logos at the bottom */ return { name: spec.name, problems: [...problems, ...checkStory(list(), storyPlace())], held: false, pic: small(c) };
     }
     CHECK.on = false; c = await newCard(spec.paint); problems = CHECK.last; CHECK.on = true; let held = false; if (problems.length) try { await newCard(spec.paint); } catch (e) { held = e.message; }
-    return { name: spec.name, problems, held, pic: small(c) };
+    return { name: spec.name, problems: [...problems, ...checkStory(c.seen)], held, pic: small(c) };
   } catch (e) { CHECK.on = true; return { problems: [], error: e.friendly ? e.message : String(e.stack || e).slice(0, 300) }; }
 }
 
@@ -98,7 +99,7 @@ try {
   const from = Math.floor(list.length * (part - 1) / PARTS), mine = list.slice(from, Math.floor(list.length * part / PARTS)).map((c, i) => ({ ...c, n: from + i + 1 }));
   for (const c of mine) {
     if (Date.now() - started > 50000) { console.log(`Ran out of time, ${mine.length - done.length} left in part ${part}.`); break; }
-    const r = await Promise.race([page.evaluate(make, c), new Promise(ok => setTimeout(() => ok({ problems: [], error: 'took too long' }), 15000))]); done.push({ ...c, ...r, name: c.name, file: r.name });
+    const r = await Promise.race([page.evaluate(make, { ...c, story }), new Promise(ok => setTimeout(() => ok({ problems: [], error: 'took too long' }), 15000))]); done.push({ ...c, ...r, name: c.name, file: r.name });
     if (r.problems.length || r.error) console.log(`${c.n} ${c.kind}, ${c.name}${r.name ? ` (${r.name})` : ''}${r.held ? ' HELD' : ''}\n${r.error ? '   not made: ' + r.error : r.problems.map(p => `   [${p.type}] ${p.says}`).join('\n')}`);
   }
   const sheet = await browser.newPage({ viewport: { width: 1200, height: 400 } });

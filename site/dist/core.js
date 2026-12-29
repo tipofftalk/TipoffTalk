@@ -118,11 +118,13 @@ const noSalaryLine = names => (names.length > 1 ? `We don't have salaries for ${
 function img(url, cls = '', alt = '', fallback = '') {
   return `<img class="${cls}" src="${esc(url)}" alt="${esc(alt)}" loading="lazy" decoding="async" data-fallback="${esc(fallback)}">`;
 }
-/* A photo that fails to load is swapped for its fallback, or hidden. */
+/* A photo that fails to load is swapped for the next address in its fallback, or hidden. */
 document.addEventListener('error', e => {
   const t = e.target;
   if (t.tagName !== 'IMG' || t.dataset.fallback === undefined) return;
-  if (t.dataset.fallback) { t.src = t.dataset.fallback; t.dataset.fallback = ''; } else t.style.visibility = 'hidden';
+  const [next, ...rest] = t.dataset.fallback.split(' ');
+  t.dataset.fallback = rest.join(' ');
+  if (next) { t.classList.toggle('crest', next.includes('/teamlogos/')); t.src = next; } else t.style.visibility = 'hidden';
 }, true);
 
 /* Cap sheets, contracts and picks. Live copy first, then the dated copy saved with the site. */
@@ -153,16 +155,15 @@ const tilePhoto = (head, w = 525) => (head && !head.includes('a.espncdn.com') ? 
 /* Cutout photo of a player. Heroes get the large NBA photo with ESPN's as backup; tiles get a small, quick one. */
 function cutout(p, { tile, w } = {}) {
   if (p.all) return tile ? (p.head || !p.oldTeam ? img(p.head || logo(p.team), p.head ? 'cutout' : 'cutout crest', p.name, p.head2 ? tilePhoto(p.head2, w || 260) : '') : '<i class="cutout"></i>') : p.nba ? img(p.photo || bigPhoto(p.nba), 'cutout', p.name, p.photo ? bigPhoto(p.nba) : p.head) : p.head || !p.oldTeam ? img(p.head || logo(p.team), p.head ? 'cutout' : 'cutout crest', p.name) : '';
-  const id = p.nba || leaguePlayer(p.name)?.nba, espn = p.head || SAV.currentData.find(x => playerKey(x.name) === playerKey(p.name))?.head;
-  const [first, second] = tile ? [tilePhoto(espn, w), id && bigPhoto(id)] : [id && bigPhoto(id), espn];
-  return first || second ? img(first || second, 'cutout', p.name, first ? second || '' : '') : '';
+  const crest = tile && teamData(p.code || p.team)?.[0], pics = facePics(p, { tile, w }), [first, ...rest] = crest ? [...pics, logo(crest)] : pics;
+  return first ? img(first, pics.length ? 'cutout' : 'cutout crest', p.name, rest.join(' ')) : '';
 }
 
 /* Two teams on one chart need two colours. When theirs are close, the away team is drawn in white (or gray against a white home team). */
-function chartInks(away, home) {
+function chartInks(away, home, near = 130) {
   const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), [a, h] = [away, home].map(c => (TEAM_COLORS[c] || ['', '', '#ffffff'])[2]);
   const gap = (x, y) => Math.hypot(...rgb(x).map((v, i) => v - rgb(y)[i]));
-  return [gap(a, h) > 130 ? a : gap('#ffffff', h) > 130 ? '#ffffff' : '#8d8d8d', h];
+  return [gap(a, h) > near ? a : gap('#ffffff', h) > 130 ? '#ffffff' : '#8d8d8d', h];
 }
 
 /* Headline that grows until it fills its space. `lines` is the most lines it may use. */

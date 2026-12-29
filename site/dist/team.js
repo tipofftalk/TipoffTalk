@@ -93,7 +93,7 @@ ${page.ranks?.length ? `<section class="block"><h2 class="mid">Where they rank</
 ${scheduleSection(code, games)}`,
   roster: ({ code, roster }) => {
     const deal = deals().filter(x => x.codes.includes(code)).slice(0, 4);
-    return `${roster.length ? `<div class="roster" data-keep="roster">${[...roster].sort((a, b) => (b.stats?.ppg || 0) - (a.stats?.ppg || 0)).map(p => `<${p.stats ? `a href="#savant/${esc(p.stats.id)}"` : 'div'} class="man">${cutout({ ...p, head: p.stats?.head }, { tile: true })}<b>${esc(p.name)}</b><small>${hurtTag(p.name)}${esc([p.pos, p.twoWay ? 'two-way' : '', p.stats ? savFmt(p.stats.ppg) + ' points' : 'No stats yet'].filter(Boolean).join(' · '))}</small></${p.stats ? 'a' : 'div'}>`).join('')}</div>` : leagueWait('Loading the roster')}
+    return `${roster.length ? `<div class="roster" data-keep="roster">${[...roster].sort((a, b) => (b.stats?.ppg || 0) - (a.stats?.ppg || 0)).map(p => `<${p.stats ? `a href="#savant/${esc(p.stats.id)}"` : 'div'} class="man">${cutout({ ...p, code, head: p.stats?.head }, { tile: true })}<b>${esc(p.name)}</b><small>${hurtTag(p.name)}${esc([p.pos, p.twoWay ? 'two-way' : '', p.stats ? savFmt(p.stats.ppg) + ' points' : 'No stats yet'].filter(Boolean).join(' · '))}</small></${p.stats ? 'a' : 'div'}>`).join('')}</div>` : leagueWait('Loading the roster')}
 ${depthSection(roster)}
 ${deal.length ? `<section class="block"><h2 class="mid">Latest moves</h2><ul class="moves">${deal.map(moveLine).join('')}</ul><p class="line"><a href="#moves">Around the league</a></p></section>` : ''}`;
   },
@@ -111,7 +111,7 @@ function howGood(s, signed) {
 /* Partners' spots, switched on and off in the portal at /partners. Each phone counts once a day: one "seen" and one tap.
    The phone TipoffTalk logs in to the portal with never counts. */
 let SPOTS = {};
-const spotBand = (code, p) => (p ? `<section class="sponsor" ${p.id ? `data-spot="${esc(p.id)}"` : ''}><small>Paid partnership</small>${headline(esc(p.name), { lines: 2, max: 150 })}<p class="say">${esc(p.text)}</p><a class="spot-btn" href="${esc(p.id ? p.url : safeUrl(p.url))}" target="_blank" rel="sponsored noopener">${esc(p.button || `Visit ${p.name}`)}</a></section>` : '');
+const spotBand = (code, p) => (p ? `<section class="sponsor" ${p.id ? `data-spot="${esc(p.id)}"` : ''}><small>Paid partnership</small>${headline(esc(p.name), { lines: 2, max: 150 })}<p class="say">${esc(p.text)}</p>${p.offer || p.promo ? `<p class="offer">${esc(p.offer || '')}${p.promo ? ` <span>Code <b>${esc(p.promo)}</b></span>` : ''}</p>` : ''}<a class="spot-btn" href="${esc(p.id ? p.url : safeUrl(p.url))}" target="_blank" rel="sponsored noopener">${esc(p.button || `Visit ${p.name}`)}</a></section>` : '');
 const spotsSeen = new Set();
 const countedToday = (kind, id) => {
   const key = `tt-${kind}-${id}`;
