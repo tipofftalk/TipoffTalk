@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node dev-server.mjs",
     "test": "node --test tests/*.test.mjs",
+    "check-site": "node scripts/check-site.mjs",
     "update-league": "node scripts/update-league.mjs"
   }
 }
