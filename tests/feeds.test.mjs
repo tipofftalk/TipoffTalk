@@ -142,3 +142,32 @@ test('the other feeds: broken answers count as down', async () => {
   await down('/summary', [{}, { header: { competitions: [{}] } }], '#game/1', /Game not available/, /0/);
   await down('/byathlete', [{}, { requestedSeason: { year: 2027 }, categories: [{ name: 'general', names: ['games'] }], athletes: [{ athlete: { id: 1, displayName: 'A' }, categories: [{ name: 'general', values: [3] }] }] }], '#savant', /down|isn't answering/i);
 });
+
+/* 3. One script missing */
+const league = saved(), men = Object.values(league.teams).flatMap((t, i) => t.players.slice(0, 4).map((p, k) => ({ p, i, k })));
+const NAMES = { general: ['gamesPlayed', 'avgMinutes', 'avgRebounds', 'minutes', 'rebounds'], offensive: ['avgPoints', 'avgAssists', 'points', 'assists', 'fieldGoalsMade', 'fieldGoalsAttempted', 'fieldGoalPct', 'threePointFieldGoalsMade', 'threePointFieldGoalsAttempted', 'threePointFieldGoalPct', 'freeThrowsMade', 'freeThrowsAttempted', 'freeThrowPct', 'turnovers'], defensive: ['steals', 'blocks', 'avgSteals', 'avgBlocks'] };
+const codes = plain(run('teams.map(t => [t[0], t[3]])')), GOOD = {
+  '/api/league': league, '/api/spots': { spots: {} }, '/api/instagram': { posts: [] }, 'alltime.json': JSON.parse(read('data/alltime.json')),
+  '/scoreboard': board(tonight), '/standings': { children: [{ standings: { entries: codes.map(([, id], i) => ({ team: { id }, stats: Object.entries({ wins: 20, losses: 12, playoffSeed: 1 + (i % 15), overall: '20-12', streak: 'W2', gamesBehind: '-', 'Last Ten Games': '6-4', Home: '10-6', Road: '10-6', differential: '2.0' }).map(([name, displayValue]) => ({ name, displayValue })) })) } }] },
+  '/news': { articles: [{ id: 1, headline: 'Raptors beat Lakers', links: { web: { href: 'https://espn.com/x' } }, published: '2026-12-28T10:00Z', categories: [{ type: 'team', teamId: 28 }] }] },
+  '/injuries': { injuries: [{ id: '28', injuries: [{ athlete: { displayName: 'Test Man' }, status: 'Out', date: '2026-12-28T10:00Z', shortComment: 'Out.' }] }] },
+  '/transactions': { transactions: [{ date: '2026-12-20T08:00Z', description: 'Acquired G A B from Boston.', team: { id: '28' } }] },
+  '/schedule': { events: [game('g0', '2026-12-27T00:30Z', 28, 13, 'post', [101, 99]), tonight[0]] }, '/summary': { header: { competitions: [{ ...tonight[0].competitions[0], date: tonight[0].date }] } },
+  '/byathlete': { requestedSeason: { year: 2027, displayName: '2026-27' }, categories: Object.entries(NAMES).map(([name, names]) => ({ name, names })), athletes: men.map(({ p, i, k }) => ({ athlete: { id: p.nba || p.id, displayName: p.name, teamShortName: Object.keys(league.teams)[i], position: { abbreviation: 'G' }, age: 25 }, categories: [{ name: 'general', values: [30, 32, 6, 960, 180] }, { name: 'offensive', values: [28 - k * 4, 5, 30 * (28 - k * 4), 150, 300, 600, 50, 60, 160, 37.5, 100, 120, 83.3, 60] }, { name: 'defensive', values: [30, 15, 1, .5] }] })) },
+};
+const good = url => GOOD[Object.keys(GOOD).find(k => url.includes(k))];
+const ROUTES = ['', 'scores', 'standings', 'teams', 'news', 'saved', 'playoffs', 'team/TOR', 'team/TOR/season', 'team/TOR/roster', 'team/TOR/money', 'team/TOR/picks', 'game/g1', 'trade', 'savant', 'savant/201942', 'alltime', 'versus', 'rookies', 'awards', 'freeagents', 'check', 'swaps', 'moves', 'injuries', 'play', 'play/picks', 'play/who'];
+const ALWAYS = ['scores', 'standings', 'teams', 'news', 'saved'];
+async function visit(skip) {
+  const s = openSite({ skip, now: NIGHT, feed: good }), out = {}; await tick();
+  for (const r of ROUTES) { s.run(`location.hash = '#${r}'; route()`); await tick(); out[r] = s.page(); }
+  return out;
+}
+test('with every script in place, no page says a part is missing', async () => { const all = await visit(''); for (const r of ROUTES) { assert.ok(all[r], r); assert.doesNotMatch(all[r], /didn't load|undefined|NaN/, r); } });
+for (const file of SCRIPTS.filter(f => !['core.js', 'app.js'].includes(f))) test(`without ${file}, the rest of the site still works`, async () => {
+  const all = await visit(file), broken = ROUTES.filter(r => /didn't load/.test(all[r]));
+  if (process.env.SHOW) console.log(file, '|', ROUTES.filter(r => /page didn't load/.test(all[r])).join(' '), '|', broken.filter(r => !/page didn't load/.test(all[r])).join(' '), '|', ROUTES.filter(r => /isn't answering|Loading|are down/.test(all[r])).join(' '));
+  for (const r of ROUTES) { assert.ok(all[r], r + ' is blank'); assert.doesNotMatch(all[r], /undefined|NaN/, r); }
+  for (const r of ALWAYS) assert.doesNotMatch(all[r].replace(/<button data-again>Graphics.*?<\/button>/g, ''), /didn't load/, r);
+  assert.doesNotMatch(all[''], /page didn't load/);
+});

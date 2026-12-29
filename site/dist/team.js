@@ -72,7 +72,7 @@ function teamPage() {
   return `<section class="slide team-hero ${own ? '' : 'trio'}" style="${teamStyle(code)}">${own ? img(own.src, 'photo') : img(logo(code), 'crest') + `<div class="three">${[1, 0, 2].map(i => faces[i]).filter(Boolean).map(p => cutout({ ...p, head: p.stats.head })).join('')}</div>`}<i class="rise"></i>
 <div class="copy">${headline(esc(nick), { lines: nick.includes(' ') ? 2 : 1, max: 290, tag: 'h1', cls: 'shadow' })}<p class="line"><span>${s ? `${esc(s.overall)}, ${ordinal(Number(s.playoffSeed))} in the ${t[2]}` : esc(t[1])}</span><button data-fav="${code}">${state.fav.includes(code) ? 'Following' : 'Follow'}</button></p>${own?.credit ? `<small class="credit">${esc(own.credit)}</small>` : ''}</div></section>
 <div style="${teamStyle(code)}"><nav class="pick views tabs-big" aria-label="${esc(nick)}" data-keep="team-tabs">${TEAM_TABS.map(([v, l]) => `<a href="#team/${code}${v ? '/' + v : ''}" ${v === (state.tab || '') ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
-${(Object.hasOwn(TEAM_VIEWS, state.tab) ? TEAM_VIEWS[state.tab] : TEAM_VIEWS.now)({ code, t, page, s, nick, roster, star, top: able[0], sponsor, done, next, me, them, games, signed })}
+${part(() => (Object.hasOwn(TEAM_VIEWS, state.tab) ? TEAM_VIEWS[state.tab] : TEAM_VIEWS.now)({ code, t, page, s, nick, roster, star, top: able[0], sponsor, done, next, me, them, games, signed }))}
 ${state.tab ? spotBand(code, sponsor) : ''}
 </div>`;
 }

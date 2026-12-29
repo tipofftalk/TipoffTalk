@@ -188,6 +188,12 @@ document.fonts.ready.then(fitHeadlines);
 /* The Christmas logo runs through December, then the regular one takes over by itself. */
 const brandLogo = small => `brand/tipoff-fonts/${localDate().slice(5, 7) === '12' ? (small ? 'TT_logo_christmas_small' : 'TT_logo_christmas') : 'TT_logo'}.png`;
 
+/* Draws one part of a page. If it can't, that part says so and everything around it stays up. */
+function part(draw, page) {
+  try { if (page && globalThis.partsMissing?.(page)) throw new Error('a script is missing'); return draw(); }
+  catch (e) { console.error(e); return `<section class="block ${page ? 'first' : ''}">${page ? headline("This page didn't load", { lines: 2, max: 150, tag: 'h1' }) : '<p class="say">This part didn\'t load.</p>'}<p class="line"><button data-again>Try again</button></p></section>`; }
+}
+const attempt = async job => { try { return await job(); } catch (e) { console.error(e); } };
 const empty = (title, desc) => `<div class="nothing"><strong>${esc(title)}</strong><p>${esc(desc)}</p></div>`;
 const bigStat = (value, label) => `<div class="stat"><b>${esc(value)}</b><small>${esc(label)}</small></div>`;
 const record = s => Object.fromEntries((s || []).map(x => [x.name, x.displayValue ?? x.value]));

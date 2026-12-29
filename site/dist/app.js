@@ -168,11 +168,11 @@ function leadSlide() {
   return leader ? statSlide(leader, { kicker: 'Leading the league in scoring' }) : '<section class="slide loading"></section>';
 }
 function home() {
-  const mine = myTeam(), order = [...teams].sort((a, b) => state.fav.includes(b[0]) - state.fav.includes(a[0]));
+  const mine = part(myTeam), order = [...teams].sort((a, b) => state.fav.includes(b[0]) - state.fav.includes(a[0]));
   return `<h1 class="sr">TipoffTalk</h1>
-${habitHome(mine || leadSlide())}
-${tonight()}
-${mine ? leadSlide() : ''}
+${part(() => habitHome(mine || part(leadSlide)))}
+${part(tonight)}
+${mine ? part(leadSlide) : ''}
 ${makeSomething()}
 ${igSection()}
 <section class="block">${headline(mine ? 'All 30' : 'Your team?', { lines: 1, max: 170 })}${mine ? '' : '<p class="say">Pick one and tap Follow. This page opens on them from then on.</p>'}</section><div class="team-row" data-keep="teams">${order.map(teamPanel).join('')}</div>`;
@@ -257,15 +257,15 @@ function setTitle() {
 /* Which menu item lights up for pages that aren't in the menu. */
 const NAV_HOME = { playoffs: '#standings', swaps: '#trade', freeagents: '#trade', moves: '#trade', versus: '#savant', rookies: '#savant', awards: '#savant', injuries: '#savant', check: '#savant' };
 /* Showing pages. The address after # says which page, e.g. #team/TOR */
-const pages = { home, scores: scorePage, game: gamePage, news: newsPage, savant: savantPage, standings: standingsPage, teams: teamsPage, team: teamPage, trade: tradePage, saved: savedPage, rookies: rookiesPage, awards: awardsPage, playoffs: playoffsPage, freeagents: freeAgentsPage, check: checkPage, swaps: swapsPage, moves: movesPage, injuries: injuriesPage, play: playPage, desk: deskPage, versus: versusPage };
+const pages = { home, scores: scorePage, game: () => gamePage(), news: newsPage, savant: () => savantPage(), standings: standingsPage, teams: teamsPage, team: () => teamPage(), trade: () => tradePage(), saved: savedPage, rookies: () => rookiesPage(), awards: () => awardsPage(), playoffs: () => playoffsPage(), freeagents: () => freeAgentsPage(), check: () => checkPage(), swaps: () => swapsPage(), moves: () => movesPage(), injuries: () => injuriesPage(), play: () => playPage(), desk: () => deskPage(), versus: () => versusPage() };
 function render() {
   const typing = document.activeElement?.closest('#main') && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'date' ? { id: document.activeElement.id, value: document.activeElement.value } : null;
   const held = holdFocus(), main = $('#main'), rows = Object.fromEntries($$('[data-keep]').map(el => [el.dataset.keep, el.scrollLeft]));
   main.dataset.page = state.page;
-  main.innerHTML = pages[state.page]();
+  main.innerHTML = part(pages[state.page], state.page);
   $$('[data-keep]').forEach(el => { el.scrollLeft = rows[el.dataset.keep] || 0; });
   $$('.tabs-big').forEach(el => { const on = el.querySelector('[aria-current], [aria-pressed="true"]'); if (on && (on.offsetLeft < el.scrollLeft || on.offsetLeft + on.offsetWidth > el.scrollLeft + el.clientWidth)) el.scrollLeft = on.offsetLeft - 16; });
-  fitHeadlines(); watchSpots(); setTitle(); keepPlace();
+  fitHeadlines(); attempt(watchSpots); attempt(setTitle); keepPlace();
   if (held) held();
   // Live data can redraw the page while someone is typing. Give them their words back.
   const box = typing?.value && document.getElementById(typing.id);
@@ -343,9 +343,9 @@ let lastY = 0;
 addEventListener('scroll', () => { const y = scrollY; if (Math.abs(y - lastY) < 6) return; document.body.classList.toggle('bar-away', y > lastY && y > 160); document.body.classList.toggle('bar-solid', y > 60); lastY = y; }, { passive: true });
 if (history.state?.sheet) history.replaceState({ y: history.state.y }, '');
 route();
-loadSpots();
+attempt(loadSpots);
 refreshLeague().then(() => { if (!['news', 'scores', 'saved'].includes(state.page)) { if (state.page === 'trade') openTrade(state.arg); render(); } });
-refreshToday().then(refreshBest); refreshNews(); refreshStandings(); refreshInstagram(); refreshSavant(); loadInjuries();
+refreshToday().then(refreshBest); refreshNews(); refreshStandings(); for (const job of [() => refreshInstagram(), () => refreshSavant(), () => loadInjuries()]) attempt(job);
 setInterval(() => {
   if (document.hidden) return;
   refreshToday();
