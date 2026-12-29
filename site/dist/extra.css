@@ -313,3 +313,4 @@ img[src*="/hou.png"]:not(.dim *) { filter: brightness(0) invert(1); }
 .vs-nick { display: block; font: 900 clamp(44px, 14vw, 120px)/.9 var(--tipoff-display); font-style: normal; text-transform: uppercase; color: var(--trim); padding: 40px 14px 0; }
 /* Player vs player: photos melt into the team colour, with the name right under the chin */
 .vs-man .cutout { -webkit-mask-image: linear-gradient(#000 62%, transparent 97%); mask-image: linear-gradient(#000 62%, transparent 97%); } .vs-man > span { position: relative; margin-top: clamp(-90px, -7vw, -26px); }
+#parts-note button { min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
