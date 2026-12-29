@@ -27,6 +27,10 @@ const PARTS = { lost: [] };
     'habit.js': () => ({ habitHome: top => top + sorry('Your daily games'), habitHub: () => sorry('Your daily games'), HABIT_PAGES: {} }),
     'team.js': () => ({ TEAM_PAGES: {}, SPOTS: {}, loadTeam: async code => { TEAM_PAGES[code] = { games: null, gamesDown: true }; }, loadSpots: later, watchSpots: none }),
     'graphics.js': () => ({ makeButton: () => "<button data-again>Graphics didn't load. Try again</button>", shareButton: blank, openGraphic: () => dialog('Your graphic', sorry('Graphics')) }),
+    'crops.js': () => {
+      const spot = (i, { name, height, center = 540, roof = 24 }) => { if (!i) return null; const h = Math.min(height, (name - roof - 24) / .73), w = h * i.width / i.height, top = name - 24 - h * .7; return { left: center - w / 2, top, width: w, height: h, center, bottom: top + h, chin: name - 24, from: .71, to: .97 }; };
+      return { facePlace: () => null, faceZoom: () => 1, faceSpot: spot, faceSpots: (all, words) => all.map((i, n) => spot(i, words[n])) };
+    },
     'save.js': () => ({ canSave: () => ({ how: 'hold', button: 'Save picture', note: '' }), savePicture: async () => ({ say: "Saving didn't load. Reload the page and try again." }) }),
     'card-check.js': () => ({ checkedCard: paint => newCard(Object.assign(k => paint(k), { watched: true })) }),
     'profile.js': () => ({ SAV_TABS: [] }),

@@ -47,6 +47,7 @@ function watchCard(x) {
 }
 /* Where the face is in a head-and-shoulders cutout: under the hair, down to the chin. Gives [center, middle, half width, half height]. */
 function faceIn(i, [left, top, w, h]) {
+  if (i.face?.sure) { const f = i.face, tall = Math.min(.66, f.chin - f.top); return [left + f.middle * w, top + (f.chin - tall * .36) * h, tall * .3 * h, tall * .36 * h]; }
   const c = document.createElement('canvas'), q = c.getContext('2d', { willReadFrequently: true }); c.width = 52; c.height = 38; q.drawImage(i, 0, 0, 52, 38);
   let d; try { d = q.getImageData(0, 0, 52, 38).data; } catch { return null; }
   const on = (px, py) => d[(py * 52 + px) * 4 + 3] > 128; let hair = 0; while (hair < 20 && ![...Array(16)].some((_, n) => on(18 + n, hair))) hair++;

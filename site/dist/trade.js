@@ -190,13 +190,15 @@ async function drawTradeGraphic(result) {
   let size = 58, photoH = 740; const panel = () => H - logoH - gap - (photoH + gap + bandH + gap); while (size > 15 && !wide(size)) size -= .5;
   while (high(size) > panel()) { if (size > 34) size -= .5; else if (photoH > 420) photoH -= 10; else if (size > 15) size -= .5; else break; }
   const bandY = photoH + gap, panelY = bandY + bandH + gap, panelH = panel();
+  // Chins on one line, faces one size, nobody's hair or ears cut off, and every shirt reaching the bottom
+  const spots = faceSpots(faces, codes.map((c, i) => ({ name: photoH - 120, height: Math.min(photoH - 40, Math.max(560, Math.min(680, w * 1.15))), center: i * (w + gap) + w / 2, wide: w - 4 }))), drop = Math.max(0, ...spots.map(s => (s ? photoH - s.bottom : 0)));
   codes.forEach((code, i) => {
     const left = i * (w + gap), [base, trim] = TEAM_COLORS[code], r = result.teams[code], center = left + w / 2;
     const mark2 = (size, y, alpha) => { if (logos[i]) { x.globalAlpha = alpha; x.drawImage(logos[i], center - size / 2, y - size / 2, size, size); x.globalAlpha = 1; } };
     box(left, 0, w, photoH, () => {
       x.fillStyle = base; x.fillRect(left, 0, w, photoH);
       const f = faces[i];
-      if (f) { const h = Math.min(photoH - 40, Math.max(560, Math.min(680, w * 1.15))), fw = h * f.width / f.height; x.drawImage(f, center - fw / 2, photoH - h, fw, h); }
+      if (f) { const s = spots[i]; x.drawImage(f, s.left, s.top + drop, s.width, s.height); }
       else mark2(Math.min(380, w - 50), photoH / 2 + (n > 2 ? 40 : 0), 1); // only picks coming back
       if (!f) return; const g = x.createLinearGradient(0, photoH - 190, 0, photoH); g.addColorStop(0, base + '00'); g.addColorStop(1, base); x.fillStyle = g; x.fillRect(left, photoH - 190, w, 190);
     });
