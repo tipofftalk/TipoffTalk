@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const read = f => readFileSync(new URL('../site/dist/' + f, import.meta.url), 'utf8');
 const noop = () => {};
 const ctx = vm.createContext({ document: { addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], fonts: { ready: { then: noop } } }, addEventListener: noop, requestAnimationFrame: noop, localStorage: { getItem: () => null, setItem: noop }, Intl, URL, console, state: { page: '' }, location: {} });
-for (const f of ['core.js', 'eras.js', 'minimums.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'game.js', 'player.js', 'form.js', 'headlines.js', 'candidates.js', 'claims.js', 'tools.js', 'team.js', 'play.js']) vm.runInContext(read(f), ctx);
+for (const f of ['core.js', 'eras.js', 'minimums.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'game.js', 'player.js', 'form.js', 'headlines.js', 'candidates.js', 'claims.js', 'tools.js', 'team.js', 'play.js', 'board.js']) vm.runInContext(read(f), ctx);
 const run = code => vm.runInContext(code, ctx);
 const plain = x => JSON.parse(JSON.stringify(x));
 
@@ -128,7 +128,7 @@ test('the trend compares the latest games with the ones before them, using total
 });
 
 test('every "Make a graphic" button opens a graphic that exists', () => {
-  const files = ['app.js', 'game.js', 'player.js', 'form.js', 'savant.js', 'trade.js', 'tools.js', 'team.js', 'play.js', 'graphics.js', 'versus.js'], used = new Set();
+  const files = ['app.js', 'game.js', 'player.js', 'form.js', 'savant.js', 'trade.js', 'tools.js', 'team.js', 'play.js', 'graphics.js', 'versus.js', 'board.js'], used = new Set();
   for (const f of files) for (const m of read(f).matchAll(/(?:makeButton\('|data-make="|make:\['|make = \['|\[\[?')([a-z]+)'?(?:"|'|\)|,)/g)) if (!/^\[/.test(m[0]) || f === 'graphics.js' && /^\[\[?'[a-z]+',$/.test(m[0]) && read(f).includes(`['${m[1]}', {`)) used.add(m[1]);
   vm.runInContext(read('cards.js') + read('graphics.js'), ctx);
   const made = new Set(plain(run('Object.keys(GRAPHICS)')));
@@ -284,4 +284,25 @@ test('old photos: only the right jersey, and only for teams with the same name',
   assert.equal(run(`seasonPhoto(2544, 'CLE', 2005)`), '/api/headshot?id=2544&team=CLE&year=2005');
   for (const no of [`201142, 'OKC', 2008`, `893, 'WSH', 2002`, `467, 'BKN', 2005`, `0, 'DAL', 2020`, `1629029, '', 2020`]) assert.equal(run(`seasonPhoto(${no})`), '', no);
   assert.equal(run(`seasonPhoto(893, 'CHI', 1996)`), '/api/headshot?id=893');
+});
+
+/* The Board and "why it matters": counted lines only. */
+const night = (id, pts, more = {}) => ({ id: String(id), played: true, pts, reb: 4, ast: 4, stl: 0, blk: 0, thm: 0, ...more });
+test('live streaks skip games he sat out and stop at the first miss', () => {
+  ctx.rows = [night(9, 31), { id: '8', played: false, pts: NaN }, night(7, 30), night(6, 44), night(5, 29), night(4, 35)];
+  const r = plain(run('bestRunOf(rows)')); assert.equal(r.n, 3); assert.equal(r.label, '30-point games');
+  ctx.rows = [night(9, 19), night(8, 40)]; assert.equal(run('bestRunOf(rows)'), null);
+});
+test('chases add this season to the file once, and never when the file has moved on', () => {
+  const t = pts => [900, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, pts], raw = through => ({ through, players: [{ id: 'old', name: 'Old Man', first: 1990, last: 2005, t: t(20050) }, { id: 'now', name: 'New Man', first: 2015, last: 2027, t: t(19500) }] });
+  ctx.raw = raw('2025-26'); ctx.now = [{ id: 'now', name: 'New Man', gp: 20, pts: 500, ppg: 25, ast: 0, reb: 0, threeM: 0 }];
+  const c = plain(run('chaseRows(raw, now)')); assert.equal(c.length, 1); assert.equal(c[0].total, 20000); assert.equal(c[0].past, 'Old Man'); assert.equal(c[0].need, 51); assert.equal(c[0].games, 3);
+  ctx.raw = raw('2026-27'); assert.deepEqual(plain(run('chaseRows(raw, now)')), []);
+});
+test('why it matters says nothing when nothing stands out, and never calls a tie a high', () => {
+  ctx.rows = [night('x', 22), ...Array.from({ length: 10 }, (_, i) => night(i, 20))]; assert.equal(run("whyItMatters(rows, 'x')"), '');
+  ctx.rows[0].pts = 28; assert.equal(run("whyItMatters(rows, 'x')"), 'His season high');
+  ctx.rows[3].pts = 28; assert.equal(run("whyItMatters(rows, 'x')"), '');
+  ctx.rows = [night('x', 41), night(1, 30), night(2, 45), night(3, 12)]; assert.equal(run("whyItMatters(rows, 'x')"), 'His 2nd 40-point game this season');
+  assert.equal(run("whyItMatters(rows, 'nope')"), '');
 });
