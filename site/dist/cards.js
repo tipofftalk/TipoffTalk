@@ -206,7 +206,7 @@ const versusCard = (a, b, title, rows, note) => async k => {
   const names = [a, b].map(p => (p.crest ? [p.name] : nameLines(p.name))), size = k.fit(names.flat(), HALF, 112), step = size * (TALL_CAP + .12), W = 536, bottom = [a, b].some(p => p.sub) ? 640 : 690;
   [a, b].forEach((p, i) => {
     const left = i * 544, mid = i ? RIGHT : LEFT, base = cardColors(p.team)[0];
-    k.clip(left, 0, W, 1440, () => { k.ground(p.team, left, W, 420, .22); if (p.crest) k.logo(art[i][1], mid, 330, 400); else if (art[i][0]) k.photo(art[i][0], mid, 610, 468, { from: .62, to: .95 }); else k.tall(p.nick || '', mid, 400, k.fit(p.nick || '', HALF, 230), { align: 'center', color: cardColors(p.team)[1] }); });
+    k.clip(left, 0, W, 1440, () => { k.ground(p.team, left, W, 420, .22); if (p.crest) k.logo(art[i][1], mid, 330, 400); else if (art[i][0]) k.photo(art[i][0], mid, 610, 468, { from: .62, to: .95 }); else { const big = p.nick || (p.look?.year ? seasonName(p.look.year) : ''); k.tall(big, mid, 400, k.fit(big, HALF, 230), { align: 'center', color: cardColors(p.team)[1] }); } });
     names[i].forEach((l, j) => k.tall(l, mid, bottom - step * (names[i].length - 1 - j), size, { align: 'center', shadow: base }));
     if (p.sub) k.small(p.sub, mid, 692, 32, { align: 'center', color: SOFT, max: HALF });
   });
