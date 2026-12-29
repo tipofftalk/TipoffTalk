@@ -27,6 +27,7 @@ const PARTS = { lost: [] };
     'habit.js': () => ({ habitHome: top => top + sorry('Your daily games'), habitHub: () => sorry('Your daily games'), HABIT_PAGES: {} }),
     'team.js': () => ({ TEAM_PAGES: {}, SPOTS: {}, loadTeam: async code => { TEAM_PAGES[code] = { games: null, gamesDown: true }; }, loadSpots: later, watchSpots: none }),
     'graphics.js': () => ({ makeButton: () => "<button data-again>Graphics didn't load. Try again</button>", shareButton: blank, openGraphic: () => dialog('Your graphic', sorry('Graphics')) }),
+    'card-check.js': () => ({ checkedCard: paint => newCard(Object.assign(k => paint(k), { watched: true })) }),
     'find.js': () => ({ search: () => dialog('Search', sorry('Search')) }),
     'versus.js': () => ({ versusTitle: () => 'Player vs player' }),
   };
