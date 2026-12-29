@@ -95,7 +95,7 @@ const GRAPHICS = {
     const dress = i => { const p = now.pair[i].all || now.pair[i].cur, s = now.lines[i], own = now.mode === 'career' ? null : s, d = eraPlayer(own ? now.pair[i].cur || p : p, own); return { ...d, name: now.pair[i].name, sub: own ? `${s.label}, age ${s.age}` : p.span || 'Career' }; };
     const [a, b] = [dress(0), dress(1)], ages = now.lines.map(l => l.age), plain = now.mode === 'career' ? 'Whole careers' : now.mode === 'age' && ages[0] === ages[1] ? `Both at ${ages[0]}` : `${now.names[0]} at ${ages[0]}, ${now.names[1]} at ${ages[1]}`;
     const wiki = now.pair.some(p => p.all?.wiki);
-    return { name: `${a.name}-vs-${b.name}`, heads: pickHead(g, [], plain), paint: versusCard(a, b, g.head || plain, now.rows.filter(r => [r[1], r[2]].some(v => /\d/.test(v))), `Per game. ${wiki ? 'Stats: ESPN and Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE}`) };
+    return { name: `${a.name}-vs-${b.name}`, heads: pickHead(g, [], plain), paint: versusCard(a, b, g.head || plain, now.rows.filter(r => r[0] !== 'Minutes' && [r[1], r[2]].some(v => /\d/.test(v))), `Per game. ${wiki ? 'Stats: ESPN and Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE}`) };
   },
   top(g) {
     const col = SAV_COLUMNS.find(x => x[0] === SAV.sort), metric = SAV_METRICS.find(m => m.key === SAV.sort), name = { ppg: 'Points a game', rpg: 'Rebounds a game', apg: 'Assists a game', gp: 'Games played', mpg: 'Minutes a game' }[SAV.sort] || metric?.label || col[1];

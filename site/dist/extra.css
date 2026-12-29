@@ -306,3 +306,4 @@ img[src*="/hou.png"]:not(.dim *) { filter: brightness(0) invert(1); }
 .then small { position: relative; font: 17px/1.2 var(--tipoff-label); margin-top: 6px; }
 .stints { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 18px; font: 22px/1.2 var(--tipoff-label); text-transform: uppercase; } .stints small { font-size: 15px; color: #b5b5b5; }
 @media (min-width: 760px) { .then { max-width: 1100px; margin-inline: auto; } .then > div { min-height: 480px; padding: 28px; } .then small { font-size: 24px; } .stints { font-size: 30px; } }
+.vs-nick { display: block; font: 900 clamp(44px, 14vw, 120px)/.9 var(--tipoff-display); font-style: normal; text-transform: uppercase; color: var(--trim); padding: 40px 14px 0; }
