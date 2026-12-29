@@ -23,3 +23,10 @@ test('words, logos and faces under the buttons are caught, shoulders are not', (
   assert.match(says([{ what: 'photo', face: [500, 20, 50, 70], box: [200, 0, 700, 500] }]), /face .* top/); assert.equal(says([{ what: 'photo', face: null, box: [0, 0, 1080, 1440] }, { what: 'block', box: [0, 0, 1080, 1440] }]), '');
   assert.match(says([text('tiny', 700, 20, 20)]), /too small/);
 });
+
+test('a video shows points first, then only good numbers, five at most', () => {
+  const vm2 = vm.createContext({ console }); vm.runInContext(read('game.js').match(/const shotGood = [\s\S]*?\nfunction nightCells[\s\S]*?\n}/)[0] + read('reels.js'), vm2);
+  const say = p => { vm2.p = p; return vm.runInContext('reelNumbers(p).map(c => c.join(" ")).join(", ")', vm2); };
+  assert.equal(say({ pts: '31', reb: '2', ast: '9', fg: '5-19', three: '0-6', ft: '9-10', stl: '3', blk: '0', min: '38' }), '31 points, 9 assists, 9-10 free throws, 3 steals');
+  assert.equal(say({ pts: '40', reb: '12', ast: '10', fg: '14-22', three: '5-9', ft: '7-7', stl: '2', blk: '2', min: '40' }), '40 points, 12 rebounds, 10 assists, 14-22 field goals, 5-9 threes');
+});
