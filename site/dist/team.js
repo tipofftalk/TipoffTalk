@@ -40,7 +40,7 @@ function capPosition(t, rules) {
   if (t.capRoom > 0) return ['Cap space', `${millions(t.capRoom)} of room.`];
   return ['Under the tax', `${millions(rules.tax - t.tax)} below the line.`];
 }
-const pickLabel = (code, p) => `${p.year} ${p.round === 1 ? '1st' : '2nd'}${p.desc === 'Own' ? '' : ` (${p.desc.replace(/\s*\((.*)\)$/, ', $1')})`}`;
+const pickLabel = (code, p) => `${p.year} ${p.round === 1 ? '1st' : '2nd'}${pickTag(p, code)}`;
 
 function moneySection(code) {
   const t = LEAGUE?.teams[code], rules = LEAGUE?.rules;
@@ -57,7 +57,7 @@ const jjNote = () => `<p class="note">Salaries and picks from <a href="https://j
 function pickSection(code) {
   const t = LEAGUE?.teams[code]; if (!t) return '';
   const firsts = t.picks.filter(p => p.round === 1), seconds = t.picks.filter(p => p.round === 2);
-  return `<section class="block"><h2 class="mid">Draft picks</h2><p class="say">First-rounders through 2033. Some are swaps or protected, so read the fine print.</p><ul class="picks">${firsts.map(p => `<li>${esc(pickLabel(code, p))}${/^no/i.test(p.status) ? ' <small>Can\'t be traded right now</small>' : ''}</li>`).join('') || '<li>No first-round picks through 2033</li>'}</ul>${seconds.length ? `<details><summary>${seconds.length} second-rounders</summary><ul class="picks small">${seconds.map(p => `<li>${esc(pickLabel(code, p))}</li>`).join('')}</ul></details>` : ''}
+  return `<section class="block"><h2 class="mid">Draft picks</h2><p class="say">First-rounders through 2033, and what has to happen for them to get each one.</p><ul class="picks">${firsts.map(p => `<li>${esc(pickLabel(code, p))}${/^no/i.test(p.status) ? ' <small>Can\'t be traded right now</small>' : ''}</li>`).join('') || '<li>No first-round picks through 2033</li>'}</ul>${seconds.length ? `<details><summary>${seconds.length} second-rounders</summary><ul class="picks small">${seconds.map(p => `<li>${esc(pickLabel(code, p))}</li>`).join('')}</ul></details>` : ''}
 ${jjNote()}</section>`;
 }
 

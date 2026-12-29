@@ -7,8 +7,8 @@ const tradePlayer = m => LEAGUE.teams[m.from]?.players.find(p => p.id === m.play
 const tradePick = m => LEAGUE.teams[m.from]?.picks.find(p => p.id === (m.pick || m.swap));
 const moveKey = m => m.player || m.pick || 'swap-' + m.swap;
 /* "2028 1st swap", with a note when it isn't that team's own pick. */
-const swapLabel = p => `${p.year} 1st swap${/^own$/i.test(p.desc) ? '' : ` (${p.desc.replace(/\s*\((.*)\)$/, ', $1')})`}`;
-const moveLabel = (m, p) => (m.player ? p.name : m.swap ? swapLabel(p) : pickLabel(m.from, p));
+const swapLabel = (p, code) => `${p.year} 1st swap${pickTag(p, code)}`;
+const moveLabel = (m, p) => (m.player ? p.name : m.swap ? swapLabel(p, m.from) : pickLabel(m.from, p));
 
 /* The whole trade lives in the address, so a copied link opens the same trade:
    #trade/BKN-LAL/203944.BKN.LAL_LAL~2031~1~abc.LAL.BKN/2026-12-21 */
@@ -122,7 +122,7 @@ function openSheet(code) {
   const item = (id, attr, label, side, note, blocked) => `<li><button ${attr}="${esc(id)}" aria-pressed="${on(id)}" class="${blocked ? 'blocked' : ''}"><b>${esc(label)}</b><span>${esc(side)}</span>${note ? `<small>${esc(note)}</small>` : ''}</button></li>`;
   const others = TR.teams.filter(c => c !== code), hasFirst = (c, y) => LEAGUE.teams[c].picks.some(p => p.round === 1 && p.year === y);
   const swapNote = p => (swapFrozen(p) ? "Frozen, so it can't be swapped" : swapLocked(p) ? 'Tied up in another deal' : !others.some(c => hasFirst(c, p.year)) ? `The ${others.map(teamNick).join(' and ')} have no ${p.year} first to swap with` : /^no/i.test(p.status) ? 'Might be blocked' : p.status !== 'Yes' ? 'Has conditions' : '');
-  const list = TR.tab === 'swaps' ? t.picks.filter(p => p.round === 1).map(p => { const n = swapNote(p); return item('swap-' + p.id, 'data-pickswap', swapLabel(p), '', n, /^(Frozen|Tied|The )/.test(n)); }).join('') || '<li class="note">No first-round picks to swap.</li>'
+  const list = TR.tab === 'swaps' ? t.picks.filter(p => p.round === 1).map(p => { const n = swapNote(p); return item('swap-' + p.id, 'data-pickswap', swapLabel(p, code), '', n, /^(Frozen|Tied|The )/.test(n)); }).join('') || '<li class="note">No first-round picks to swap.</li>'
     : TR.tab === 'players'
     ? [...t.players].sort((a, b) => !!a.twoWay - !!b.twoWay || b.salary - a.salary).map(p => item(p.id, 'data-player', p.name, p.twoWay ? 'Two-way' : millions(p.salary), [hurtOf(p.name)?.label, lockNote(p)].filter(Boolean).join('. '), p.until > TR.date)).join('')
     : t.picks.map(p => item(p.id, 'data-pick', pickLabel(code, p), '', p.doubt ? 'Pick lists disagree on who owns this' : /^no/i.test(p.status) ? "Can't be traded right now" : p.status !== 'Yes' ? 'Has conditions' : '', /^no/i.test(p.status))).join('');
