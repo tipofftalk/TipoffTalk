@@ -293,7 +293,7 @@ img[src*="/hou.png"]:not(.dim *) { filter: brightness(0) invert(1); }
 .rolling #card-picks { display: none; } .roll { position: absolute; inset: 0; display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; align-items: center; } .roll button { position: relative; flex: none; height: 100%; max-height: 104vw; aspect-ratio: 3 / 4; scroll-snap-align: center; } .card-frame .roll img { position: static; width: 100%; height: 100%; }
 .roll b { position: absolute; right: 0; top: 0; min-width: 46px; background: #fff; color: #000; font: 22px/44px var(--tipoff-label); text-transform: uppercase; text-align: center; padding: 0 10px; } .roll [aria-pressed="false"] img { opacity: .28; } .roll [aria-pressed="false"] b { background: #333; color: #fff; }
 @media (min-width: 760px) { .roll button { max-height: 640px; } }
-.card-save #card-roll { flex: 1 1 100%; max-width: 460px; background: #2e2e2e; text-decoration: none; font-size: 21px; }
+.card-save :is(#card-roll, #video-make) { flex: 1 1 100%; max-width: 460px; background: #2e2e2e; text-decoration: none; font-size: 21px; }
 /* The Desk */
 .desk-pic { max-width: 560px; aspect-ratio: 3 / 4; background: #101010; display: grid; place-items: center; } .desk-pic img { width: 100%; height: auto; display: block; } .desk-words textarea { width: 100%; max-width: 560px; background: #000; color: #fff; border: 0; border-bottom: 3px solid #fff; border-radius: 0; font: 500 18px/1.45 var(--tipoff-text); padding: 14px 0; margin-top: 12px; resize: vertical; }
 @media (min-width: 900px) { .desk-post { display: grid; grid-template-columns: 460px 1fr; gap: 0 56px; } .desk-post .mid { grid-column: 1 / -1; } .desk-words textarea { font-size: 21px; margin-top: 0; } }

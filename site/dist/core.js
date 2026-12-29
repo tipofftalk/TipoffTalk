@@ -160,10 +160,10 @@ function cutout(p, { tile, w } = {}) {
 }
 
 /* Two teams on one chart need two colours. When theirs are close, the away team is drawn in white (or gray against a white home team). */
-function chartInks(away, home) {
+function chartInks(away, home, near = 130) {
   const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), [a, h] = [away, home].map(c => (TEAM_COLORS[c] || ['', '', '#ffffff'])[2]);
   const gap = (x, y) => Math.hypot(...rgb(x).map((v, i) => v - rgb(y)[i]));
-  return [gap(a, h) > 130 ? a : gap('#ffffff', h) > 130 ? '#ffffff' : '#8d8d8d', h];
+  return [gap(a, h) > near ? a : gap('#ffffff', h) > 130 ? '#ffffff' : '#8d8d8d', h];
 }
 
 /* Headline that grows until it fills its space. `lines` is the most lines it may use. */

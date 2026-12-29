@@ -98,7 +98,7 @@ const GRAPHICS = {
     const a = savPlayer(SAV.player), b = savPlayer(SAV.opponent), at = p => PLAYER.career[p.id]?.seasons?.find(s => s.age === PLAYER.age), x = at(a), y = at(b);
     if (!x || !y) throw miss('Their careers are still loading. Try again in a second.');
     const plain = `Both in their age ${PLAYER.age} season`, h = pickHead(g, HEADS.two(a, b, ` at ${PLAYER.age}`), plain);
-    return { name: `${a.name}-vs-${b.name}-age-${PLAYER.age}`, heads: h, paint: versusCard({ ...eraPlayer(a, x), sub: x.label }, { ...eraPlayer(b, y), sub: y.label }, h.head, ageRows(x, y), `Per game. ${ESPN_LINE}`), video: () => compareReel(eraPlayer(a, x), eraPlayer(b, y), ageRows(x, y), `Both at ${PLAYER.age}. ${ESPN_LINE}`) };
+    return { name: `${a.name}-vs-${b.name}-age-${PLAYER.age}`, heads: h, paint: versusCard({ ...eraPlayer(a, x), sub: x.label }, { ...eraPlayer(b, y), sub: y.label }, h.head, ageRows(x, y), `Per game. ${ESPN_LINE}`), video: () => compareReel(eraPlayer(a, x), eraPlayer(b, y), ageRows(x, y), `Both at ${PLAYER.age}. ${ESPN_LINE}`, ` at ${PLAYER.age}`) };
   },
   /* Any two players, any year (versus.js), each dressed for the team he played for that season. */
   versus(g) {
@@ -107,7 +107,7 @@ const GRAPHICS = {
     const [a, b] = [dress(0), dress(1)], ages = now.lines.map(l => l.age), plain = now.mode === 'career' ? 'Whole careers' : now.mode === 'age' && ages[0] === ages[1] ? `Both at ${ages[0]}` : `${now.names[0]} at ${ages[0]}, ${now.names[1]} at ${ages[1]}`;
     const wiki = now.pair.some(p => p.all?.wiki);
     const rows = now.rows.filter(r => r[0] !== 'Minutes' && [r[1], r[2]].some(v => /\d/.test(v))), from = wiki ? 'Stats: ESPN and Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE;
-    return { name: `${a.name}-vs-${b.name}`, heads: pickHead(g, [], plain), paint: versusCard(a, b, g.head || plain, rows, `Per game. ${from}`), video: () => compareReel(a, b, rows, `${plain}. ${from}`) };
+    return { name: `${a.name}-vs-${b.name}`, heads: pickHead(g, [], plain), paint: versusCard(a, b, g.head || plain, rows, `Per game. ${from}`), video: () => compareReel(a, b, rows, `${plain}. ${from}`, plain.startsWith('Both') ? ` at ${ages[0]}` : '') };
   },
   top(g) {
     const col = SAV_COLUMNS.find(x => x[0] === SAV.sort), metric = SAV_METRICS.find(m => m.key === SAV.sort), name = { ppg: 'Points a game', rpg: 'Rebounds a game', apg: 'Assists a game', gp: 'Games played', mpg: 'Minutes a game' }[SAV.sort] || metric?.label || col[1];
@@ -157,8 +157,8 @@ const GRAPHICS = {
   async flow(a) {
     const { id } = a, data = await cardGame(id), { comp, s, now, box, g } = gameParts(id, data), f = flowPoints(data); if (!f) throw miss('Not enough of the game has been played yet.');
     if (now !== 'post') throw miss('This one is made when the game ends.');
-    const w = s.find(x => x.won), l = s.find(x => !x.won), sign = w.home ? 1 : -1, told = gameStory(data), story = told && [told, ...told.others].find(x => x.chart), list = [...(story ? [story.head] : []), ...HEADS.lead(s, f)], h = pickHead(a, list.map(x => x.join(' ')), `${teamShort(w.code)} win`);
-    return { name: `${s[0].code}-${s[1].code}-how-it-was-won`, set: gameSet(id, now), heads: h, paint: flowCard({ win: w.code, lose: l.code, head: list.find(x => x.join(' ') === h.head) || twoLines(h.head), score: `${teamShort(w.code)} ${w.score}, ${teamShort(l.code)} ${l.score}${/OT/.test(cardLabel(g)) ? ` in ${cardLabel(g).replace(/^Final\W*/, '')}` : ''}`, star: (box.find(t => t.code === w.code)?.rows || []).filter(p => !p.dnp).sort((x, y) => y.pts - x.pts)[0], points: f.points.map(([t, m]) => [t, m * sign]), end: f.end, run: story?.run || null, note: `${cardDay(comp.date)}. Play-by-play: ESPN  ·  @tipofftalk` }) };
+    const w = s.find(x => x.won), l = s.find(x => !x.won), sign = w.home ? 1 : -1, told = gameStory(data), story = told && [told, ...told.others].find(x => x.chart), list = [...(story ? [story.head] : []), ...HEADS.lead(s, f)], h = pickHead(a, list.map(x => x.join(' ')), `${teamShort(w.code)} win`), head = list.find(x => x.join(' ') === h.head) || twoLines(h.head);
+    return { name: `${s[0].code}-${s[1].code}-how-it-was-won`, set: gameSet(id, now), heads: h, paint: flowCard({ win: w.code, lose: l.code, head, score: `${teamShort(w.code)} ${w.score}, ${teamShort(l.code)} ${l.score}${/OT/.test(cardLabel(g)) ? ` in ${cardLabel(g).replace(/^Final\W*/, '')}` : ''}`, star: (box.find(t => t.code === w.code)?.rows || []).filter(p => !p.dnp).sort((x, y) => y.pts - x.pts)[0], points: f.points.map(([t, m]) => [t, m * sign]), end: f.end, run: story?.run || null, note: `${cardDay(comp.date)}. Play-by-play: ESPN  ·  @tipofftalk` }), video: () => leadReel({ id, lines: head }) };
   },
   scores() {
     const games = needRows(state.games?.slice(0, 15), 'No games that day.'), pre = games.every(g => phase(g) === 'pre'), done = games.every(g => phase(g) === 'post');
