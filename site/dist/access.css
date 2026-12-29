@@ -14,3 +14,13 @@
 .outs .hurt { margin-top: 6px; } .outs .hurt li { padding: 8px 0 10px; } .outs .say { margin-top: 10px; }
 @media (min-width: 760px) { .both-outs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 70px; } .outs .hurt { display: block; } }
 @media (max-width: 759px) { .toolbar.sav-finder { margin: 20px 0 8px; } }
+
+/* Words that were too faint for where they sit. The coloured bars and dots keep their colours. */
+.sv-percent-number { color: #000; } .bars small { color: #fff; } .depth .out { opacity: .72; }
+:is(.slide.star .kicker, .slide.best .mega small, .slide .credit) { text-shadow: 0 0 3px #000, 0 0 10px color-mix(in srgb, var(--team) 60%, #000), 0 0 18px color-mix(in srgb, var(--team) 60%, #000); } .slide .credit { opacity: 1; }
+.sav-log-bars small { font: 13px/1 var(--tipoff-label); color: #b5b5b5; }
+
+/* Room for a thumb: 44 pixels each way */
+.pick :is(button, a), .line :is(a, button) { min-width: 44px; } .pick.scroll button { text-align: center; }
+.note a { padding: 14px 0; } footer p a { padding: 14px 0; } .depth li { padding: 0; } .depth li a { min-height: 44px; display: inline-flex; align-items: center; }
+.bars b a { display: inline-block; padding: 10px 0; margin: -10px 0; min-width: 44px; }
