@@ -85,7 +85,8 @@ function tradeReasons(r, trade, league, about) {
     if (most && most < 20) add('minutes', 60, `No other center plays more than ${most.toFixed(1)} minutes. ${name(big.p)} plays ${big.s.mpg.toFixed(1)}.`, { 'Most minutes by another center': most, [big.p.name]: big.s.mpg });
   }
   const heavy = l => l.filter(x => x.s.gp >= 10 && x.s.mpg >= 25), nIn = heavy(ins).length, nOut = heavy(outs).length;
-  if (known && nIn >= 2 && nIn > nOut) add('depth', 44 + 5 * (nIn - nOut), `Gets ${nIn} players who play 25 minutes or more. Sends ${nOut || 'none'}.`, Object.fromEntries([...heavy(ins), ...heavy(outs)].map(x => [x.p.name + ' minutes', x.s.mpg])));
+  if (known && nIn >= 2 && nIn > nOut && outs.filter(x => x.s.mpg >= 21).length === nOut) // nobody just under the line
+     add('depth', 44 + 5 * (nIn - nOut), `Gets ${nIn} players who play 25 minutes or more. Sends ${nOut || 'none'}.`, Object.fromEntries([...heavy(ins), ...heavy(outs)].map(x => [x.p.name + ' minutes', x.s.mpg])));
 
   /* Who's hurt */
   const down = stay.map(p => ({ p, h: away(p), s: line(p) })).filter(x => x.h?.back && part(x.h) && (x.s?.mpg >= 24 || (!x.s && x.p.salary >= 15e6))).sort((a, b) => b.p.salary - a.p.salary);
@@ -96,14 +97,17 @@ function tradeReasons(r, trade, league, about) {
   const lost = r.outs.filter(p => p.salary >= 1e7 && away(p)?.back && part(away(p))).sort((a, b) => b.salary - a.salary)[0], fit = star && !report(star.p) ? star : null;
   if (lost && fit && fit.s.ppg >= 10) add('swaphurt', 68, `${name(lost)} is out (${part(away(lost))}). ${name(fit.p)} has played ${fit.s.gp} games.`, { [lost.name]: `out, ${away(lost).part}, expected back ${away(lost).back}`, [fit.p.name + ' games']: fit.s.gp });
 
-  /* Money */
-  const paid = l => l.filter(p => !p.twoWay), next = l => storySum(paid(l), p => p.years[1]), net = next(r.outs) - next(r.ins);
-  if (net >= 5e6) {
-    const owed = paid(r.outs).filter(p => p.years[1]), choice = [...owed, ...paid(r.ins)].some(p => p.years[1] && p.options?.[1]), only = owed.length === 1 && owed[0], end = only ? only.years.findLastIndex(Boolean) : 0;
+  /* Money. A team option isn't a bill, because the team can turn it down. Nobody is glad to lose a cheap rookie deal or
+     the big scorer in the trade, so those never count as relief. */
+  const owes = p => { const n = p.options?.findIndex((o, i) => i && (o === 'team' || o === 'mutual')) ?? -1; return p.years.map((v, i) => (n > 0 && i >= n ? 0 : v || 0)); };
+  const paid = l => l.filter(p => !p.twoWay), next = l => storySum(paid(l), p => owes(p)[1]), net = next(r.outs) - next(r.ins), rookie = p => p.yos <= 3 && p.salary < 16e6;
+  const lostStar = best(outs, 'ppg') >= 24 && best(outs, 'ppg') > best(ins, 'ppg') + 5;
+  if (net >= 5e6 && !lostStar && next(r.outs.filter(rookie)) < next(r.outs) / 2) {
+    const owed = paid(r.outs).filter(p => owes(p)[1]), choice = [...owed, ...paid(r.ins)].some(p => owes(p)[1] && p.options?.[1]), only = owed.length === 1 && owed[0], end = only ? owes(only).findLastIndex(Boolean) : 0;
     const facts = { 'Next season going out': next(r.outs), 'Next season coming in': next(r.ins), Difference: net };
-    const all = only ? storySum(only.years.slice(1), v => v) : 0, opt = only && only.options?.slice(1).find((o, i) => o && only.years[i + 1]);
-    const text = only && !next(r.ins) ? (end >= 2 && end < 4 ? `Gets off ${name(only)}'s deal, ${opt ? 'up to ' : ''}${storyMoney(all)} more through ${storySeason(end)}.` : `Gets off ${name(only)}'s ${storyMoney(net)}${opt ? ` ${opt} option` : ''} next season.`)
-      : next(r.ins) ? `Owes ${storyMoney(net)} less next season${choice ? ', counting options' : ''}.` : `Gets off ${storyMoney(net)} next season${choice ? ', counting options' : ''}.`;
+    const all = only ? storySum(owes(only).slice(1), v => v) : 0, opt = only && only.options?.slice(1).find((o, i) => o && owes(only)[i + 1]);
+    const text = only && !next(r.ins) ? (end >= 2 && end < 4 ? `Gets off ${name(only)}'s deal, ${opt ? 'up to ' : ''}${storyMoney(all)} more through ${storySeason(end)}.` : `Gets off ${name(only)}'s ${storyMoney(net)}${opt ? ` ${opt} option for` : ''} next season.`)
+      : next(r.ins) ? `Owes ${storyMoney(net)} less next season${choice ? ', counting player options' : ''}.` : `Gets off ${storyMoney(net)} next season${choice ? ', counting player options' : ''}.`;
     add('money', 36 + Math.min(40, net / 1e6), text, { ...facts, ...(end >= 2 && { 'Owed after this season': all }) });
   }
   const saved = r.taxBefore - r.taxAfter, filled = r.taxAfter + Math.max(0, 14 - r.roster) * rules.minimums[2];
@@ -111,10 +115,10 @@ function tradeReasons(r, trade, league, about) {
   else if (r.apronBefore > rules.apron2 && r.apronAfter <= rules.apron2) add('tax', 62, 'Drops below the second apron.', { Before: r.apronBefore, After: r.apronAfter, Line: rules.apron2 });
   else if (r.apronBefore > rules.apron1 && r.apronAfter <= rules.apron1) add('tax', 54, 'Drops below the first apron.', { Before: r.apronBefore, After: r.apronAfter, Line: rules.apron1 });
   else if (r.taxBefore > rules.tax && saved >= 3e6) add('tax', 40 + Math.min(20, saved / 1e6), `Over the luxury tax. This cuts ${storyMoney(saved)} this season.`, { 'Payroll before': r.taxBefore, 'Payroll after': r.taxAfter, 'Tax line': rules.tax });
-  if (r.capRoomAfter >= 3e6 && r.capRoomAfter - Math.max(0, team.capRoom) >= 3e6) add('room', 48, `Has ${storyMoney(r.capRoomAfter)} in cap space after this.`, { Before: team.capRoom, After: r.capRoomAfter });
+  if (r.capRoomAfter >= 1e7 && r.capRoomAfter - Math.max(0, team.capRoom) >= 5e6) add('room', 48, `Has ${storyMoney(r.capRoomAfter)} in cap space after this.`, { Before: team.capRoom, After: r.capRoomAfter });
   const ending = paid(r.outs).filter(p => p.free?.year === 2027 && p.free.type === 'UFA' && !p.years[1] && (p.salary >= 15e6 || line(p)?.ppg >= 14)).sort((a, b) => b.salary - a.salary)[0];
   const locked = paid(r.ins).filter(p => signedThrough(p) >= 1 && (p.salary >= 15e6 || line(p)?.ppg >= 12) && !away(p)).sort((a, b) => (line(b)?.ppg || 0) - (line(a)?.ppg || 0))[0];
-  if (ending && locked && (line(locked)?.ppg || 0) >= (line(ending)?.ppg || 0) - 5) add('signed', 56, `${name(ending)}'s deal is up this summer. ${name(locked)} is signed through ${storySeason(signedThrough(locked))}.`, { [ending.name]: `free agent in ${ending.free.year}`, [locked.name]: locked.years.filter(Boolean).join(', ') });
+  if (ending && locked && (line(locked)?.ppg || 0) >= (line(ending)?.ppg || 0) - 2) add('signed', 56, `${name(ending)}'s deal is up this summer. ${name(locked)} is signed through ${storySeason(signedThrough(locked))}.`, { [ending.name]: `free agent in ${ending.free.year}`, [locked.name]: locked.years.filter(Boolean).join(', ') });
 
   /* Picks */
   const inn = r.picksIn.filter(plainFirst), gone = r.picksOut.filter(p => p.round === 1), maybe = r.picksIn.filter(p => p.round === 1 && !p.doubt && !sureFirst(p)), ahead = inn.length - gone.length;
@@ -128,7 +132,7 @@ function tradeReasons(r, trade, league, about) {
   } else if (!gone.length && maybe.length) add('picks', 42, maybe.length === 1 ? `Gets a ${maybe[0].year} first, with conditions on it.` : `Gets ${maybe.length} firsts, all with conditions.`, { 'Firsts in': maybe.map(p => `${p.year} ${p.desc}`).join('; ') });
   else {
     const two = l => l.filter(p => p.round === 2 && !p.doubt).length, n = two(r.picksIn) - r.picksOut.filter(p => p.round === 2).length;
-    if (!gone.length && !r.swapsOut.length && n > 0) add('picks', 26 + 3 * n, n === 1 && r.picksIn.length === 1 ? `Gets a ${r.picksIn[0].year} second-round pick.` : `Comes out ${n} second-round ${n === 1 ? 'pick' : 'picks'} ahead.`, { 'Seconds in': r.picksIn.map(p => `${p.year} ${p.desc}`).join('; '), 'Seconds out': r.picksOut.length });
+    if (!gone.length && !r.swapsOut.length && n > 0) add('picks', 26 + 3 * n, n === 1 && r.picksIn.length === 1 ? `Gets a ${r.picksIn[0].year} second-round pick.` : r.picksOut.length ? `Comes out ${n} second-round ${n === 1 ? 'pick' : 'picks'} ahead.` : `Adds ${n} second-round picks.`, { 'Seconds in': r.picksIn.map(p => `${p.year} ${p.desc}`).join('; '), 'Seconds out': r.picksOut.length });
   }
   if (r.swapsIn.length && !gone.length && !r.swapsOut.length) add('swap', 38, `Can swap ${r.swapsIn[0].year} firsts with the ${teamNick(r.swapsIn[0].with)}.`, { Swap: r.swapsIn.map(s => `${s.year} with ${s.with}`).join('; ') });
   if (known && star && r.outs.length && star.s.ppg >= 18 && star.s.ppg >= best(outs, 'ppg') + 4 && !gone.length && !r.swapsOut.length && team.picks.some(p => plainFirst(p) && !/^no/i.test(p.status))) add('keeps', 57, `Gets ${name(star.p)} without giving up a first.`, { 'Firsts sent': 0, [star.p.name]: star.s.ppg, 'Best scorer sent': best(outs, 'ppg') });
@@ -156,4 +160,60 @@ function whoSaysNo(trade, league, about = {}) {
   const [a, b] = codes.map(c => trade.teams[c]).sort((x, y) => Math.max(0, ...y.ins.map(points)) - Math.max(0, ...x.ins.map(points))), sides = codes.length === 2 ? [side(a), side(b)] : [];
   return { title: 'Who says no?', matchup: sides.every(Boolean) && sides.length ? `${sides[0]} for ${sides[1]}` : '', teams: codes, lean, counts,
     hint: seller ? `The ${teamNick(seller)} give up ${ace.p.name}'s ${ace.ppg.toFixed(1)} points a game.` : !thin ? '' : codes.length === 2 ? `The numbers give the ${teamNick(order[1])} ${counts[order[1]]} reasons and the ${teamNick(thin)} ${counts[thin] || 'none'}.` : `The numbers give the ${teamNick(thin)} the fewest reasons.` };
+}
+
+/* Under a finished trade: the reasons, then what it costs. Only for trades the rules allow. */
+function storyPanel(r, trade) {
+  if (!['works', 'check'].includes(trade.verdict)) return null;
+  queueMicrotask(loadTradeRanks);
+  const list = (title, l) => (l.length ? `<h4>${title}</h4><ul class="gets">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+  return list('Why they say yes', whyYes(trade, LEAGUE, tradeStoryStats())[r.code].map(x => x.text)) + list('The catch', whatTheyGet(r).filter(x => /^(Gives up|Spends|Adds \$)/.test(x)));
+}
+
+/* ESPN's wire lines in plain sentences. If any piece can't be read for certain, it answers '' and the wire line stays.
+   "Acquired F Naz Reid and draft considerations from Minnesota Timberwolves for G LaMelo Ball."
+   -> "The Hornets got Naz Reid from the Timberwolves, plus something in the draft that ESPN doesn't spell out. They sent LaMelo Ball." */
+const WIRE_CITIES = { 'l.a. clippers': 'LAC', 'l.a. lakers': 'LAL', 'los angeles clippers': 'LAC', portland: 'POR' };
+function wireTeam(s) {
+  const n = s.trim().replace(/^the /i, '').toLowerCase(), hit = teams.filter(([, full]) => { const f = full.toLowerCase(), nick = teamNick(teams.find(t => t[1] === full)[0]).toLowerCase(); return n === f || n === nick || (n === f.slice(0, -nick.length - 1) && n !== 'los angeles' && n !== 'la'); });
+  return WIRE_CITIES[n] || (hit.length === 1 ? hit[0][0] : null);
+}
+const WIRE_POS = '(?:PG|SG|SF|PF|[GFC])(?:/[GFC])?', WIRE_WORD = "[A-Z][\\p{L}.'’-]*", WIRE_NAME = new RegExp(`^${WIRE_WORD}(?: (?:${WIRE_WORD}|de|van|da|la|di)){1,3}$`, 'u');
+/* "Fs A and B, G C and draft consideration" -> { things: ['A', 'B', 'C'], draft: true }, or null when a piece is unclear. */
+function wireList(text) {
+  const things = [], out = { things, draft: false }; let plural = false;
+  for (const raw of text.split(/,? and |, /)) {
+    const x = raw.trim(), man = x.match(new RegExp(`^(${WIRE_POS})(s?)\\.? (.+)$`)), name = man ? man[3] : x;
+    if (/^draft considerations?$/i.test(x)) { out.draft = true; plural = false; }
+    else if (/^cash( considerations)?$/i.test(x)) { things.push('cash'); plural = false; }
+    else if (/^(?:a|an|one|two|three|four|five)(?: (?:future|20\d\d))?(?: (?:first|second)[- ]round)(?: draft)? (?:picks?|pick swap)$/i.test(x)) { things.push(x.replace(/(first|second) round/i, '$1-round').replace('draft pick', 'pick')); plural = false; }
+    else if (WIRE_NAME.test(name) && (man || plural) && !wireTeam(name)) { things.push(name); if (man) plural = !!man[2]; }
+    else return null;
+  }
+  return out;
+}
+function plainSentence(s, code) {
+  const us = `The ${teamNick(code)}`, end = s.trim().replace(/([^.])\.$/, '$1').replace(/(Jr|Sr)$/, '$1.'), extra = "something in the draft that ESPN doesn't spell out", stop = t => t.replace(/\.$/, '') + '.';
+  let m = end.match(/^Acquired (.+?) from (.+?)(?: (?:in exchange )?for (.+))?$/);
+  if (m) {
+    const them = wireTeam(m[2]), got = wireList(m[1]), gave = m[3] ? wireList(m[3]) : { things: [] };
+    if (!them || !got || !gave || them === code) return '';
+    const a = got.things.length ? `${storyAnd(got.things)} from the ${teamNick(them)}${got.draft ? `, plus ${extra}` : ''}` : `${extra.replace('something in the draft', `something in the draft from the ${teamNick(them)}`)}`;
+    const b = !m[3] ? '' : gave.things.length ? ` They sent ${storyAnd(gave.things)}${gave.draft ? `, plus ${extra}` : ''}` : ` They sent ${extra}`;
+    return stop(`${us} got ${a}`) + (b && stop(b));
+  }
+  if ((m = end.match(/^Traded (.+?) to (.+)$/))) { const l = wireList(m[1]), to = wireTeam(m[2]); return l?.things.length && to && to !== code ? stop(`${us} sent ${storyAnd(l.things)}${l.draft ? `, plus ${extra}` : ''} to the ${teamNick(to)}`) : ''; }
+  if ((m = end.match(/^(Re-signed|Signed) (.+?)(?: to an? (.+))?$/))) {
+    const l = wireList(m[2]), did = m[1].toLowerCase(); if (!l?.things.length || l.draft || (!m[3] && / to /.test(m[2]))) return '';
+    const kind = (m[3] || 'contract').toLowerCase().replace('multi-year', 'multiyear').replace('rookie scale', 'rookie-scale').replace('veteran contract', 'veteran');
+    const who = storyAnd(l.things), deal = { contract: [did, ''], 'rookie-scale extension': ['signed', 'to an extension of his rookie deal'], 'rest-of-season contract': [did, 'for the rest of the season'], 'contract for the remainder of the season': [did, 'for the rest of the season'], 'multiyear contract extension': ['signed', 'to a multiyear extension'], 'multiyear contract': [did, 'to a multiyear deal'], 'rookie-scale contract extension': ['signed', 'to an extension of his rookie deal'], 'veteran extension': ['signed', 'to an extension'], 'contract extension': ['signed', 'to an extension'] }[kind];
+    return deal && !(l.things.length > 1 && /his/.test(deal[1])) ? stop(`${us} ${deal[0]} ${who} ${deal[1]}`.trim()) : '';
+  }
+  if ((m = end.match(/^(Fired|Hired|Named) (.+)$/))) return m[1] === 'Named' ? '' : stop(`${us} ${m[1].toLowerCase()} ${m[2]}`);
+  return '';
+}
+/* Whole entry or nothing: half plain, half wire would read worse than either. */
+function plainMove(text, code) {
+  const parts = String(text || '').split(/(?<=[a-z)]\.)\s+(?=[A-Z][a-z]+(?:ed|-signed)\b)/).map(s => (teamData(code) ? plainSentence(s, code) : ''));
+  return parts.length && parts.every(Boolean) ? parts.map((s, i) => (i ? s.replace(new RegExp(`^The ${teamNick(code)}`), 'They') : s)).join(' ') : String(text || '');
 }
