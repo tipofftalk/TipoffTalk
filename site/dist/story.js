@@ -11,7 +11,7 @@ const { gameStory, playerStory, storyLimits } = (() => {
     headline: 24,             // letters we aim for, not a hard stop
     comeback: 15,             // hole that counts whenever it happened
     comebackLate: 10,         // hole that counts if it came after halftime
-    closing: [[180, 6], [360, 8]], // or this far down with this many seconds left
+    closing: [[180, 6], [300, 8]], // or this far down with this many seconds left
     winner: 24,               // seconds left for "won it"
     lateShot: 120, lateShotMargin: 6,
     blown: 15,                // lead that was lost completely before they won
@@ -44,16 +44,16 @@ const { gameStory, playerStory, storyLimits } = (() => {
     const box = (data.boxscore?.players || []).flatMap(t => { const st = t.statistics?.[0] || {}, at = l => (st.labels || []).indexOf(l); return (st.athletes || []).filter(a => a.stats?.length && !a.didNotPlay).map(a => { const v = l => a.stats[at(l)]; return { id: String(a.athlete.id), name: a.athlete.displayName, won: String(t.team.id) === String(W.team.id), pts: num(v('PTS')), reb: num(v('REB')), ast: num(v('AST')), stl: num(v('STL')), blk: num(v('BLK')), fg: v('FG'), three: v('3PT'), ft: v('FT'), min: v('MIN') }; }); });
     const game = { W: teamWord(W.team), L: teamWord(L.team), wScore: num(W.score), lScore: num(L.score), final: Math.abs(num(home.score) - num(away.score)), box, names: box.map(p => p.name), steps: null };
     const secs = p => { const c = p.clock.displayValue, [m, s] = c.includes(':') ? c.split(':').map(Number) : [0, Number(c)], n = p.period.number; return (n <= 4 ? n * 720 : 2880 + (n - 4) * 300) - m * 60 - s; };
-    /* Refs take points back in about one game in seven. The later score is the right one, so earlier scores are held to it. */
-    const plays = (data.plays || []).filter(p => Number.isFinite(p.homeScore) && Number.isFinite(p.awayScore) && p.period?.number && /\d/.test(p.clock?.displayValue || ''));
-    const real = plays.map(p => [p.homeScore, p.awayScore]); for (let i = real.length - 2; i >= 0; i--) for (const k of [0, 1]) real[i][k] = Math.min(real[i][k], real[i + 1][k]);
-    const steps = []; let h = 0, a = 0, t = 0;
-    for (const [i, p] of plays.entries()) {
-      const dh = real[i][0] - h, da = real[i][1] - a; if (!dh && !da) continue;
-      if (dh < 0 || da < 0 || (dh && da) || dh + da > 4) return game;
-      [h, a] = real[i]; t = Math.max(t, secs(p));
-      steps.push({ t, period: p.period.number, clock: p.clock.displayValue, up: homeWon ? dh : da, down: homeWon ? da : dh, w: homeWon ? h : a, l: homeWon ? a : h, m: homeWon ? h - a : a - h, who: p.scoringPlay ? String(p.participants?.[0]?.athlete?.id || '') : '', text: p.text || '' });
+    /* Count the baskets themselves. The running score in the feed is wrong for a while in about one game in seven, usually around a replay review. */
+    const plays = (data.plays || []).filter(p => p.period?.number && /\d/.test(p.clock?.displayValue || '')), quarters = {};
+    const steps = []; let w = 0, l = 0, t = 0;
+    for (const p of plays) {
+      const n = p.scoringPlay ? num(p.scoreValue) : 0, up = String(p.team?.id) === String(W.team.id) ? n : 0, down = String(p.team?.id) === String(L.team.id) ? n : 0; if (!up && !down) continue;
+      w += up; l += down; t = Math.max(t, secs(p)); const q = quarters[p.period.number] ||= [0, 0]; q[0] += up; q[1] += down;
+      steps.push({ t, period: p.period.number, clock: p.clock.displayValue, up, down, w, l, m: w - l, who: String(p.participants?.[0]?.athlete?.id || ''), text: p.text || '' });
     }
+    /* If they don't match the final score and every quarter, no story gets told from them. */
+    if ([W, L].some((x, i) => (x.linescores || []).some((q, n) => num(q.displayValue ?? q.value) !== (quarters[n + 1]?.[i] ?? 0)))) return game;
     if (steps.length < 40 || steps.at(-1).w !== game.wScore || steps.at(-1).l !== game.lScore) return game;
     /* Only name scorers when the plays give everyone the same points as the box score. */
     const sum = {}; for (const s of steps) sum[s.who] = (sum[s.who] || 0) + s.up + s.down;
@@ -62,7 +62,7 @@ const { gameStory, playerStory, storyLimits } = (() => {
   }
 
   const quarter = n => (n <= 4 ? `the ${QUARTERS[n]}` : n === 5 ? 'overtime' : `overtime ${n - 4}`), when = s => 'in ' + quarter(s.period);
-  const clock = s => (s.clock.includes(':') ? s.clock : Number(s.clock) === 0 ? 'no time' : `${s.clock} seconds`), an = n => (/^(8|11|18|8\d)$/.test(String(n)) ? 'an' : 'a');
+  const clock = s => (s.clock.includes(':') ? s.clock : `${s.clock} seconds`), leftText = s => (Number(s.clock) === 0 ? 'at the buzzer' : `with ${clock(s)} left`), an = n => (/^(8|11|18|8\d)$/.test(String(n)) ? 'an' : 'a');
   function shotWord(s, next) {
     if (/free throw/i.test(s.text)) return next && next.who === s.who && next.clock === s.clock && next.period === s.period && /free throw/i.test(next.text) ? 'free throws' : 'free throw';
     if (s.up + s.down === 3) return 'three';
@@ -102,7 +102,7 @@ const { gameStory, playerStory, storyLimits } = (() => {
     const plain = story('score', 0, [`${Win} ${g.wScore},`, `${L} ${g.lScore}.`], `${Win} won by ${final}${g.ot > 0 ? ` in ${g.ot === 1 ? 'overtime' : NUMBERS[g.ot] + ' overtimes'}` : ''}.${lead1 ? ` ${lead1.name} had ${lead1.pts} points.` : ''}`, { numbers: { final }, chart: false });
     for (const p of g.box) {
       const best = playerStory(p, { team: p.won ? W : L, opponent: p.won ? L : W, won: p.won, margin: final, names: g.names, steps: g.named ? steps : null });
-      if (best.kind !== 'line' && (p.won ? best.strength >= 60 : p.pts >= LIMITS.loserNight)) out.push(best);
+      if (best.kind !== 'line' && (p.won || p.pts >= LIMITS.loserNight)) out.push(best);
     }
     if (!steps) return finish(out, plain);
 
@@ -110,9 +110,9 @@ const { gameStory, playerStory, storyLimits } = (() => {
     const highest = (from, to = steps.length) => { let x = from; for (let i = from; i < to; i++) if (steps[i].m > steps[x].m) x = i; return x; };
     const low = lowest(0), hole = Math.max(0, -steps[low].m), top = highest(0), peak = steps[top].m;
     let good = steps.length - 1; while (good > 0 && steps[good - 1].m > 0) good--; // the basket that put them ahead to stay
-    let changes = 0, side = 0, lastChange = null; for (const s of steps) { const x = Math.sign(s.m); if (x && x !== side) { if (side) { changes++; lastChange = s; } side = x; } }
+    let changes = 0, side = 0; for (const s of steps) { const x = Math.sign(s.m); if (x && x !== side) { if (side) changes++; side = x; } }
     const go = steps[good], left = g.total - go.t, man = g.named ? g.box.find(p => p.id === go.who) : null, shot = shotWord(go, steps[good + 1]);
-    const goText = man ? `${own(man.name)} ${shot} with ${clock(go)} left` : `a ${shot} with ${clock(go)} left`, inLast = left <= 300, goWhen = `with ${clock(go)} left${go.period < 4 ? ' ' + when(go) : go.period > 4 ? ' in overtime' : ''}`;
+    const goText = man ? `${own(man.name)} ${shot} ${leftText(go)}` : `a ${shot} ${leftText(go)}`, inLast = left <= 300, goWhen = `${leftText(go)}${go.period < 4 ? ' ' + when(go) : go.period > 4 ? ' in overtime' : ''}`;
     const base = { hole, peak, final, leadChanges: changes, aheadForGood: { t: go.t, clock: `Q${go.period} ${go.clock}`, left, player: man?.name || null, shot } };
     const add = (kind, strength, head, line, more = {}) => out.push(story(kind, strength, head, line, { ...more, numbers: { ...base, ...more.numbers }, run: runOut(more.run) || null }));
     const minAfter = i => (i + 1 < steps.length ? steps[lowest(i + 1)] : steps.at(-1));
@@ -123,7 +123,7 @@ const { gameStory, playerStory, storyLimits } = (() => {
     const later = steps[low].t >= 1440;
     if (hole >= LIMITS.comeback || (hole >= LIMITS.comebackLate && later)) {
       const level = steps.findIndex((s, i) => i > low && s.m >= 0), r = bestRun(g, x => x.i > low && x.i <= level && x.up - x.down >= 8 && x.end >= -6 && x.up - x.down >= hole * .4);
-      const did = !r ? '' : r.closed ? `They closed on ${an(r.up)} ${r.up}-${r.down} run.` : r.start < 0 && r.end > 0 ? `${up1(an(r.up))} ${r.up}-${r.down} run ${r.span} put them ahead.` : r.end === 0 ? `${up1(an(r.up))} ${r.up}-${r.down} run ${r.span} tied it.` : `${up1(an(r.up))} ${r.up}-${r.down} run ${r.span} cut it to ${-r.end}.`;
+      const span = r && (r.span === when(steps[low]) ? '' : ' ' + r.span), did = !r ? '' : r.closed ? `They closed on ${an(r.up)} ${r.up}-${r.down} run.` : r.start < 0 && r.end > 0 ? `${up1(an(r.up))} ${r.up}-${r.down} run${span} put them ahead.` : r.end === 0 ? `${up1(an(r.up))} ${r.up}-${r.down} run${span} tied it.` : `${up1(an(r.up))} ${r.up}-${r.down} run${span} cut it to ${-r.end}.`;
       const line = `${Win} trailed ${steps[low].l}-${steps[low].w} ${when(steps[low])}. ` + (r ? did + starLine(r) : left <= 300 && go.period >= 4 ? `${up1(goText)} put them ahead for good.` : `They went ahead for good ${goWhen}.`);
       add('comeback', 52 + hole * 1.6 + (steps[low].t >= 2160 ? 10 : later ? 5 : 0), [`Down ${hole}.`, g.ot > 0 ? `Won in ${otWord}.` : won], line, { run: r, marks: [lowMark, goMark, topMark], players: r?.star ? [r.star.id] : man ? [man.id] : [] });
     }
@@ -140,9 +140,9 @@ const { gameStory, playerStory, storyLimits } = (() => {
     /* The shot that put them ahead for good, only when it came at the end of a close one. */
     if (left <= LIMITS.lateShot && go.period >= 4 && final <= LIMITS.lateShotMargin && man) {
       const who = short(man.name, g.names), before = steps[good - 1], were = before.m === 0 ? 'It was tied.' : `${Win} trailed by ${-before.m}.`, ft = /free throw/.test(shot), tl = go.clock.includes(':') ? go.clock : go.clock;
-      const add2 = steps[good + 1] === undefined ? ' Nobody scored after that.' : '';
+      const add2 = hole >= LIMITS.comeback ? ` They had trailed by ${hole}.` : steps[good + 1] === undefined ? ' Nobody scored after that.' : '';
       add('winner', left <= 5 ? 99 : left <= 12 ? 93 : left <= LIMITS.winner ? 88 : left <= 60 ? 76 : 66 - (ft ? 6 : 0), left <= LIMITS.winner ? (go.clock === '0.0' ? [`${who} won it`, 'at the buzzer.'] : ft ? [`${who} won it`, 'at the line.'] : [`${who} won it.`, `${tl} left.`]) : [`${own(who)} ${shot}.`, `${tl} left.`],
-        `${were} ${up1(goText)}${go.period > 4 ? ' in overtime' : ''} put them ahead for good.${add2}`, { marks: [goMark], players: [man.id] });
+        `${were} ${up1(goText)}${go.period > 4 ? ' in overtime' : ''} put ${before.m === 0 ? W : 'them'} ahead for good.${add2}`, { marks: [goMark], players: [man.id] });
     }
 
     /* Had a big lead, lost all of it, won anyway. */
@@ -165,18 +165,18 @@ const { gameStory, playerStory, storyLimits } = (() => {
     /* Overtime. */
     if (g.ot > 0) {
       const tie = steps.filter(s => s.period <= 4 + g.ot - 1).at(-1), tl = (tie.period <= 4 ? 2880 : 2880 + (tie.period - 4) * 300) - tie.t, ot = steps.filter(s => s.period === 4 + g.ot), a = ot.reduce((x, s) => x + s.up, 0), b = ot.reduce((x, s) => x + s.down, 0), tm = g.named && g.box.find(p => p.id === tie.who);
-      const forced = tl <= 30 ? `${tm ? own(tm.name) : (tie.up ? 'Their' : own(Lose))} ${shotWord(tie)} with ${clock(tie)} left tied it. ` : '', saved = tie.up && tl <= 30;
+      const forced = tl <= 30 ? `${tm ? own(tm.name) : (tie.up ? 'Their' : own(Lose))} ${shotWord(tie)} ${leftText(tie)} tied it. ` : '', saved = tie.up && tl <= 30;
       add('overtime', 74 + (g.ot - 1) * 12 + (saved ? (tl <= 5 ? 14 : 8) : 0), saved ? ['Tied it late.', `Won in ${otWord}.`] : [g.ot === 1 ? 'Overtime.' : `${up1(NUMBERS[g.ot])} overtimes.`, won], `${forced}${Win} won ${g.ot === 1 ? 'overtime' : 'the last overtime'} ${a}-${b}.`, { numbers: { overtime: [a, b], overtimes: g.ot }, marks: [mark('Tied', tie), goMark], players: tm && saved ? [tm.id] : [] });
     }
 
     /* Blowouts and games that were never in doubt. */
     const at = t => steps.filter(s => s.t <= t).at(-1)?.m ?? 0, half = at(1440);
     const open = bestRun(g, r => r.up - r.down >= LIMITS.run && r.start <= 8 && r.end >= 14 && minAfter(r.j).m >= 9);
-    const how = half >= 15 ? `${Win} led by ${half} at halftime.` : open ? `${up1(an(open.up))} ${open.up}-${open.down} run ${open.span} opened it up.${starLine(open)}` : at(2160) >= 15 ? `${Win} led by ${at(2160)} after three quarters.` : '';
+    const how = half >= 15 ? `${Win} led by ${half} at halftime.` : open ? `${Win} opened it up with ${an(open.up)} ${open.up}-${open.down} run ${open.span}.${starLine(open)}` : at(2160) >= 15 ? `${Win} led by ${at(2160)} after three quarters.` : '';
     const openRun = half >= 15 ? null : open;
     if (final >= LIMITS.blowout && hole < LIMITS.comeback) {
       const never = hole === 0;
-      add('blowout', (final >= LIMITS.bigBlowout ? 50 : 42) + final, never ? ['Never trailed.', won] : peak >= final + 5 ? [`Up ${peak}.`, won] : [won, ''].filter(Boolean).concat(`Up ${peak}.`).slice(0, 2).reverse(), how || `${Win} led by as many as ${peak}.`, { run: openRun, marks: [topMark] });
+      add('blowout', (final >= LIMITS.bigBlowout ? 50 : 42) + final, never ? ['Never trailed.', won] : (peak >= final + 3 && steps[top].t <= 2160) || peak >= final + 8 ? [`Up ${peak}.`, won] : [Win, `by ${final}.`], how || `${Win} led by as many as ${peak}.`, { run: openRun, marks: [topMark] });
     } else if (hole === 0) {
       const tied = steps.some((s, i) => i && s.m === 0), lastTie = steps[lastLevel];
       add('never-trailed', 54 + Math.min(12, final * .8), ['Never trailed.', won], tied ? `${Lose} last tied it at ${lastTie.w} ${when(lastTie)} and never led.` : `${Lose} never led and never tied it.${how && !openRun ? ' ' + how : ''}`, { marks: [topMark] });
@@ -187,9 +187,9 @@ const { gameStory, playerStory, storyLimits } = (() => {
     /* One run that decided it: close before, clear after, and never close again. */
     const decided = bestRun(g, r => r.up - r.down >= LIMITS.run && r.start <= LIMITS.runStart && r.end >= 9 && minAfter(r.j).m >= LIMITS.runAfter);
     if (decided && final < 30) {
-      const r = decided, close = minAfter(r.j), before = r.start === 0 ? 'Tied' : r.start > 0 ? `${Win} led by ${r.start}` : `${Win} trailed by ${-r.start}`;
-      const line = r.closed ? `${Win} closed on ${an(r.up)} ${r.up}-${r.down} run.${starLine(r)}` : r.i ? `${r.start === 0 ? `Tied ${when(steps[r.i])}, ${W}` : `${before} ${when(steps[r.i])}, then`} went on ${an(r.up)} ${r.up}-${r.down} run.${starLine(r)} ${Lose} never got closer than ${Math.min(close.m, final)} again.` : `${Win} opened on ${an(r.up)} ${r.up}-${r.down} run.${starLine(r)} ${Lose} never got closer than ${Math.min(close.m, final)} again.`;
-      add('run', 46 + (r.up - r.down) * 1.6 + (steps[r.i].period >= 4 ? 8 : steps[r.i].period === 3 ? 3 : -4), [`${r.up}-${r.down} run.`, won], line, { run: r, marks: [mark(`Up ${r.end}`, steps[r.j])], players: r.star ? [r.star.id] : [] });
+      const r = decided, never = g.total - r.to >= 180 ? ` ${Lose} never got closer than ${Math.min(minAfter(r.j).m, final)} again.` : '', before = r.start === 0 ? 'Tied' : r.start > 0 ? `${Win} led by ${r.start}` : `${Win} trailed by ${-r.start}`;
+      const line = r.closed ? `${Win} closed on ${an(r.up)} ${r.up}-${r.down} run.${starLine(r)}` : r.i ? `${r.start === 0 ? `Tied ${when(steps[r.i])}, ${W}` : `${before} ${when(steps[r.i])}, then`} went on ${an(r.up)} ${r.up}-${r.down} run.${starLine(r)}${never}` : `${Win} opened on ${an(r.up)} ${r.up}-${r.down} run.${starLine(r)}${never}`;
+      add('run', 46 + (r.up - r.down) * 1.6 + (steps[r.i].period >= 4 ? 8 : steps[r.i].period === 3 ? 3 : steps[r.i].period === 2 ? -4 : -14), [`${r.up}-${r.down} run.`, won], line, { run: r, marks: [mark(`Up ${r.end}`, steps[r.j])], players: r.star ? [r.star.id] : [] });
     }
 
     /* One quarter that decided it. */
@@ -200,12 +200,12 @@ const { gameStory, playerStory, storyLimits } = (() => {
       add('quarter', 50 + (a - b) * 1.3 + (q === 4 ? 5 : 0), [`${a}-${b}`, `in ${quarter(q)}.`], `${before === 0 ? 'It was tied' : before > 0 ? `${Win} led by ${before}` : `${Win} trailed by ${-before}`} ${q === 3 ? 'at halftime' : 'going into the fourth'}. ${before === 0 ? Win : 'They'} won by ${final}.${who ? ` ${who.name} had ${top2[1]} in the quarter.` : ''}`, { numbers: { quarter: q, score: [a, b] }, run: { label: `${a}-${b} ${QUARTERS[q]}`, up: a, down: b, from: (q - 1) * 720, to: q * 720, start: before, end: before + a - b, clock: `Q${q}`, star: who ? { id: who.id, name: who.name, pts: top2[1] } : null }, players: who ? [who.id] : [] });
     }
 
-    if (changes >= LIMITS.leadChanges) add('back-and-forth', 44 + changes * 1.4 + (final <= 5 ? 6 : 0), [`${changes} lead changes.`, won], man && inLast && go.period >= 4 ? (lastChange === go ? `The last one was ${goText}${go.period > 4 ? ' in overtime' : ''}.` : `${up1(goText)}${go.period > 4 ? ' in overtime' : ''} put ${W} ahead for good.`) : `${Win} went ahead for good ${goWhen}.`, { marks: [goMark] });
+    if (changes >= LIMITS.leadChanges) add('back-and-forth', 44 + changes * 1.4 + (final <= 5 ? 6 : 0), [`${changes} lead changes.`, won], man && inLast && go.period >= 4 ? `${up1(goText)}${go.period > 4 ? ' in overtime' : ''} put ${W} ahead for good.` : `${Win} went ahead for good ${goWhen}.`, { marks: [goMark] });
     if (g.lScore <= LIMITS.lowScore && !g.ot) add('defense', 54 + (LIMITS.lowScore - g.lScore) * 1.5 + Math.min(8, final / 4), [`Gave up ${g.lScore}.`, won], `${Win} held ${L} to ${g.lScore} points.${how ? ' ' + how : ''}`, { run: openRun });
 
     /* Ahead nearly the whole night. */
     let ahead = 0; steps.forEach((s, i) => { if (s.m > 0) ahead += (steps[i + 1]?.t ?? g.total) - s.t; });
-    const mins = Math.floor(ahead / 60); if (hole > 0 && !g.ot && mins >= LIMITS.minutesLed && final < LIMITS.blowout && go.t <= 600) add('in-control', 50 + Math.min(10, final * .6), [`Led ${mins} minutes.`, won], `${Win} went ahead for good ${goWhen} and led by as many as ${peak}.`, { numbers: { minutesLed: mins }, marks: [goMark, topMark] });
+    const mins = Math.floor(ahead / 60); if (hole > 0 && !g.ot && mins >= LIMITS.minutesLed && final < LIMITS.blowout && go.t <= 600) add('in-control', 30 + Math.min(10, final * .6), [`Led ${mins} minutes.`, won], `${Win} went ahead for good ${goWhen} and led by as many as ${peak}.`, { numbers: { minutesLed: mins }, marks: [goMark, topMark] });
     return finish(out, plain);
   }
   const finish = (list, plain) => { const [best, ...others] = [...list.filter(LIMITS.ok).sort((a, b) => b.strength - a.strength), plain]; return { ...best, others }; };
