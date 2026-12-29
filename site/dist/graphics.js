@@ -82,11 +82,13 @@ const GRAPHICS = {
     const plain = stat[1] + (/Pct/.test(stat[0]) ? '' : ' a game'), h = pickHead(a, HEADS.career(list, best, stat[0]), plain);
     return { name: `${p.name}-career-${stat[1]}`, heads: h, set: playerSet({ id, y }), options: [['key', stat[0], CAREER_STATS]], paint: seasonsCard(p.all ? eraPlayer(p) : p, { big: savFmt(best[stat[0]], /Pct/.test(stat[0])), words: [h.head === plain ? bestWord(best).toLowerCase() : plain, best.label], title: h.head, cols: list.map(s => ({ label: `'${String(s.year).slice(-2)}`, value: s[stat[0]], peak: s === best })), note: careerShort(list, best, stat[0]) + ESPN_LINE }) };
   },
+  /* Our source stops after five seasons. When one is missing and can't be worked out for sure, there is no total. */
   contract(a) {
-    const { id, y } = a, p = cardPlayer({ id, y }), c = leaguePlayer(p.name), list = needRows((c?.years || []).map((v, i) => [NOW_YEAR - 1 + i, v, c.options[i]]).filter(r => r[1]), "We don't have a contract for him.").slice(0, 5);
-    const cells = list.map(([yr, v, o]) => [millions(v), `${yr}-${String(yr + 1).slice(-2)}`, o ? `${o} option` : '']);
-    const h = pickHead(a, HEADS.contract(p, list), 'His contract');
-    return { name: `${p.name}-contract`, set: playerSet({ id, y }), heads: h, paint: playerCard(p, { title: h.head, rows: cells.length > 1 ? [[[millions(list.reduce((n, r) => n + r[1], 0)), 'total'], [list.length, 'years']], cells] : [cells], note: 'Salaries: JJNBA (CC BY 4.0)  ·  @tipofftalk' }) };
+    const { id, y } = a, p = cardPlayer({ id, y }), { years, more } = contractSeasons(leaguePlayer(p.name) || {}), list = needRows(years.map((s, i) => [NOW_YEAR - 1 + i, s.salary, s.option]), "We don't have a contract for him.");
+    const cells = list.map(([yr, v, o]) => [millions(v), `${yr}-${String(yr + 1).slice(-2)}`, o ? `${o} option` : '']), last = list.at(-1), h = pickHead(a, more ? [] : HEADS.contract(p, list), 'His contract');
+    const total = `total${last[2] ? `, ${{ player: 'if he stays', team: 'if they keep him', mutual: 'if both say yes' }[last[2]]}` : ''}`;
+    const top = more ? [[millions(list[0][1]), 'this season'], [millions(list[1][1]), 'next season']] : [[millions(list.reduce((n, r) => n + r[1], 0)), total], [list.length, 'years']];
+    return { name: `${p.name}-contract`, set: playerSet({ id, y }), heads: h, paint: playerCard(p, { title: h.head, sub: more ? "Later seasons aren't listed yet" : '', rows: cells.length < 2 ? [cells] : more ? [top, cells.slice(2)] : cells.length > 5 ? [top, cells.slice(0, 3), cells.slice(3)] : [top, cells], note: 'Salaries: JJNBA (CC BY 4.0)  ·  @tipofftalk' }) };
   },
   compare(g) {
     const a = savPlayer(SAV.player), b = savPlayer(SAV.opponent), sub = p => (p.all ? p.span : `${p.gp} games`), plain = a.all ? 'Career head to head' : `${SAV.season} head to head`, h = pickHead(g, HEADS.two(a, b), plain);
