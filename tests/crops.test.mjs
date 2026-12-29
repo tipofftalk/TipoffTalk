@@ -29,7 +29,7 @@ test('a photo that is not a cutout, or that the browser will not let us read, ge
   ctx.document = { createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData() { throw new Error('SecurityError'); } }) }) };
   const f = vm.runInContext('facePlace({ width: 1040, height: 760 })', ctx); assert.equal(f.sure, false); assert.equal(f.chin, .7); assert.equal(vm.runInContext('facePlace(null).sure', ctx), false);
 });
-const seen = (faces, words) => { ctx.faces = faces; ctx.words = words; return vm.runInContext('{ const images = faces.map(f => { if (!f) return null; const i = { width: 1040, height: 760, src: f.src }; facesSeen.set(i, f); return i; }); faceSpots(images, words); }', ctx); };
+const seen = (faces, words) => { ctx.faces = faces; ctx.words = words; return vm.runInContext('{ const images = faces.map(f => { if (!f) return null; const i = { width: 1040, height: 760, src: f.src }; facesSeen.set(i, { src: i.src || "", face: f }); return i; }); faceSpots(images, words); }', ctx); };
 const giannis = { top: .02, chin: .68, left: .33, right: .67, middle: .5, sure: true }, caruso = { ...giannis, top: .03, chin: .55 }, harden = { ...giannis, chin: .76 };
 test('a name clears the chin by 24 even when the chin is measured 3% too high, and hair stays on the graphic', () => {
   for (const f of [giannis, caruso, harden]) for (const name of [440, 600, 900]) {

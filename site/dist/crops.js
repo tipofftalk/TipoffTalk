@@ -11,13 +11,13 @@ const facesSeen = new WeakMap();
    the line down the middle of the face, and whether it was measured (true) or is the guess above. */
 function facePlace(image) {
   if (!image) return FACE_GUESS;
-  if (facesSeen.has(image)) return facesSeen.get(image);
+  const src = image.currentSrc || image.src || '', known = facesSeen.get(image); if (known?.src === src) return known.face; // a missing photo swaps itself for the backup
   let found = null; const wide = (image.naturalWidth || image.width) / (image.naturalHeight || image.height);
   if (wide > 1.25 && wide < 1.5) try {
     const c = document.createElement('canvas'), W = c.width = 260, H = c.height = 190, x = c.getContext('2d', { willReadFrequently: true });
     x.imageSmoothingQuality = 'high'; x.drawImage(image, 0, 0, W, H); found = findFace(x.getImageData(0, 0, W, H).data, W, H);
   } catch {} // the site it came from doesn't allow reading it
-  facesSeen.set(image, found || FACE_GUESS); return found || FACE_GUESS;
+  const face = found || FACE_GUESS; facesSeen.set(image, { src, face }); return face;
 }
 
 /* The measuring itself, on plain pixels (red, green, blue, see-through, over and over). null when it doesn't look like a head and shoulders cutout. */
@@ -79,3 +79,10 @@ function faceSpots(images, words) {
     return { left, top, width, height, center: left + width / 2, bottom: top + height, chin, from: Math.min(.8, f.chin + .01), to: .97 };
   });
 }
+
+/* On the pages: tells the style sheet where the head is, for the photos that have words right beside or under them. Unmeasured photos keep the plain position. */
+if (typeof document !== 'undefined') document.addEventListener('load', e => {
+  const i = e.target; if (!i.matches?.('.pl-top > .cutout, .pl-age .cutout')) return;
+  const f = facePlace(i); i.classList.toggle('placed', f.sure);
+  if (f.sure) for (const [name, v] of [['chin', f.chin], ['wide', f.right - f.left], ['mid', (f.left + f.right) / 2]]) i.style.setProperty('--' + name, v.toFixed(3));
+}, true);
