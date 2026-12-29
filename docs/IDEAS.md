@@ -12,3 +12,6 @@
 - **Desktop layouts** with two columns on more pages.
 - Critics said fans may not know what "Savant" means and suggested "Players". Kept, because you asked for it by name.
 
+
+## House rule: breaking news posts
+Jay's call, December 29, 2026. Keep it simple and fast. The first slide is BREAKING, in all capitals, using the BREAKING template: two photos, the gold BREAKING band, who receives what, and team logos faded behind the names. No made-up headline and no extra slides unless Jay asks.
