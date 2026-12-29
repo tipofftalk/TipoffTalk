@@ -1,0 +1,5 @@
+/* Search results and the compare-any-two page */
+.find-miss { font: 19px/1.25 var(--tipoff-label); text-transform: uppercase; margin: 22px 0 6px; }
+#search-results { margin-top: 8px; }
+.result small { max-width: 44%; text-align: right; }
+@media (hover: hover) { #global-search[aria-activedescendant] ~ #search-results .result[aria-selected="true"] b { text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 5px; } }

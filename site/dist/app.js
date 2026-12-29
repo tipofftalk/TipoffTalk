@@ -202,17 +202,6 @@ function savedPage() {
 ${state.fav.length ? `<section class="block"><h2 class="mid">Teams you follow</h2></section><div class="team-grid">${state.fav.map(c => teamPanel(teamData(c))).join('')}</div>` : '<section class="block"><p class="note">Follow a team from its page and it moves to the front everywhere.</p></section>'}`;
 }
 
-function search() {
-  dialog('Search', `<input id="global-search" class="find" type="search" placeholder="Team or player" aria-label="Search teams and players"><div id="search-results"></div>`);
-  $('#global-search').focus();
-  if (!ALL_TIME.players && !ALL_TIME.failed) loadAllTime().then(() => { const i = $('#global-search'); if (i?.value) $('#search-results').innerHTML = searchResults(i.value); });
-}
-function searchResults(q) {
-  const s = plainName(q);
-  if (!s) return '';
-  const found = [...teams.filter(t => plainName(t.join(' ')).includes(s)).map(t => `<a class="result" href="#team/${t[0]}">${img(logo(t[0]))}<b>${esc(t[1])}</b></a>`), ...findPeople(q, [...SAV.currentData, ...(ALL_TIME.players || []).filter(p => !SAV.currentData.some(x => x.id === p.id))]).slice(0, 14).map(p => `<a class="result" href="#${p.all ? 'alltime' : 'savant'}/${esc(p.id)}">${img(p.head ? tilePhoto(p.head, 200) : p.oldTeam ? '' : logo(p.team))}<b>${esc(p.name)}</b><small>${esc(p.all ? p.span : p.team)}</small></a>`)];
-  return found.join('') || empty('Nothing found', 'Check the spelling.');
-}
 function dialog(title, body, style = '') { const d = $('#dialog'); d.style.cssText = style; $('#dialog-title').textContent = title; $('#dialog-body').innerHTML = body; if (!d.open) { sheetOpened(); d.showModal(); } }
 
 /* Back closes a pop-up or the menu instead of leaving the page, and going back to a page puts you where you were.
