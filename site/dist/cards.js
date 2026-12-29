@@ -86,6 +86,7 @@ function cardKit(x) {
   return k;
 }
 async function newCard(paint) {
+  if (!paint.watched) return checkedCard(paint); // card-check.js looks it over first
   await Promise.all(['900 60px "Tipoff Display"', '30px "Tipoff Label"', 'italic 900 60px "Tipoff Stamp"', '600 28px "Tipoff Text"'].map(f => document.fonts.load(f)));
   const canvas = document.createElement('canvas'); canvas.width = 1500; canvas.height = 2000;
   const x = canvas.getContext('2d'); x.scale(1500 / CARD.W, 2000 / CARD.H); x.imageSmoothingQuality = 'high'; x.fillStyle = '#000'; x.fillRect(0, 0, CARD.W, CARD.H);
