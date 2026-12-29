@@ -251,3 +251,37 @@ button.quick { width: min(46vw, 260px); padding: 0 0 0 2px; border-bottom: 3px s
 @media (min-width: 1080px) { #menu { display: flex !important; align-items: center; font-size: 19px; padding-left: 26px; } #main-nav { margin-left: auto; } .menu-open #main-nav { margin: 0; padding-inline: max(var(--side), calc(50vw - 640px)); } .menu-open #main-nav .rest { grid-template-columns: repeat(5, 1fr); } .menu-open #main-nav .rest a { font-size: 24px; } }
 img[src*="/hou.png"]:not(.dim *) { filter: brightness(0) invert(1); }
 .menu-open #main-nav { padding-top: 124px; } @media (min-width: 1080px) { .menu-open #main-nav { padding-top: 140px; } }
+/* The daily loop (habit.js). --t is how long until the moment of the tap, so a redraw never replays the motion. */
+.five-home:first-child, .waiting > .five-home, .hub > .five-home { padding-top: 104px; } .waiting + .slide, .five-home + .slide { margin-top: 64px; }
+.five, .first:has(> .slam) { overflow-x: clip; } .five-top { padding-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 14px; font: 18px/1 var(--tipoff-label); text-transform: uppercase; letter-spacing: .03em; }
+.pips { display: flex; gap: 5px; flex: 1; max-width: 150px; } .pips i { flex: 1; height: 8px; box-shadow: inset 0 0 0 2px #7d7d7d; } .pips .now { box-shadow: inset 0 0 0 2px #fff; } .pips .yes { background: var(--yes); box-shadow: none; } .pips .no { background: var(--no); box-shadow: none; }
+.versus.big.five-pick { margin-top: 24px; } .versus.big.five-pick .half { height: min(400px, 43svh); } .five-pick .half:not(.club)::after { background: linear-gradient(to top, var(--team) 14%, transparent 52%); } .five-pick + .tight { padding-top: 22px; } .five-pick .half b:empty { display: none; } .versus.big.five-pick .half .cutout { bottom: 40px; height: min(350px, 37svh); }
+.five-pick .club.half .mark { opacity: 1; left: 50%; right: auto; top: 12%; width: 84%; z-index: 1; transform: translateX(-50%); } .five-pick .club.half::after { content: none; }
+.versus.big.five-pick.shown .club .mark { width: 62%; top: 6%; }
+.five-pick .less > * { opacity: .45; } .five-pick .more { box-shadow: inset 0 9px 0 var(--yes); } .five-pick .half[aria-pressed="true"] { box-shadow: inset 0 0 0 6px #fff; } .five-pick .more[aria-pressed="true"] { box-shadow: inset 0 0 0 6px var(--yes); } .five-pick .less[aria-pressed="true"] { box-shadow: inset 0 0 0 6px var(--no); }
+.five-wait { min-height: 640px; }
+.five-list { margin-top: 26px; } .five-list li { display: grid; grid-template-columns: 58px 1fr; align-items: center; min-height: 62px; } .five-list i { font: 900 38px/1 var(--tipoff-display); text-transform: uppercase; } .five-list .yes { color: var(--yes); } .five-list .no { color: var(--no); }
+.five-list b { display: block; font: 900 31px/.95 var(--tipoff-display); text-transform: uppercase; } .five-list small { font: 15px/1.2 var(--tipoff-label); text-transform: uppercase; color: #b5b5b5; }
+.run .hl { margin-bottom: 26px; } .run .stat b { font-size: clamp(96px, 30vw, 200px); color: var(--ink); } .run .stat small { font-size: 18px; opacity: 1; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 28px; max-width: 560px; } .week i { display: block; height: 34px; box-shadow: inset 0 0 0 2px #5c5c5c; } .week .on i { background: var(--ink); box-shadow: none; } .week small { display: block; text-align: center; margin-top: 7px; font: 16px/1 var(--tipoff-label); }
+.coming { margin-top: 26px; max-width: 560px; } .coming li, .coming a { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; min-height: 52px; } .coming a { flex: 1; } .coming span { font: 19px/1.1 var(--tipoff-label); text-transform: uppercase; } .coming b { font: 900 42px/1 var(--tipoff-display); white-space: nowrap; }
+.five-home .stats + .results { margin-top: 22px; }
+.call-logos { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 22px; } .call-logos img { width: 62px; height: 62px; object-fit: contain; }
+.calls-tally { font: 900 clamp(170px, 56vw, 330px)/.8 var(--tipoff-display); letter-spacing: -.02em; transform: scaleY(1.14); transform-origin: bottom; margin-top: .2em; }
+.calls { max-width: 1360px; margin: 30px auto 0; } .calls li { position: relative; isolation: isolate; overflow: hidden; margin-bottom: 5px; } .calls a { display: grid; grid-template-columns: 74px 1fr auto; gap: 14px; align-items: center; min-height: 88px; padding: 6px var(--side); }
+.calls li::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--team); transform-origin: left; } .calls .no::before { background: #000; }
+.calls .mark { width: 74px; height: 74px; object-fit: contain; } .calls b { font: 900 40px/.9 var(--tipoff-display); text-transform: uppercase; } .calls small { display: block; font: 15px/1.2 var(--tipoff-label); margin-top: 5px; } .calls i { font: 900 52px/1 var(--tipoff-display); text-transform: uppercase; } .calls .no i { color: var(--no); }
+#sweep { position: fixed; inset: 0; z-index: 60; background: var(--team); color: var(--trim); display: grid; place-items: center; overflow: hidden; pointer-events: none; } #sweep b { font: 900 min(38vw, 300px)/.8 var(--tipoff-display); text-transform: uppercase; text-align: center; letter-spacing: -.015em; padding: 0 12px; }
+.block .make, .line a.make { border: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .five .slam, .first > .slam { animation: slam .38s cubic-bezier(.2, 1.5, .4, 1) var(--t, 0s) both; } .five-pick.shown b { animation: rise-in .42s cubic-bezier(.2, 1.4, .4, 1) var(--t, 0s) both; } .five-pick .less > * { transition: opacity .2s; }
+  .calls li::before { animation: fill .34s ease-out calc(var(--t, 0s) + var(--i) * .48s) both; } .calls i, .calls small { animation: show .2s calc(var(--t, 0s) + var(--i) * .48s + .1s) both; }
+  .bump { animation: bump .26s ease-out; } #sweep { animation: sweep 1.15s cubic-bezier(.7, 0, .2, 1) both; } #sweep b { animation: slam .4s cubic-bezier(.2, 1.5, .4, 1) .2s both; }
+  @keyframes slam { from { transform: scale(1.5, 1.7); opacity: 0; } to { transform: scaleY(1.14); opacity: 1; } }
+  @keyframes rise-in { from { transform: translateY(40px) scaleY(1.14); opacity: 0; } to { transform: scaleY(1.14); opacity: 1; } }
+  @keyframes fill { from { transform: scaleX(0); } } @keyframes show { from { opacity: 0; } } @keyframes bump { from { transform: scale(1.12, 1.28); } }
+  @keyframes sweep { 0% { transform: translateY(100%); } 28%, 68% { transform: none; } 100% { transform: translateY(-100%); } }
+}
+@media (min-width: 760px) { .versus.big.five-pick { margin-inline: auto; max-width: 1360px; } .versus.big.five-pick .half { height: min(520px, 46svh); } .versus.big.five-pick .half .cutout { height: min(480px, 44svh); bottom: 0; } .five-pick .club.half .mark { width: 46%; } .versus.big.five-pick.shown .club .mark { width: 34%; } .calls { padding: 0 var(--side); } .calls-tally { font-size: 260px; } #sweep b { font-size: 24vw; } }
+.five-pick .half:not(.club)::after, .duel-pick .half::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, var(--team) 17%, transparent 48%); }
+@media (max-width: 759px) { .versus.big.five-pick .half { height: min(350px, 38svh); } .versus.big.five-pick .half .cutout { height: min(300px, 32svh); } }

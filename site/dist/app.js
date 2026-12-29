@@ -168,10 +168,9 @@ function leadSlide() {
 function home() {
   const mine = myTeam(), order = [...teams].sort((a, b) => state.fav.includes(b[0]) - state.fav.includes(a[0]));
   return `<h1 class="sr">TipoffTalk</h1>
-${mine || leadSlide()}
+${habitHome(mine || leadSlide())}
 ${tonight()}
 ${mine ? leadSlide() : ''}
-${typeof habitHome === 'function' ? habitHome() : ''}
 ${makeSomething()}
 ${igSection()}
 <section class="block">${headline(mine ? 'All 30' : 'Your team?', { lines: 1, max: 170 })}${mine ? '' : '<p class="say">Pick one and tap Follow. This page opens on them from then on.</p>'}</section><div class="team-row" data-keep="teams">${order.map(teamPanel).join('')}</div>`;
