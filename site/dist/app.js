@@ -243,14 +243,15 @@ function setTitle() {
   if (state.page === 'team') name = teamData(state.arg)?.[1];
   else if (state.page === 'savant') name = SAV.mode === 'profile' ? two[0] || 'Savant' : SAV.mode === 'compare' && two[1] ? two.join(' vs ') : all ? 'All-timers' : 'Savant';
   else if (state.page === 'game') { const c = state.game.data?.header?.competitions?.[0], g = c && { competitions: [c] }; name = g && sides(g).length === 2 ? sides(g).map(s => teamNick(s.code) + (phase(g) === 'pre' ? '' : ' ' + s.score)).join(phase(g) === 'pre' ? ' at ' : ', ') : 'Game'; }
+  else if (state.page === 'versus') name = versusTitle();
   else if (state.page === 'play') name = PLAY_LINKS.find(l => l[0] === 'play/' + state.arg)?.[1] || 'Play';
   const title = state.page === 'home' ? 'TipoffTalk' : `${name} | TipoffTalk`; if (document.title !== title) document.title = title;
 }
 
 /* Which menu item lights up for pages that aren't in the menu. */
-const NAV_HOME = { playoffs: '#standings', swaps: '#trade', freeagents: '#trade', moves: '#trade', rookies: '#savant', awards: '#savant', injuries: '#savant', check: '#savant' };
+const NAV_HOME = { playoffs: '#standings', swaps: '#trade', freeagents: '#trade', moves: '#trade', versus: '#savant', rookies: '#savant', awards: '#savant', injuries: '#savant', check: '#savant' };
 /* Showing pages. The address after # says which page, e.g. #team/TOR */
-const pages = { home, scores: scorePage, game: gamePage, news: newsPage, savant: savantPage, standings: standingsPage, teams: teamsPage, team: teamPage, trade: tradePage, saved: savedPage, tools: toolsPage, rookies: rookiesPage, awards: awardsPage, playoffs: playoffsPage, freeagents: freeAgentsPage, check: checkPage, swaps: swapsPage, moves: movesPage, injuries: injuriesPage, play: playPage };
+const pages = { home, scores: scorePage, game: gamePage, news: newsPage, savant: savantPage, standings: standingsPage, teams: teamsPage, team: teamPage, trade: tradePage, saved: savedPage, tools: toolsPage, rookies: rookiesPage, awards: awardsPage, playoffs: playoffsPage, freeagents: freeAgentsPage, check: checkPage, swaps: swapsPage, moves: movesPage, injuries: injuriesPage, play: playPage, versus: versusPage };
 function render() {
   const typing = document.activeElement?.closest('#main') && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'date' ? { id: document.activeElement.id, value: document.activeElement.value } : null;
   const held = holdFocus(), main = $('#main'), rows = Object.fromEntries($$('[data-keep]').map(el => [el.dataset.keep, el.scrollLeft]));

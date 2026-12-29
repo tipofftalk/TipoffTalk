@@ -55,7 +55,7 @@ async function loadAllTime() {
   ALL_TIME.loading = true;
   try { const r = await fetch('data/alltime.json'); if (!r.ok) throw new Error(r.status); ALL_TIME.raw = await r.json(); buildAllTime(); ALL_TIME.failed = false; } catch { ALL_TIME.failed = true; if (SAV.year === 'all') SAV.status = 'error'; }
   ALL_TIME.loading = false;
-  if (['savant', 'play'].includes(state.page)) render();
+  if (['savant', 'play', 'versus'].includes(state.page)) render();
 }
 /* Greats most fans call by their first name. */
 const FIRST_NAMES = ['LeBron James', 'Magic Johnson', 'Kobe Bryant', 'Luka Doncic', 'Giannis Antetokounmpo'];

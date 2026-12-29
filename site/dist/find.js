@@ -36,7 +36,8 @@ const FIND_PAGES = [
   ['versus', 'Compare any two', 'compare, compare players, vs, versus, head to head, comparison, player comparison, same age'],
   ['swaps', 'Whose money matches', 'swaps, whose money matches, salary match, salary matching, trade matches, trade finder'],
   ['moves', 'Latest trades', 'latest trades, recent trades, moves, transactions, signings, signed, trade news, trade tracker'],
-  ['teams', 'All 30 teams', 'teams, all teams, team list, draft picks, future picks, picks, draft, rosters, payrolls'],
+  ['teams', 'All 30 teams', 'teams, all teams, team list, rosters, payrolls'],
+  ['teams', 'Draft picks by team', 'draft picks, future picks, picks, draft, first round picks'],
   ['play/who', 'Who is that?', 'who is that, guess the player, mystery player, guessing game'],
   ['play/picks', 'Call it', 'call it, pick winners, pickem, predictions, my picks'],
   ['play/duel', 'Who has more?', 'who has more, higher or lower'],
@@ -50,7 +51,7 @@ const FIND_TOPICS = [
   [/\b(contracts?|salary|salaries|payroll|cap( (space|hit|sheet))?|luxury tax|tax|money|(get|gets|getting) paid|paid|makes?|earns?|free agents?|free agency|extension)\b/, ['career', 'Contract'], ['money', 'Money']],
   [/\b((future |draft |first round |1st round )?picks|draft( capital)?|first rounders?|firsts)\b/, null, ['picks', 'Draft picks']],
   [/\b(trade (value|machine|ideas?|rumou?rs)|trades?|traded|trading|swaps?)\b/, ['swaps', 'Whose money matches'], ['trade', 'Trade machine']],
-  [/\b(injury( report| update| status)?|injuries|injured|hurt|out|status)\b/, ['', 'Player page'], ['', 'Injuries']],
+  [/\b((injury( report| update| status)?|injuries|injured|hurt|out|playing|status)( tonight| today)?)\b/, ['', 'Player page'], ['', 'Injuries']],
   [/\b(game ?logs?|logs?|all games)\b/, ['logs', 'Game log'], ['season', 'Schedule']],
   [/\b((his )?last ?(\d+|five|ten|night|few|game)( games?)?|form|recent( games)?|lately|splits?|home and away)\b/, ['form', 'Last 5'], ['', 'Last five']],
   [/\b(shot ?charts?|shots|shooting( chart)?|zones?|shot map)\b/, ['shots', 'Shot chart'], ['season', 'Ranks']],
@@ -98,7 +99,7 @@ function findIndex() {
   // Two hot games don't outrank a star.
   for (const p of now) { const e = add(p.id, p.name, { cur: p }); e.fame = Math.max(e.fame, (p.ppg || 0) * (p.gp >= 10 || leaguePlayer(p.name)?.salary >= 1e7 ? 1 : .3)); }
   for (const [code, t] of Object.entries(LEAGUE?.teams || {})) for (const p of t.players) if (!names.has(playerKey(p.name))) add('team-' + p.id, p.name, { bench: code });
-  const team = teams.map(t => ({ kind: 'team', code: t[0], name: t[1], exact: [t[0].toLowerCase(), ...(TEAM_CODES[t[0]] || '').split(' ')].filter(Boolean), phrases: [...new Set([t[1], teamNick(t[0]), t[1].replace(new RegExp(` ${teamNick(t[0])}$`), ''), ...(TEAM_ALSO[t[0]] || [])].map(findText))], fame: 50 }));
+  const team = teams.map(t => ({ kind: 'team', code: t[0], name: t[1], exact: [t[0].toLowerCase(), ...(TEAM_CODES[t[0]] || '').split(' ')].filter(Boolean), phrases: [...new Set([t[1], teamNick(t[0]), t[1].replace(new RegExp(` ${teamNick(t[0])}$`), ''), ...(TEAM_ALSO[t[0]] || [])].map(findText))], fame: t[0] === 'LAC' ? 49 : 50 }));
   const page = FIND_PAGES.map(([id, name, l]) => ({ kind: 'page', id, name, phrases: [findText(name), ...l.split(', ')], fame: 40 }));
   return (findCache = { now, past, league: LEAGUE, players: [...by.values()], teams: team, pages: page });
 }
@@ -190,7 +191,7 @@ function findResults(typed) {
 /* Nothing matched, so offer the three names spelled most like it. */
 function closest(q) {
   const s = squash(bare(q) || q); if (s.length < 4) return [];
-  const ix = findIndex(), max = Math.ceil(s.length / 3), far = e => Math.min(...(e.kind === 'player' ? [e.joined, ...e.parts.filter(x => x.length > 3)] : e.phrases.map(squash)).map(x => lettersApart(s, x, max)));
+  const ix = findIndex(), max = Math.ceil(s.length / 4), far = e => Math.min(...(e.kind === 'player' ? [e.joined, ...e.parts.filter(x => x.length > 3)] : e.phrases.map(squash)).map(x => lettersApart(s, x, max)));
   return [...ix.teams, ...ix.players].map(e => [far(e), e]).filter(x => x[0] <= max).sort((a, b) => a[0] - b[0] || b[1].fame - a[1].fame).slice(0, 3).map(x => asResult(x[1]));
 }
 
