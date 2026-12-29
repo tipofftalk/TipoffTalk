@@ -128,12 +128,6 @@ function statSlide(p, { kicker, href = `#savant/${p.id}`, tag = 'h2', make = ['f
 <div class="mega"><b>${savFmt(p.ppg)}</b><small>Points<br>a game</small></div><div class="stats">${bigStat(savFmt(p.rpg), 'Rebounds')}${bigStat(savFmt(p.apg), 'Assists')}${Number.isFinite(p.ts) || !p.all ? bigStat(savFmt(p.ts, true), 'True shooting') : bigStat(savFmt(p.fgPct, true), 'Field goals')}</div>${make ? `<p class="line">${makeButton(...make)}${more}${more ? shareButton() : ''}</p>` : ''}</div></section>`;
 }
 
-function featuredTrade() {
-  const t = FEATURED_TRADE;
-  const age = t && (Date.now() - Date.parse(t.date)) / 864e5;
-  if (!t || age > 30) return '';
-  return `<section class="block trade-story">${tradePoster({ band: age < 3 ? t.band : 'BIG TRADE', credit: t.date, photos: t.photos, gets: t.gets })}<p class="line"><a href="#trade">Make your own trade</a><a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">Source: ${esc(t.source)}</a></p></section>`;
-}
 function bestSlide() {
   const p = state.best;
   if (!p) return '';
@@ -154,7 +148,7 @@ function myTeam() {
   return `<section class="slide star mine" style="${teamStyle(code)}">${img(logo(code), 'crest')}${star ? cutout(star) : ''}<i class="rise"></i><div class="copy"><p class="kicker">Your team${s ? `. ${esc(s.overall)}, ${ordinal(Number(s.playoffSeed))} in the ${teamData(code)[2]}` : ''}</p><a href="#team/${code}">${headline(esc(nick), { lines: 1, max: 200 })}</a>
 ${last ? `<div class="mega score"><b>${me(last).score}-${them(last).score}</b></div><p class="line"><a href="#game/${esc(last.id)}">${me(last).won ? 'Beat' : 'Lost to'} the ${esc(teamNick(them(last).code))} ${ago === 0 ? 'today' : ago === 1 ? 'last night' : esc(dayName(localDate(new Date(last.date)), ago < 7 ? undefined : { month: 'short', day: 'numeric' }))}</a></p>` : page?.games === undefined ? '<p class="say">Loading their last game.</p>' : ''}</div></section>
 <div style="${teamStyle(code)}">${next && !state.today?.includes(next) ? `<section class="block">${headline(phase(next) === 'in' ? 'On right now' : localDate(new Date(next.date)) === gameDay() ? 'Tonight' : `Next: ${esc(dayName(localDate(new Date(next.date)), Date.parse(next.date) - Date.now() < 6 * 864e5 ? undefined : { month: 'short', day: 'numeric' }))}`, { lines: 1, max: 260 })}${versus(next, true)}</section>` : ''}
-${outs.length ? `<section class="block"><h2 class="mid">Who is out</h2>${hurtList(outs.slice(0, 3))}${outs.length > 3 ? `<p class="line"><a href="#team/${code}">See all ${outs.length}</a></p>` : ''}</section>` : ''}</div>`;
+${outs.length ? `<section class="block"><h2 class="mid">${outTitle(outs)}</h2>${hurtList(outs.slice(0, 3))}${outs.length > 3 ? `<p class="line"><a href="#team/${code}">See all ${outs.length}</a></p>` : ''}</section>` : ''}</div>`;
 }
 
 /* The top of the home page: your pinned lead from featured.js, or the best game of the last finished night. */
@@ -240,7 +234,7 @@ function holdFocus() {
   const same = el.id ? '#' + CSS.escape(el.id) : el.tagName + [...el.attributes].filter(a => a.name === 'href' || a.name.startsWith('data-')).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
   return same === el.tagName ? null : () => $('#main').querySelector(same)?.focus({ preventScroll: true });
 }
-const PAGE_NAMES = { trade: 'Trade machine', news: 'NBA news', rookies: 'Rookie race', awards: '65-game watch', playoffs: 'Playoff picture', freeagents: 'Free agents', check: 'Stat check', swaps: 'Whose money matches', moves: 'Latest trades', injuries: 'Who is hurt', tools: 'More' };
+const PAGE_NAMES = { trade: 'Trade machine', news: 'NBA news', rookies: 'Rookie race', awards: '65-game watch', playoffs: 'Playoff picture', freeagents: 'Free agents', check: 'Stat check', swaps: 'Whose money matches', moves: 'Latest trades', injuries: "Who's out", tools: 'More' };
 function setTitle() {
   const all = SAV.year === 'all', two = [SAV.player, SAV.opponent].map(id => savPlayer(id)?.name);
   let name = PAGE_NAMES[state.page] || state.page[0].toUpperCase() + state.page.slice(1);
