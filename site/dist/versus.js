@@ -111,10 +111,10 @@ function versusTeam(p, s) {
 function versusPanel(now, i) {
   const p = now.pair[i], s = now.lines?.[i], box = `vs-find-${i}`;
   if (!p) return `<label class="vs-man empty" for="${box}"><b>${now.lost[i] ? "We don't have him" : now.waiting && now.ask.ids[i] ? 'Loading' : 'Pick a player'}</b></label>`;
-  const season = now.mode !== 'career' && s, look = versusTeam(p, season || null), games = s ? `${s.gamesPlayed.toLocaleString('en-US')} ${s.gamesPlayed === 1 ? 'game' : 'games'}${season && s.year === NOW_YEAR ? ' so far' : ''}` : '';
+  const season = now.mode !== 'career' && s, look = versusTeam(p, season || null), dressed = eraPlayer(season ? p.cur || p.all : p.all || p.cur, season || undefined), games = s ? `${s.gamesPlayed.toLocaleString('en-US')} ${s.gamesPlayed === 1 ? 'game' : 'games'}${season && s.year === NOW_YEAR ? ' so far' : ''}` : '';
   const big = !s ? '' : now.mode === 'age' ? `Age ${s.age}` : season ? s.label : p.all?.span || `${now.seasons[i][0].year - 1} to now`;
   const small = !s ? '' : [now.mode === 'age' ? s.label : season && s.age ? `Age ${s.age}` : '', look.nick, games].filter(Boolean).join(', ');
-  return `<a class="vs-man" href="${playerHref(p)}" style="${teamStyle(look.colors)}">${cutout(p.cur || p.all)}<span><b class="${/\S{12}/.test(p.name) ? 'long' : ''}">${esc(p.name)}</b>${big ? `<em>${esc(big)}</em><small>${esc(small)}</small>` : ''}</span></a>`;
+  return `<a class="vs-man" href="${playerHref(p)}" style="${teamStyle(look.colors)}">${season || p.all ? (dressed.photo ? img(dressed.photo, 'cutout', p.name) : `<i class="vs-nick">${esc(look.nick)}</i>`) : cutout(p.cur)}<span><b class="${/\S{12}/.test(p.name) ? 'long' : ''}">${esc(p.name)}</b>${big ? `<em>${esc(big)}</em><small>${esc(small)}</small>` : ''}</span></a>`;
 }
 const versusFind = (now, i) => `<div class="sav-searchbar"><input class="find" type="search" id="vs-find-${i}" data-vs-find="${i}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="${now.pair[i] ? 'Change' : 'Type a name'}" aria-label="${now.pair[i] ? `Change ${esc(now.pair[i].name)}` : `Player ${i + 1}`}"><div class="sav-suggestions" hidden></div></div>`;
 

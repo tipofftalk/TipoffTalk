@@ -34,7 +34,7 @@ test('game log rows open the game, whole numbers for one game, one decimal per 3
 test("who's out: the site's injury list, biggest scorers first, rest is called rest", () => {
   run(`SAV.currentData = [{ id: '1', name: 'Scottie Barnes', team: 'TOR', gp: 25, ppg: 28.1 }, { id: '2', name: 'Kawhi Leonard', team: 'TOR', gp: 20, ppg: 19.5 }]; TOOL.injuries = [['Kawhi Leonard', 'out', 'Out', 'Rest'], ['Jamison Battle', 'maybe', 'Questionable', 'Ankle'], ['Scottie Barnes', 'out', 'Out', 'Knee']].map(([name, kind, label, part]) => ({ code: 'TOR', name, kind, label, part }));`);
   const html = run("whosOut(['NO', 'TOR'])"), text = html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
-  assert.match(text, /Who's out\|.*Pelicans\|Nobody is out\.\|.*Raptors\|Scottie Barnes\|Out\|28\.1 points a game\. Knee\|Kawhi Leonard\|Out\|19\.5 points a game\. Rest\|Might not play\|Jamison Battle\|Questionable\|Ankle/);
+  assert.match(text, /Who's out\|.*Pelicans\|Nobody is out\.\|.*Raptors\|Scottie Barnes\|Out\|28\.1 points a game\. Knee\|Kawhi Leonard\|Out\|19\.5 points a game\. Rest\|Day-to-day\|Jamison Battle\|Questionable\|Ankle/);
   assert.doesNotMatch(text, /hurt/i);
   assert.match(run("TOOL.injuries = null, TOOL.hurtError = true, whosOut(['NO', 'TOR'])"), /isn't answering/);
 });

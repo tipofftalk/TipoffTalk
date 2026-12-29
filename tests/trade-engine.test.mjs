@@ -287,3 +287,79 @@ test('picks nobody owns any more are gone, and picks two teams claim are flagged
   const seen = {};
   for (const [c, t] of Object.entries(DEC28.teams)) for (const p of t.picks) if (/^[A-Z]{3} \(Unprotected\)$/.test(p.desc) && !p.doubt) { const k = p.year + '-' + p.round + p.desc; assert.ok(!seen[k], `${k}: ${seen[k]} and ${c}`); seen[k] = c; }
 });
+
+/* Thirty-six more, aimed at what the seventy barely touch. The answers were worked out from the CBA before the engine saw them. */
+const more = JSON.parse(read('./fixtures/more-trades.json'));
+const runMore = t => {
+  const at = ([c, y, r, d]) => { const p = DEC28.teams[c].picks.find(p => p.year === y && p.round === r && p.desc.startsWith(d)); assert.ok(p, `no pick ${c} ${y}`); return p.id; };
+  return trade(structuredClone(DEC28), t.deals.map(([a, b, ...x]) => [a, b, ...x.map(m => (m.pick ? { pick: at(m.pick) } : m.swap ? { swap: at([...m.swap, 1, '']) } : m))]), t.date);
+};
+for (const t of more) test(`36 more trades, #${t.n}: ${t.title}`, () => {
+  const r = runMore(t); assert.equal(r.verdict, t.want, `${t.why} (${t.rule}) We said: ${words(r)}`);
+  if (t.says) assert.match(words(r), new RegExp(t.says));
+});
+test('bonuses for the players in the source are read by name, even when two lists spell it differently', () => {
+  const feed = { players: [{ name: 'Nic Claxton', nba_id: 1, pos: 'C', age: 27, s26: 23e6, fills: [] }, { name: 'Kicker', nba_id: 2, s26: 10e6, s27: 10e6, tr: { kicker: .1 }, ng: [false, true], gtd: [null, 5e6], fills: [], min_exc: true }], unlikely_incentives: [{ name: 'Nicolas Claxton', pos: 'C', age: 27, s26: 542896 }, { name: 'Someone Else', s26: '' }], cap_space: 1, hard_cap: '2nd Apron' };
+  const names = Object.values(DEC28.teams).map(t => t.name), all = v => Object.fromEntries(names.map(n => [n, v]));
+  const L = buildLeague({ teams: all(feed), summary: all({ apron_total: [1e8], tax_total: [1e8] }), draft: {}, exceptions: { as_of: 'x', tpes: [], teams: [] } }), [a, b] = L.teams.TOR.players;
+  assert.equal(a.unlikely, 542896); assert.equal(a.minimum, undefined); assert.equal(b.minimum, true); assert.deepEqual(b.sure.slice(0, 2), [1, .5]); assert.equal(L.teams.TOR.usedTax, undefined);
+  for (const [c, t] of Object.entries(DEC28.teams)) assert.ok(Math.abs(t.players.reduce((n, p) => n + (p.unlikely || 0), 0) - (t.apron - t.tax)) <= 1, c);
+  assert.deepEqual(Object.keys(DEC28.teams).filter(c => DEC28.teams[c].usedTax), ['GS', 'MIN', 'PHX']);
+});
+test('the season our source leaves off a rookie extension is only filled in when it is certain', () => {
+  const seasons = n => JSON.parse(JSON.stringify(ctx.contractSeasons(find(DEC28, n)))), total = c => c.years.reduce((n, y) => n + y.salary, 0);
+  // The average of all six seasons is what the source says he counts for, so six times that is the real total.
+  for (const [n, last] of [['Amen Thompson', 47337931], ['Ausar Thompson', 35275862], ['Cason Wallace', 30724138], ['Brandin Podziemski', 25034482], ['Keyonte George', 33296296]]) {
+    const c = seasons(n); assert.equal(c.more, false, n); assert.equal(c.years.length, 6); assert.ok(Math.abs(c.years[5].salary - last) <= 1, `${n} ${c.years[5].salary}`); assert.ok(Math.abs(total(c) / 6 - find(DEC28, n).countsIn) < 1);
+  }
+  // Wembanyama's and Miller's are a share of a salary cap that isn't set, so their average can't be turned back into a season.
+  for (const n of ['Victor Wembanyama', 'Brandon Miller']) { const c = seasons(n); assert.equal(c.more, true, n); assert.equal(c.years.length, 5); }
+  // Five seasons is the most anyone else can have, and an option is always the last one.
+  for (const n of ['Jalen Duren', 'Shai Gilgeous-Alexander', 'Donovan Mitchell', 'Christian Braun', 'Stephen Curry']) assert.equal(seasons(n).more, false, n);
+  assert.equal(ctx.contractSeasons({ yos: 8, years: [1, 2, 3, 4, 5], options: [] }).more, true);
+});
+test('trade bonuses use every season he is owed, spread by how much of each is guaranteed (VII, 3(b)(2))', () => {
+  const up = n => ctx.bonusUpTo(find(DEC28, n), DEC28.rules, '2026-12-28');
+  assert.ok(Math.abs(up('Amen Thompson') - 3589490) < 200, up('Amen Thompson')); assert.ok(Math.abs(up('Jakob Poeltl') - 1504900) < 200, up('Jakob Poeltl')); assert.ok(Math.abs(up('Jordan Miller') - 245600) < 100, up('Jordan Miller'));
+});
+
+/* "Whose money matches" */
+const swapBox = vm.createContext({ DEC28, structuredClone }), DAY = '2026-12-28';
+vm.runInContext(`${read('../site/dist/trade-engine.js')}
+  const LEAGUE = structuredClone(DEC28), TOOL = { two: false }, localDate = () => '${DAY}', statsOf = () => null;
+  const owned = new Map(Object.entries(LEAGUE.teams).flatMap(([team, t]) => t.players.map(p => [p.name, { ...p, team }]))), leaguePlayer = n => owned.get(n);
+  ${read('../site/dist/tools.js').match(/function swapSearch[\s\S]+?\n}\n/)[0]}`, swapBox);
+const everyone = Object.entries(DEC28.teams).flatMap(([team, t]) => t.players.filter(p => !p.twoWay && p.salary).map(p => ({ ...p, team })));
+const offers = (p, two = false) => { swapBox.who = p.name; const r = vm.runInContext(`TOOL.two = ${two}; swapSearch(who)`, swapBox); return [...r.works, ...r.maybe]; };
+test('whose money matches never sends anyone back to a team that traded him away, for any player in the league', () => {
+  // Checked against each player's own list, not by asking the engine again.
+  const barred = new Map(everyone.map(p => [p.id, (p.notTo || []).filter(x => x.until >= DAY).map(x => x.team)])); assert.ok([...barred.values()].filter(x => x.length).length > 50);
+  let shown = 0, slowest = 0;
+  for (const p of everyone) {
+    const start = performance.now(), list = offers(p); slowest = Math.max(slowest, performance.now() - start); shown += list.length;
+    for (const s of list) { assert.ok(!barred.get(p.id).includes(s.to), `${p.name} back to ${s.to}`); for (const q of s.back) assert.ok(!barred.get(q.id).includes(p.team), `${q.name} back to ${p.team} for ${p.name}`); }
+  }
+  assert.ok(shown > 10000, String(shown)); assert.ok(slowest < 1000, `${slowest}ms`);
+});
+test('two for one: no trade-backs either, still quick, and big teams with exceptions are not skipped', () => {
+  for (const n of ['Julius Randle', 'Giannis Antetokounmpo', 'Luguentz Dort', 'Zach Collins']) {
+    const p = everyone.find(x => x.name === n), start = performance.now(), list = offers(p, true); assert.ok(performance.now() - start < 1000);
+    for (const s of list) { assert.ok(!p.notTo?.some(x => x.team === s.to)); for (const q of s.back) assert.ok(!q.notTo?.some(x => x.team === p.team)); }
+  }
+  const small = everyone.filter(p => p.salary < 6e6 && !(p.until > DAY)), past = p => offers(p, true).some(s => s.back[0].salary + s.back[1].salary >= p.salary * 2 + 1e7); assert.ok(small.some(past));
+});
+test('whose money matches shows exactly what the trade machine allows', () => {
+  for (const n of ['Julius Randle', 'C.J. McCollum', 'Austin Reaves']) {
+    const p = everyone.find(x => x.name === n), got = offers(p).map(s => s.back[0].id).sort();
+    const want = everyone.filter(q => q.team !== p.team && ['works', 'check'].includes(ctx.checkTrade(DEC28, { date: DAY, teams: [p.team, q.team], moves: [{ player: p.id, from: p.team, to: q.team }, { player: q.id, from: q.team, to: p.team }] }).verdict)).map(q => q.id).sort();
+    assert.deepEqual(JSON.parse(JSON.stringify(got)), want, n);
+  }
+});
+test('the contract graphic never prints a total when a season is missing', () => {
+  vm.runInContext(`const NOW_YEAR = 2027, cardPlayer = a => ({ name: a.id }), needRows = l => { if (!l.length) throw Error('none'); return l; }, millions = v => '$' + (v / 1e6).toFixed(1) + 'M', playerSet = () => [], HEADS = { contract: (p, l) => ['through ' + (l.at(-1)[0] + 1)] }, pickHead = (a, l, plain) => ({ head: l[0] || plain }), playerCard = (p, x) => x;
+    const CONTRACT = { ${read('../site/dist/graphics.js').match(/ {2}contract\(a\) \{[\s\S]+?\n {2}\},/)[0]} };`, swapBox);
+  const card = n => { swapBox.who = n; return JSON.parse(vm.runInContext('JSON.stringify(CONTRACT.contract({ id: who }).paint)', swapBox)); };
+  const wemby = card('Victor Wembanyama'); assert.doesNotMatch(JSON.stringify(wemby), /total|years|through/); assert.match(wemby.sub, /aren't listed/); assert.deepEqual(wemby.rows.flat().map(c => c[0]), ['$16.9M', '$43.5M', '$47.0M', '$50.5M', '$53.9M']);
+  const amen = card('Amen Thompson'); assert.equal(amen.title, 'through 2032'); assert.deepEqual(amen.rows[0], [['$220.3M', 'total'], [6, 'years']]); assert.equal(amen.rows.slice(1).flat().length, 6);
+  assert.deepEqual(card('Giannis Antetokounmpo').rows[0][0], ['$121.2M', 'total, if he stays']); assert.equal(card('C.J. McCollum').rows.length, 1);
+});

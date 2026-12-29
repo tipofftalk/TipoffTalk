@@ -42,6 +42,11 @@ async function deskPosts() {
   const next = (state.today || []).filter(g => phase(g) === 'pre'), wins = g => sides(g).reduce((n, s) => n + (Number(String(s.record || '').split('-')[0]) || 0), 0), big = next.sort((a, b) => wins(b) - wins(a))[0];
   if (big) { const [a, h] = sides(big), out2 = [a, h].flatMap(s => hurtOn(s.code).filter(r => r.kind === 'out' && (statsOf(r.name)?.ppg || 0) >= 15).map(r => r.name)); out.push({ why: 'Tonight', kind: 'game', args: { id: big.id }, caption: `${teamShort(a.code)} at ${teamShort(h.code)}, ${cardLabel(big)}.\n\n${out2.length ? `Out: ${out2.join(', ')}.\n\n` : ''}Who you got?` }); }
 
+  // Someone who should pass a name or a round number tonight.
+  if (!ALL_TIME.players && !ALL_TIME.failed) await loadAllTime();
+  const due = boardChases().find(c => c.games === 1 && !['out'].includes(hurtOf(c.p.name)?.kind) && next.some(g => sides(g).some(s => s.code === c.p.team)));
+  if (due) out.push({ why: 'Could happen tonight', kind: 'board', args: { view: 'chases' }, caption: `${due.p.name} needs ${due.need} ${due.need === 1 ? due.word.replace(/s$/, '') : due.word} ${chaseLine(due)}.\n\nHe has ${due.total.toLocaleString('en-US')}.` });
+
   // 5. A second game story, when last night had two good ones.
   if (told[1]?.tell.strength >= 60) { const r = told[1]; out.push({ why: 'Another one from last night', kind: 'flow', args: { id: r.g.id }, caption: `${r.tell.head.join(' ')}\n\n${r.tell.line}` }); }
   return { day: night.day, posts: out };

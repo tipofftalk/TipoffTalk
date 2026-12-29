@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const read = f => readFileSync(new URL('../site/dist/' + f, import.meta.url), 'utf8');
 const noop = () => {};
 const ctx = vm.createContext({ document: { addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], fonts: { ready: { then: noop } } }, addEventListener: noop, requestAnimationFrame: noop, localStorage: { getItem: () => null, setItem: noop }, Intl, URL, console, state: { page: '' }, location: {} });
-for (const f of ['core.js', 'minimums.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'box.js', 'game.js', 'player.js', 'form.js', 'claims.js', 'tools.js', 'team.js', 'play.js']) vm.runInContext(read(f), ctx);
+for (const f of ['core.js', 'eras.js', 'minimums.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'box.js', 'game.js', 'player.js', 'form.js', 'headlines.js', 'candidates.js', 'claims.js', 'tools.js', 'team.js', 'play.js', 'board.js']) vm.runInContext(read(f), ctx);
 const run = code => vm.runInContext(code, ctx);
 const plain = x => JSON.parse(JSON.stringify(x));
 
@@ -128,7 +128,7 @@ test('the trend compares the latest games with the ones before them, using total
 });
 
 test('every "Make a graphic" button opens a graphic that exists', () => {
-  const files = ['app.js', 'box.js', 'game.js', 'player.js', 'form.js', 'savant.js', 'trade.js', 'tools.js', 'team.js', 'play.js', 'graphics.js'], used = new Set();
+  const files = ['app.js', 'box.js', 'game.js', 'player.js', 'form.js', 'savant.js', 'trade.js', 'tools.js', 'team.js', 'play.js', 'graphics.js', 'versus.js', 'board.js'], used = new Set();
   for (const f of files) for (const m of read(f).matchAll(/(?:makeButton\('|data-make="|make:\['|make = \['|\[\[?')([a-z]+)'?(?:"|'|\)|,)/g)) if (!/^\[/.test(m[0]) || f === 'graphics.js' && /^\[\[?'[a-z]+',$/.test(m[0]) && read(f).includes(`['${m[1]}', {`)) used.add(m[1]);
   vm.runInContext(read('cards.js') + read('graphics.js'), ctx);
   const made = new Set(plain(run('Object.keys(GRAPHICS)')));
@@ -245,4 +245,64 @@ test('stat check says so when it cannot tell', () => {
   ]) assert.match(fan(t).problem || '', why, t);
   ctx.crowd = [...ctx.players, P('DeAndre Jordan', 3.2), P('Michael Porter Jr.', 18), P('Jordan Poole', 15)];
   assert.match(run("readClaim('Michael Jordan averages 3 points', crowd, CLAIM_NICKS).problem"), /couldn't find|Which one/); assert.match(run("readClaim('Jordan averages 3 points', crowd, CLAIM_NICKS).problem"), /DeAndre Jordan, Jordan Poole/);
+});
+
+/* Games per team checked against each player's Basketball-Reference page. */
+const espnRow = (year, teamId, teamSlug, gp) => ({ season: { year }, teamId, teamSlug, stats: [String(gp), '20'] }), espnCareer = rows => ({ categories: [{ name: 'averages', names: ['gamesPlayed', 'avgPoints'], statistics: rows.map(r => espnRow(...r)) }] });
+const teamIn = (rows, year) => { ctx.d = espnCareer(rows); return run(`seasonTeam({ seasons: careerSeasons(d, '1/1/1990') }, ${year})`); };
+test('every season shows the team he played for that season', () => {
+  assert.equal(teamIn([[2020, '6', 'dallas-mavericks', 61], [2027, '13', 'los-angeles-lakers', 25]], 2020), 'DAL');
+  assert.equal(teamIn([[2005, '5', 'cleveland-cavaliers', 80], [2027, '20', 'philadelphia-76ers', 24]], 2005), 'CLE');
+  const kd = [[2008, '25', 'seattle-supersonics', 80], [2009, '25', 'oklahoma-city-thunder', 74], [2027, '10', 'houston-rockets', 31]];
+  assert.equal(teamIn(kd, 2009), 'OKC'); assert.equal(teamIn(kd, 2008), 'OKC'); assert.equal(teamIn(kd, 2015), '');
+  assert.equal(run(`eraLook('OKC', 2008).name`), 'Seattle SuperSonics'); assert.equal(run(`eraLook('OKC', 2009).name`), 'Oklahoma City Thunder');
+});
+test('a traded player gets the team he played most games for', () => {
+  for (const [who, want, year, ...rows] of [['Harden', 'BKN', 2021, ['10', 'houston-rockets', 8], ['17', 'brooklyn-nets', 36]], ['Anthony', 'DEN', 2011, ['7', 'denver-nuggets', 50], ['18', 'new-york-knicks', 27]], ['Kidd', 'BKN', 2008, ['17', 'new-jersey-nets', 51], ['6', 'dallas-mavericks', 29]], ['Rasheed Wallace', 'POR', 2004, ['22', 'portland-trail-blazers', 45], ['1', 'atlanta-hawks', 1], ['8', 'detroit-pistons', 22]], ['Gasol', 'MEM', 2008, ['29', 'memphis-grizzlies', 39], ['13', 'los-angeles-lakers', 27]], ['Durant', 'BKN', 2023, ['17', 'brooklyn-nets', 39], ['21', 'phoenix-suns', 8]]])
+    assert.equal(teamIn([...rows.map(r => [year, ...r]), [year, undefined, 'Totals', 99]], year), want, who);
+  assert.equal(teamIn([[2020, undefined, 'Totals', 60]], 2020), '', 'a combined row alone names no team');
+});
+test('teams have the name and colours of the year, and no logo from another era', () => {
+  for (const [team, year, name] of [['BKN', 2012, 'New Jersey Nets'], ['BKN', 2013, 'Brooklyn Nets'], ['MEM', 2001, 'Vancouver Grizzlies'], ['CHA', 2014, 'Charlotte Bobcats'], ['CHA', 1995, 'Charlotte Hornets'], ['WSH', 1997, 'Washington Bullets'], ['LAC', 1976, 'Buffalo Braves'], ['LAC', 1984, 'San Diego Clippers'], ['SAC', 1985, 'Kansas City Kings'], ['NO', 2005, 'New Orleans Hornets'], ['NO', 2007, 'New Orleans/Oklahoma City Hornets'], ['UTAH', 1979, 'New Orleans Jazz'], ['CHA', 2004, ''], ['NO', 1999, ''], ['', 2020, '']]) assert.equal(run(`eraLook('${team}', ${year}).name`), name, `${team} ${year}`);
+  const sea = plain(run(`eraLook('OKC', 2008)`)); assert.equal(sea.nick, 'Sonics'); assert.equal(sea.logo, ''); assert.notEqual(run(`TEAM_COLORS['${sea.colors}'][0]`), run('TEAM_COLORS.OKC[0]'));
+  assert.equal(run(`teamStyle(eraLook('', 2020).colors)`), '--team:#000000;--trim:#ffffff;--ink:#ffffff');
+  for (const code of run('teams.map(t => t[0])')) { const l = plain(run(`eraLook('${code}', 2027)`)); assert.equal(l.colors, code); assert.equal(l.name, run(`teamData('${code}')[1]`)); assert.ok(l.logo, code); }
+});
+test('old colours can be read: words on the panel, and the colour on black', () => {
+  const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [.2126, .7152, .0722][i], 0), ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+  for (const [k, [base, trim, ink]] of Object.entries(plain(run('TEAM_COLORS'))).filter(([k]) => /\d/.test(k))) { assert.ok(ratio(base, '#ffffff') >= 4.5, k + ' white'); assert.ok(ratio(base, trim) >= 3.5, k + ' trim'); assert.ok(ratio('#000000', ink) >= 4.5, k + ' ink'); }
+});
+test('the team he is known for, for careers and legends', () => {
+  ctx.raw = JSON.parse(read('data/alltime.json')); const old = run('ALL_TIME.raw'); run('ALL_TIME.raw = raw');
+  const known = name => { ctx.id = ctx.raw.players.find(p => p.name === name).id; return plain(run('careerTeam({ id, all: true })')); };
+  assert.equal(known('LeBron James').team, 'CLE'); assert.equal(known('Michael Jordan').team, 'CHI'); assert.equal(known('Gary Payton').nick, 'Sonics'); assert.equal(known('Allen Iverson').team, 'PHI');
+  for (const r of ctx.raw.players) { ctx.id = r.id; assert.ok(run('careerTeam({ id, all: true })').team, r.name); }
+  ctx.old = old; run('ALL_TIME.raw = old');
+  assert.equal(run(`legendTeam('wkareemabduljabbar', 1975)`), 'MIL'); assert.equal(run(`legendTeam('wkareemabduljabbar', 1976)`), 'LAL'); assert.equal(run(`legendTeam('wjuliuserving', 1975)`), ''); assert.equal(run(`legendTeam('nobody', 1975)`), '');
+});
+test('old photos: only the right jersey, and only for teams with the same name', () => {
+  assert.equal(run(`seasonPhoto(2544, 'CLE', 2005)`), '/api/headshot?id=2544&team=CLE&year=2005');
+  for (const no of [`201142, 'OKC', 2008`, `893, 'WSH', 2002`, `467, 'BKN', 2005`, `0, 'DAL', 2020`, `1629029, '', 2020`]) assert.equal(run(`seasonPhoto(${no})`), '', no);
+  assert.equal(run(`seasonPhoto(893, 'CHI', 1996)`), '/api/headshot?id=893');
+});
+
+/* The Board and "why it matters": counted lines only. */
+const night = (id, pts, more = {}) => ({ id: String(id), played: true, pts, reb: 4, ast: 4, stl: 0, blk: 0, thm: 0, ...more });
+test('live streaks skip games he sat out and stop at the first miss', () => {
+  ctx.rows = [night(9, 31), { id: '8', played: false, pts: NaN }, night(7, 30), night(6, 44), night(5, 29), night(4, 35)];
+  const r = plain(run('bestRunOf(rows)')); assert.equal(r.n, 3); assert.equal(r.label, '30-point games');
+  ctx.rows = [night(9, 19), night(8, 40)]; assert.equal(run('bestRunOf(rows)'), null);
+});
+test('chases add this season to the file once, and never when the file has moved on', () => {
+  const t = pts => [900, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, pts], raw = through => ({ through, players: [{ id: 'old', name: 'Old Man', first: 1990, last: 2005, t: t(20050) }, { id: 'now', name: 'New Man', first: 2015, last: 2027, t: t(19500) }] });
+  ctx.raw = raw('2025-26'); ctx.now = [{ id: 'now', name: 'New Man', gp: 20, pts: 500, ppg: 25, ast: 0, reb: 0, threeM: 0 }];
+  const c = plain(run('chaseRows(raw, now)')); assert.equal(c.length, 1); assert.equal(c[0].total, 20000); assert.equal(c[0].past, 'Old Man'); assert.equal(c[0].need, 51); assert.equal(c[0].games, 3);
+  ctx.raw = raw('2026-27'); assert.deepEqual(plain(run('chaseRows(raw, now)')), []);
+});
+test('why it matters says nothing when nothing stands out, and never calls a tie a high', () => {
+  ctx.rows = [night('x', 22), ...Array.from({ length: 10 }, (_, i) => night(i, 20))]; assert.equal(run("whyItMatters(rows, 'x')"), '');
+  ctx.rows[0].pts = 28; assert.equal(run("whyItMatters(rows, 'x')"), 'His season high');
+  ctx.rows[3].pts = 28; assert.equal(run("whyItMatters(rows, 'x')"), '');
+  ctx.rows = [night('x', 41), night(1, 30), night(2, 45), night(3, 12)]; assert.equal(run("whyItMatters(rows, 'x')"), 'His 2nd 40-point game this season');
+  assert.equal(run("whyItMatters(rows, 'nope')"), '');
 });
