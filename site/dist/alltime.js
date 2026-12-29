@@ -9,7 +9,7 @@ const T_KEYS = ['gp', 'mins', 'fgm', 'fga', 'threeM', 'threeA', 'ftm', 'fta', 'r
 
 function allTimePlayer(r, now) {
   const active = r.last >= 2027 || !!now, look = careerTeam({ id: r.id, all: true }), team = look.team || r.team;
-  const p = { id: r.id, name: r.name, position: r.pos || '-', team, nick: look.nick, colors: look.colors, oldTeam: !look.logo, teamName: look.name, all: true, active, nba: r.nba || 0, span: careerSpan(r.first, r.last, active), head: r.nba ? nbaTile(r.nba) : r.h ? `https://a.espncdn.com/i/headshots/nba/players/full/${r.id}.png` : '', head2: r.nba && r.h ? `https://a.espncdn.com/i/headshots/nba/players/full/${r.id}.png` : '' };
+  const p = { id: r.id, name: r.name, position: r.pos || '-', team, nick: look.nick, colors: look.colors, oldTeam: !look.logo, teamName: look.name, photo: r.last >= 2016 && now?.team !== team ? seasonPhoto(r.nba, team, look.year) : '', all: true, active, nba: r.nba || 0, span: careerSpan(r.first, r.last, active), head: r.nba ? nbaTile(r.nba) : r.h ? `https://a.espncdn.com/i/headshots/nba/players/full/${r.id}.png` : '', head2: r.nba && r.h ? `https://a.espncdn.com/i/headshots/nba/players/full/${r.id}.png` : '' };
   if (r.t) {
     T_KEYS.forEach((k, i) => { p[k] = r.t[i] + (now && Number.isFinite(now[k]) ? now[k] : 0); });
     const per = k => (p.gp ? p[k] / p.gp : null), pc = (a, b) => (b > 0 ? 100 * a / b : null);

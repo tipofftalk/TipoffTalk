@@ -207,8 +207,9 @@ footer { margin-top: 64px; padding-top: 28px; padding-bottom: 48px; } footer img
 
 /* The team he played for that season (eras.js) */
 .then { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 18px calc(var(--side) * -1) 0; }
-.then > div { container-type: inline-size; position: relative; overflow: hidden; background: var(--team); min-height: 250px; padding: 14px 14px 18px; display: flex; flex-direction: column; justify-content: flex-end; }
+.then > div { container-type: inline-size; position: relative; overflow: hidden; background: var(--team); min-height: 310px; padding: 14px 14px 18px; display: flex; flex-direction: column; justify-content: flex-end; }
 .then i { position: absolute; inset: 20px 0 auto; text-align: center; font: normal 900 min(44cqw, calc(188cqw / var(--n)))/.8 var(--tipoff-display); text-transform: uppercase; color: var(--trim); transform: scaleY(1.14); transform-origin: top; }
+.then img { position: absolute; left: 50%; bottom: 62px; width: 128cqw; max-width: none; translate: -50%; -webkit-mask: linear-gradient(#000 60%, transparent 97%); mask: linear-gradient(#000 60%, transparent 97%); }
 .then b { position: relative; font: 900 clamp(34px, 11vw, 96px)/.84 var(--tipoff-display); text-transform: uppercase; overflow-wrap: anywhere; }
 .then small { position: relative; font: 17px/1.2 var(--tipoff-label); margin-top: 6px; }
 .stints { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 18px; font: 22px/1.2 var(--tipoff-label); text-transform: uppercase; } .stints small { font-size: 15px; color: #b5b5b5; }

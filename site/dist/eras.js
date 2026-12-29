@@ -90,17 +90,29 @@ function careerTeam(p) {
   const years = Array.from({ length: r.last - r.first + 1 }, (_, i) => r.first + i), named = years.filter(y => { const n = eraLook(r.team, y).nick; return n && (r.tn ? n === r.tn : n === teamShort(r.team)); });
   return eraLook(r.team, BEST_SEASON[r.id] || named[named.length >> 1] || r.last);
 }
+/* NBA.com's one photo of these retired players, and the jersey he has on in it. Every one was looked at. Not here means we don't know, so no photo. */
+const RETIRED_JERSEY = { 893: 'CHI', 937: 'CHI', 600014: 'CHI', 252: 'UTAH', 304: 'UTAH', 204: 'UTAH', 76504: 'UTAH', 76375: 'LAL', 406: 'LAL', 78497: 'LAL', 76127: 'LAL', 77142: 'LAL', 1460: 'LAL', 600012: 'LAL', 76681: 'PHI', 947: 'PHI', 787: 'PHI', 77449: 'HOU', 165: 'HOU', 1503: 'HOU', 2397: 'HOU', 1883: 'HOU', 76979: 'WSH', 78392: 'WSH', 1122: 'ATL', 76970: 'BOS', 305: 'BOS', 1449: 'BOS', 1450: 'BOS', 78049: 'BOS', 77196: 'BOS', 76462: 'BOS', 397: 'IND', 904: 'IND', 101122: 'IND', 951: 'MIL', 56: 'OKC', 764: 'SA', 76804: 'SA', 77264: 'NY', 275: 'NY', 78318: 'DET', 255: 'DET', 247: 'DET', 739: 'DET', 185: 'SAC', 1710: 'SAC', 978: 'SAC', 124: 'SAC', 297: 'MIA', 134: 'PHX', 980: 'CLE' };
+/* A photo of him in that team's jersey, from the closest season NBA.com has (2015-16 on), or '' when there can't be one.
+   The address answers "not found" when NBA.com has none, so whatever shows it needs to look right without a photo. */
+function seasonPhoto(nbaId, team, year) {
+  const look = eraLook(team, year);
+  if (!nbaId || !look.team) return '';
+  if (RETIRED_JERSEY[nbaId]) return RETIRED_JERSEY[nbaId] === team ? bigPhoto(nbaId) : '';
+  const same = team === 'LAC' ? 1985 : ERA_NAMES[team].at(-1)[0]; // never a Thunder photo for a Sonics season
+  return look.year >= Math.max(same, 1996) ? `${bigPhoto(nbaId)}&team=${team}&year=${look.year}` : '';
+}
 /* The same player dressed for a season (a row of PLAYER.career[id].seasons), or for his whole career without one.
-   Hand the result to a graphic instead of the player: `team` is the colour, `oldTeam` leaves the logo off. */
+   Hand the result to a graphic instead of the player: `team` is the colour, `oldTeam` leaves the logo off, `photo` is the only photo to use. */
 function eraPlayer(p, season) {
   const look = season ? eraLook(season.team, season.year) : careerTeam(p);
-  return { ...p, team: look.colors, oldTeam: !look.logo, nick: look.nick, teamName: look.name, look };
+  const nba = p.nba || leaguePlayer(p.name)?.nba, photo = season ? seasonPhoto(nba, look.team, look.year) : p.photo || (nba ? bigPhoto(nba) : p.head || '');
+  return { ...p, team: look.colors, oldTeam: !look.logo, nick: look.nick, teamName: look.name, photo, look };
 }
 
 /* One side of "At the same age": his team's word and colours from that season, with his photo in that jersey when there is one. */
 function eraPanel(p, s) {
-  const look = eraLook(s.team, s.year), others = (s.teams || []).slice(1).map(([t, g]) => `${eraLook(t, s.year).nick}, ${g} ${g === 1 ? 'game' : 'games'}`);
-  return `<div style="${teamStyle(look.colors)}"><i style="--n:${Math.max(look.nick.length, 4)}">${esc(look.nick)}</i><b>${esc(callName(p))}</b><small>${esc(s.label)}</small>${others.length ? `<small>Also ${esc(others.join('. '))}</small>` : ''}</div>`;
+  const { look, photo } = eraPlayer(p, s), others = (s.teams || []).slice(1).map(([t, g]) => `${eraLook(t, s.year).nick}, ${g} ${g === 1 ? 'game' : 'games'}`);
+  return `<div style="${teamStyle(look.colors)}"><i style="--n:${Math.max(look.nick.length, 4)}">${esc(look.nick)}</i>${photo ? img(photo, '', `${p.name}, ${look.name}`) : ''}<b>${esc(callName(p))}</b><small>${esc(s.label)}</small>${others.length ? `<small>Also ${esc(others.join('. '))}</small>` : ''}</div>`;
 }
 /* Every stop in order, each in its own colour: "Cavs 2003-10, Heat 2010-14". */
 function stintLine(seasons) {
