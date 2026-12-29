@@ -355,3 +355,11 @@ test('whose money matches shows exactly what the trade machine allows', () => {
     assert.deepEqual(JSON.parse(JSON.stringify(got)), want, n);
   }
 });
+test('the contract graphic never prints a total when a season is missing', () => {
+  vm.runInContext(`const NOW_YEAR = 2027, capYear = () => 2027, cardPlayer = a => ({ name: a.id }), needRows = l => { if (!l.length) throw Error('none'); return l; }, millions = v => '$' + (v / 1e6).toFixed(1) + 'M', playerSet = () => [], HEADS = { contract: (p, l) => ['through ' + (l.at(-1)[0] + 1)] }, pickHead = (a, l, plain) => ({ head: l[0] || plain }), playerCard = (p, x) => x;
+    const CONTRACT = { ${read('../site/dist/graphics.js').match(/ {2}contract\(a\) \{[\s\S]+?\n {2}\},/)[0]} };`, swapBox);
+  const card = n => { swapBox.who = n; return JSON.parse(vm.runInContext('JSON.stringify(CONTRACT.contract({ id: who }).paint)', swapBox)); };
+  const wemby = card('Victor Wembanyama'); assert.doesNotMatch(JSON.stringify(wemby), /total|years|through/); assert.match(wemby.sub, /aren't listed/); assert.deepEqual(wemby.rows.flat().map(c => c[0]), ['$16.9M', '$43.5M', '$47.0M', '$50.5M', '$53.9M']);
+  const amen = card('Amen Thompson'); assert.equal(amen.title, 'through 2032'); assert.deepEqual(amen.rows[0], [['$220.3M', 'total'], [6, 'years']]); assert.equal(amen.rows.slice(1).flat().length, 6);
+  assert.deepEqual(card('Giannis Antetokounmpo').rows[0][0], ['$121.2M', 'total, if he stays']); assert.equal(card('C.J. McCollum').rows.length, 1);
+});
