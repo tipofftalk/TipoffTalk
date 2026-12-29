@@ -1,0 +1,12 @@
+/* The full screen picture you hold to save. See save.js. */
+#hold[open] { display: flex; flex-direction: column; overflow: hidden; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.hold-pic { flex: 1; min-height: 0; margin: 0 calc(var(--side) * -1); }
+.hold-pic :is(img, video) { display: block; width: 100%; height: 100%; object-fit: contain; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+.hold-how { font: 23px/1.15 var(--tipoff-label); text-transform: uppercase; text-align: center; margin: 14px auto 0; max-width: 30em; }
+.hold-turn { display: flex; justify-content: space-between; align-items: center; font: 22px/1 var(--tipoff-label); text-transform: uppercase; margin-top: 6px; }
+.hold-turn button { text-transform: uppercase; min-height: 48px; min-width: 72px; text-align: left; text-decoration: underline; text-underline-offset: 5px; } .hold-turn button:last-child { text-align: right; } .hold-turn button:disabled { opacity: .35; }
+.hold-out { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 18px; margin-top: 12px; } .hold-out .make { flex: 1 1 auto; max-width: 460px; padding: 0 12px; text-align: center; }
+.hold-out .plain { min-height: 52px; font: 19px var(--tipoff-label); text-transform: uppercase; }
+#hold-say { text-align: center; margin: 4px auto 0; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+/* A phone on its side is too short for all of it, so it scrolls. */
+@media (max-height: 480px) { #hold[open] { display: block; overflow-y: auto; } .hold-pic { height: 74vh; } }

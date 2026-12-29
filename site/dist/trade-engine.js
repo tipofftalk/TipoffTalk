@@ -208,7 +208,7 @@ const swapLocked = p => /^no/i.test(p.status) && (swapFrozen(p) || !/^own$/i.tes
 function swapLines(league, report, r) {
   const out = [];
   for (const s of r.swapsOut) {
-    const them = league.teams[s.with].name, year = s.year, label = `${year} first${/^own$/i.test(s.desc) ? '' : ` (${s.desc})`}`;
+    const them = league.teams[s.with].name, year = s.year, label = `${year} first${/^own$/i.test(s.desc) ? '' : typeof pickTag === 'function' ? pickTag(s, s.with) : ` (${s.desc})`}`;
     if (r.picksOut.some(p => p.id === s.id)) out.push(['fail', `The ${label} can't be traded and swapped in the same deal.`]);
     else if (swapFrozen(s)) out.push(['fail', `The ${label} is frozen because they finished a season over the second apron. Frozen picks can't be swapped either.`, 'CBA VII, 2(f)(2)']);
     else if (swapLocked(s)) out.push(['fail', `The ${label} is already tied up in another deal, so it can't be swapped.`]);
@@ -382,7 +382,7 @@ function checkTrade(league, trade) {
     if (twoWays > 3) say(r.code, 'info', `Has to drop ${twoWays - 3} two-way ${twoWays === 4 ? 'player' : 'players'}. The limit is 3.`);
 
     for (const p of r.picksOut) {
-      const label = `${p.year} ${p.round === 1 ? '1st' : '2nd'} (${p.desc})`;
+      const label = `${p.year} ${p.round === 1 ? '1st' : '2nd'}${typeof pickTag === 'function' ? pickTag(p, r.code) : ` (${p.desc})`}`;
       const share = pickShare(p), plainNo = /^no/i.test(p.status) && p.round === 1 && /^own$/i.test(p.desc.trim());
       if (r.picksOut.filter(x => x === p).length > 1 && !r.lines.some(l => l.text.startsWith(`The ${label} can't go`))) say(r.code, 'fail', `The ${label} can't go to two teams.`);
       if (p.doubt) say(r.code, 'check', `Our two pick lists don't agree on who owns the ${label}. Check it before you post this.`);

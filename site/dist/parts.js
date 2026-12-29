@@ -27,6 +27,7 @@ const PARTS = { lost: [] };
     'habit.js': () => ({ habitHome: top => top + sorry('Your daily games'), habitHub: () => sorry('Your daily games'), HABIT_PAGES: {} }),
     'team.js': () => ({ TEAM_PAGES: {}, SPOTS: {}, loadTeam: async code => { TEAM_PAGES[code] = { games: null, gamesDown: true }; }, loadSpots: later, watchSpots: none }),
     'graphics.js': () => ({ makeButton: () => "<button data-again>Graphics didn't load. Try again</button>", shareButton: blank, openGraphic: () => dialog('Your graphic', sorry('Graphics')) }),
+    'save.js': () => ({ canSave: () => ({ how: 'hold', button: 'Save picture', note: '' }), savePicture: async () => ({ say: "Saving didn't load. Reload the page and try again." }) }),
     'card-check.js': () => ({ checkedCard: paint => newCard(Object.assign(k => paint(k), { watched: true })) }),
     'profile.js': () => ({ SAV_TABS: [] }),
     'find.js': () => ({ search: () => dialog('Search', sorry('Search')) }),
