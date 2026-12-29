@@ -23,3 +23,11 @@ test('quarter scores name each column, overtimes included', () => {
   assert.match(html, /1st quarter/); assert.match(html, /Overtime/); assert.deepEqual(cells(html)[1], ['Hornets', '30', '30', '30', '30', '9', '129']);
   assert.equal(run("quarterTable(['CHA','MIA'],['a','b'],[[],[]],[0,0])"), '');
 });
+test('game log rows open the game, whole numbers for one game, one decimal per 36', () => {
+  ctx.log = [{ id: '401', date: '2026-12-27', opponent: 'MEM', home: true, result: 'W', score: '110-98', played: true, mins: 36, pts: 40, reb: 3, ast: 9, stl: 1, blk: 0, to: 2, fgm: 14, fga: 22, thm: 5, tha: 9, ftm: 7, fta: 7 }, { id: '402', date: '2026-12-25', opponent: 'PHI', away: true, result: 'L', score: '126-104', played: true, mins: 18, pts: 10, reb: 7, ast: 1, stl: 0, blk: 0, to: 0, fgm: 4, fga: 9, thm: null, tha: null, ftm: 2, fta: 2 }, { id: '403', date: '2026-12-23', opponent: 'DEN', home: true, result: 'L', score: '1-2', played: false }];
+  const rows = cells(run('logTable(log)'));
+  assert.deepEqual(rows[1].slice(0, 6), ['vs Grizzlies Dec 27, W 110-98', '40', '3', '9', '36', '14-22']);
+  assert.equal(rows[2][6], '-'); assert.equal(rows[3][1], "Didn't play");
+  assert.match(run('logTable(log)'), /<tr data-open="#game\/401"><th scope="row"><a href="#game\/401">/);
+  const p36 = cells(run('logTable(log, true)')); assert.equal(p36[1][1], '40.0'); assert.equal(p36[2][1], '20.0');
+});

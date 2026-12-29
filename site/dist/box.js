@@ -14,3 +14,12 @@ function quarterTable(codes, names, quarters, totals) {
   const head = i => (i < 4 ? [i + 1, ordinal(i + 1) + ' quarter'] : ['OT' + (i > 4 ? i - 3 : ''), i > 4 ? `Overtime ${i - 3}` : 'Overtime']);
   return `<table class="quarters q${n}"><thead><tr><th scope="col"><span class="sr">Team</span></th>${Array.from({ length: n }, (_, i) => { const [s, long] = head(i); return `<th scope="col"><span aria-hidden="true">${s}</span><span class="sr">${long}</span></th>`; }).join('')}<th scope="col">Total</th></tr></thead><tbody>${codes.map((c, i) => `<tr><th scope="row">${esc(names[i])}</th>${Array.from({ length: n }, (_, q) => `<td>${esc(quarters[i][q] ?? '')}</td>`).join('')}<td class="hot">${esc(totals[i])}</td></tr>`).join('')}</tbody></table>`;
 }
+
+/* A player's games, one row each. Tap anywhere on a row to open that game. Single games are whole numbers; per 36 minutes, every row gets one decimal. */
+function logTable(rows, per36) {
+  const num = (r, k) => (!Number.isFinite(r[k]) ? '-' : per36 ? (r[k] / r.mins * 36).toFixed(1) : String(Math.round(r[k]))), pair = (a, b) => (Number.isFinite(a) ? `${a}-${b}` : '-');
+  const cols = [['Points', r => num(r, 'pts')], ['Rebounds', r => num(r, 'reb')], ['Assists', r => num(r, 'ast')], ['Minutes', r => String(Math.round(r.mins))], ['Shots made', r => pair(r.fgm, r.fga)], ['Threes made', r => pair(r.thm, r.tha)], ['Free throws', r => pair(r.ftm, r.fta)], ['Steals', r => num(r, 'stl')], ['Blocks', r => num(r, 'blk')], ['Turnovers', r => num(r, 'to')]];
+  const line = r => `<tr data-open="#game/${esc(r.id)}"><th scope="row"><a href="#game/${esc(r.id)}">${r.home ? 'vs' : r.away ? 'at' : ''} ${esc(teamShort(r.opponent))}<small>${esc(dayName(r.date, { month: 'short', day: 'numeric' }))}, <span>${esc(r.result)} ${esc(r.score)}</span></small></a></th>${r.played ? cols.map(([, f], i) => `<td class="${i < 3 ? 'top3' : ''}">${f(r)}</td>`).join('') : `<td colspan="${cols.length}" class="dnp">Didn't play</td>`}</tr>`;
+  return `<div class="table-wrap wide log" tabindex="0" role="region" aria-label="Game by game"><table><thead><tr><th scope="col">Game</th>${boxHeads(cols.map(c => c[0]))}</tr></thead><tbody>${rows.map(line).join('')}</tbody></table></div><p class="note swipe">Tap a game to open it. Swipe for minutes, shooting, steals and blocks.${per36 ? ' Shots are what he really made that night.' : ''}</p>`;
+}
+document.addEventListener('click', e => { const row = e.target.closest?.('tr[data-open]'); if (row && !e.target.closest('a')) location.hash = row.dataset.open; });
