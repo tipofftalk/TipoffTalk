@@ -48,6 +48,8 @@ function cardKit(x) {
       text = String(text).toUpperCase(); size = k.fit(text, max, Math.max(size, MIN), true); setSmall(size); const width = x.measureText(text).width;
       x.save(); x.fillStyle = color; x.textAlign = align; x.fillText(text, left, y); x.restore(); return { width, size, top: y - size * SMALL_CAP };
     },
+    /* Breaks a sentence into lines that fit `max` at this size. */
+    lines(text, max, size) { setSmall(size); const out = ['']; for (const w of String(text).toUpperCase().split(' ')) { const t = (out.at(-1) + ' ' + w).trim(); if (x.measureText(t).width <= max || !out.at(-1)) out[out.length - 1] = t; else out.push(w); } return out; },
     clip(left, top, w, h, fn) { x.save(); x.beginPath(); x.rect(left, top, w, h); x.clip(); fn(); x.restore(); },
     fill(color, left, top, w, h) { x.fillStyle = color; x.fillRect(left, top, w, h); },
     /* A team logo: always whole, full strength, and never under anything else. */
@@ -210,6 +212,32 @@ const versusCard = (a, b, title, rows, note) => async k => {
     k.tall(l, 252, y, num, { align: 'center', color: tint(lw, rw) }); k.tall(r, 828, y, num, { align: 'center', color: tint(rw, lw) }); if (lw || rw) k.arrow(lw ? 252 : 828, mid, String(lw ? l : r), num, lw ? -1 : 1); k.fill('#0a0a0a', MID - Math.min(w, 340) / 2, mid - text * .72, Math.min(w, 340), text * 1.44); k.small(label, MID, mid + text * SMALL_CAP / 2, text, { align: 'center', max: 320 });
   });
   k.note(note);
+};
+
+/* Why one team would do the trade. star: the best player they get. lines: up to three true reasons, best first. */
+const whyCard = ({ team, star, reasons, note }) => async k => {
+  const { L, ROOM } = CARD, [base, trim] = cardColors(team), [face, badge] = await Promise.all([star && facePhoto(star), markOf(team)]);
+  k.ground(team, 0, CARD.W, 520, .24); k.photo(face, 760, 640, 600, { from: .6, to: .96 }); k.badge(badge);
+  const nick = teamNick(team); k.tall('Why the', L, 520, 108, { shadow: base }); k.tall(nick, L, 646, 150, { max: ROOM, color: trim, shadow: base }); k.tall('say yes', L, 754, 108, { shadow: base });
+  const top = 830, room = CARD.BOTTOM - top, gap = 46; let size = [104, 82, 68][reasons.length - 1] || 60, all;
+  for (; size > 40; size -= 2) { all = reasons.map(r => k.lines(r, ROOM - 44, size)); if (all.reduce((n, l) => n + l.length * size * 1.16, 0) + gap * (all.length - 1) <= room) break; }
+  let y = top + Math.max(0, (room - all.reduce((n, l) => n + l.length * size * 1.16, 0) - gap * (all.length - 1)) / 2);
+  for (const l of all) { k.fill(trim, L, y + 6, 10, l.length * size * 1.16 - 12); l.forEach((t, i) => k.small(t, L + 44, y + size * (.98 + i * 1.16), size)); y += l.length * size * 1.16 + gap; }
+  k.note(note);
+};
+/* The slide that asks for comments. sides: [{ team, star, gets }] */
+const askCard = ({ sides: men, title, hint, note }) => async k => {
+  const { MID, W } = CARD, n = men.length, w = (W - 8 * (n - 1)) / n, art = await Promise.all(men.map(m => Promise.all([m.star ? facePhoto(m.star) : null, markOf(m.team)])));
+  men.forEach((m, i) => {
+    const left = i * (w + 8), mid = left + w / 2, [base, trim] = cardColors(m.team);
+    k.clip(left, 0, w, 1440, () => { k.ground(m.team, left, w, 420, .3); k.photo(art[i][0], mid, 720, Math.min(560, w * 1.12), { from: .62, to: .96 }); });
+    k.tall(teamNick(m.team), mid, 1040, k.fit(men.map(q => teamNick(q.team)), w - 60, 130), { align: 'center' }); k.small('get', mid, 1088, 32, { align: 'center', color: trim });
+    const room = FOOT - 24 - 1100; let s = 50, l; for (; s > 22; s -= 1) { l = m.gets.flatMap(g => k.lines(g, w - 70, s)); if (l.length * s * 1.2 <= room) break; }
+    l.forEach((t, j) => k.small(t, mid, 1100 + s * 1.2 * (j + 1), s, { align: 'center', max: w - 50 }));
+    k.logo(art[i][1], i ? left + 90 : left + w - 90, 112, 124);
+  });
+  k.fill('#050505', 0, 712, W, 208); k.tall(title, MID, 892, 200, { align: 'center', max: 940 });
+  k.fill('#050505', 0, FOOT, W, 1440 - FOOT); k.note(note);
 };
 
 /* A list: top 10s, standings, injuries, salaries. rows: [{ n, code, name, value, small, p }]
