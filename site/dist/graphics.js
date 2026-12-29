@@ -139,7 +139,7 @@ const GRAPHICS = {
     return { name: `${teamNick(code)}-last-${games.length}`, set: teamSet(code), heads: h, paint: listCard({ title: h.head, sub: `${teamNick(code)}, last ${games.length} games`, rows: games.map(g => ({ code: them(g).code, name: signedPlace(me(g), them(g)), value: `${me(g).won ? 'W' : 'L'} ${me(g).score}-${them(g).score}`, small: shortDate(g.date) })), note: 'Scores: ESPN  ·  @tipofftalk' }) };
   },
   hurt(a) {
-    const { code } = a, list = needRows(code ? hurtOn(code) : [...(TOOL.injuries || [])].sort((a, b) => (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0)), code ? "Nobody on ESPN's injury report." : "ESPN's injury report isn't loaded yet."), rows = list.slice(0, 10), h = pickHead(a, HEADS.out(list, code), outTitle(list));
+    const { code } = a, list = needRows(hurtOn(code), code ? "Nobody on ESPN's injury report." : "ESPN's injury report isn't loaded yet."), rows = list.slice(0, 10), h = pickHead(a, HEADS.out(list, code), outTitle(list));
     return { name: `${code ? teamNick(code) : 'nba'}-whos-out`, set: code && teamSet(code), heads: h, paint: listCard({ title: h.head, sub: code ? teamNick(code) : 'Biggest scorers first', rows: rows.map(r => ({ code: r.code, name: r.name, value: r.label === 'Day-to-day' ? 'Day to day' : r.label, small: [r.part, `Updated ${shortDate(r.date)}`].filter(Boolean).join(', '), p: { head: statsOf(r.name)?.head } })), note: `${list.length > 10 ? `10 of ${list.length} players. ` : ''}Injury report: ESPN, ${shortDate(Date.now())}  ·  @tipofftalk` }) };
   },
   payroll(a) {

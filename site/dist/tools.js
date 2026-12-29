@@ -182,13 +182,13 @@ async function loadInjuries() {
 }
 const hurtOf = name => TOOL.hurt?.get(playerKey(name || ''));
 const hurtTag = (name, long) => { const h = hurtOf(name); return h ? `<em class="hurt-tag ${h.kind}">${h.label}${long ? `${h.part ? `. ${esc(h.part)}` : ''}. ${esc(shortDate(h.date))}` : ''}</em>` : ''; };
-/* One team's list: who's out, then day-to-day, biggest scorers first. */
-const hurtOn = code => (TOOL.injuries || []).filter(i => i.code === code).sort((a, b) => (b.kind === 'out') - (a.kind === 'out') || (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0));
+/* One team's list, or the whole league's: who's out, then day-to-day, biggest scorers first. */
+const hurtOn = code => (TOOL.injuries || []).filter(i => !code || i.code === code).sort((a, b) => (b.kind === 'out') - (a.kind === 'out') || (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0));
 const hurtList = (list, league) => `<ul class="hurt">${list.map(r => { const s = statsOf(r.name); return `<li><b>${s ? `<a href="#savant/${esc(s.id)}">${esc(r.name)}</a>` : esc(r.name)}</b><em class="hurt-tag ${r.kind}">${r.label}</em><p>${league ? esc(teamNick(r.code)) + '. ' : ''}<b class="when-hurt">${esc(shortDate(r.date))}</b> ${esc(r.note)}</p></li>`; }).join('')}</ul>`;
 function injuriesPage() {
-  const rows = [...(TOOL.injuries || [])].map(i => ({ ...i, s: statsOf(i.name) })).sort((a, b) => (b.s?.ppg || 0) - (a.s?.ppg || 0));
+  const rows = hurtOn();
   if (!rows.length) return pageTop("Who's out", `<p class="wait">${TOOL.hurtError ? "ESPN's injury report isn't answering." : 'Loading the injury report'}</p>`);
-  return `${pageTop("Who's out", `<div class="stats">${bigStat(rows.filter(r => r.kind === 'out').length, 'Out')}${bigStat(rows.filter(r => r.kind !== 'out').length, 'Day-to-day')}</div><p class="line">${makeButton('hurt')}</p>`)}<section class="block">${hurtList(rows.slice(0, 25), true)}<p class="note">From ESPN's injury report. The date is when each note was written, so an old "two more weeks" may nearly be up. Biggest scorers first${rows.length > 25 ? ', top 25 shown' : ''}. Every team page has its full list.</p></section>`;
+  return `${pageTop("Who's out", `<div class="stats">${bigStat(rows.filter(r => r.kind === 'out').length, 'Out')}${bigStat(rows.filter(r => r.kind !== 'out').length, 'Day-to-day')}</div><p class="line">${makeButton('hurt')}</p>`)}<section class="block">${hurtList(rows.slice(0, 25), true)}<p class="note">From ESPN's injury report. The date is when each note was written, so an old "two more weeks" may nearly be up. Out first, then day-to-day, biggest scorers first${rows.length > 25 ? ', top 25 shown' : ''}. Every team page has its full list.</p></section>`;
 }
 
 /* Trades and signings that matter. Both teams announce the same trade, so each deal is shown once. */
