@@ -56,7 +56,6 @@ main:focus { outline: none; }
 .slide > .rise { position: absolute; inset: 0; z-index: -1; background: linear-gradient(to bottom, transparent calc(var(--photo) * .36), color-mix(in srgb, var(--team) 78%, transparent) calc(var(--photo) * .74), var(--team) var(--photo), color-mix(in srgb, var(--team) 68%, #000)); }
 .slide .hl em { color: var(--trim); }
 .slide.no-photo { min-height: 0; } .slide.no-photo .copy { padding-top: 130px; }
-.ghost { position: absolute; z-index: -3; width: 150%; max-width: none; left: 50%; top: 38%; transform: translate(-50%, -50%); opacity: .2; pointer-events: none; }
 .slide .copy { width: 100%; max-width: 1360px; margin: 0 auto; padding: calc(var(--photo) * .68) var(--side) 30px; }
 .slide.loading { background: #000; }
 .cutout { aspect-ratio: 1040 / 760; }
@@ -64,7 +63,6 @@ main:focus { outline: none; }
 .slide > .cutout { position: absolute; z-index: -2; left: 50%; top: calc(var(--photo) * .04); transform: translateX(-50%); height: calc(var(--photo) * .92); max-width: none; }
 .slide.star > .rise { background: linear-gradient(to bottom, transparent calc(var(--photo) * .62), var(--team) calc(var(--photo) * .93), color-mix(in srgb, var(--team) 68%, #000)); }
 .slide.star .copy { padding-top: calc(var(--photo) * .8); }
-.slide.star .ghost { top: calc(var(--photo) * .5); }
 
 /* Numbers */
 .mega { display: flex; align-items: flex-end; gap: 14px; margin-top: 6px; }
@@ -143,7 +141,6 @@ main:focus { outline: none; }
 .three img:nth-child(2) { z-index: 1; }
 .team-hero.trio .rise { background: linear-gradient(to bottom, transparent calc(var(--photo) * .6), var(--team) calc(var(--photo) * .88), #000 100%); }
 .team-hero.trio .copy { padding-top: calc(var(--photo) * .78); }
-.team-hero .ghost { opacity: .42; top: calc(var(--photo) * .42); width: 170%; }
 .results a { display: flex; align-items: baseline; gap: 14px; padding: 9px 0; }
 .results i, .results b { font: 900 46px/1 var(--tipoff-display); transform: scaleY(1.1); }
 .results i { width: .72em; color: #8c8c8c; }
@@ -248,14 +245,11 @@ footer p a { text-decoration: underline; }
   .slide .copy, .slide.star .copy { padding-top: 130px; padding-bottom: 48px; }
   .slide.star { --photo: min(90vh, 860px); }
   .slide > .cutout { left: auto; right: max(-4vw, calc(50vw - 800px)); top: auto; bottom: 0; transform: none; height: min(88%, 48vw); }
-  .slide.star .ghost { left: 74%; width: 74%; top: 48%; }
   .slide.star > .rise { background: linear-gradient(to top, color-mix(in srgb, var(--team) 58%, #000) 0, transparent 40%); }
   .slide.star .copy > :is(a, .mega, .stats) { max-width: 56%; }
   .slide.star .copy > a { display: block; }
   .slide.star .mega b { font-size: 220px; }
-  .ghost { width: 78%; top: 44%; }
   .team-hero.trio { --photo: min(94vh, 980px); }
-  .team-hero .ghost { width: 78%; }
   .team-hero.trio .copy { padding-top: 130px; }
   .team-hero.trio .rise { background: linear-gradient(to top, #000 0, color-mix(in srgb, var(--team) 88%, #000) 24%, transparent 52%); }
   .team-hero .three { top: auto; bottom: 27%; height: min(70%, 50vw); }

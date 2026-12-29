@@ -74,7 +74,7 @@ function paintTitle(a) {
   return word ? html.replace(word, `<em>${word}</em>`) : html;
 }
 function storySlide(a, tag = 'h2') {
-  return `<article class="slide ${a.photo ? '' : 'no-photo'}" style="${teamStyle(a.team)}">${a.photo ? img(a.photo, 'photo') : a.team ? img(logo(a.team), 'ghost') : ''}<i class="rise"></i>
+  return `<article class="slide ${a.photo ? '' : 'no-photo'}" style="${teamStyle(a.team)}">${a.photo ? img(a.photo, 'photo') : a.team ? img(logo(a.team), 'crest') : ''}<i class="rise"></i>
 <div class="copy"><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${headline(paintTitle(a), { lines: innerWidth < 760 ? 5 : 3, max: innerWidth < 760 ? 150 : 124, tag })}</a>
 <p class="line"><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">Read on ESPN</a><button data-save="${esc(a.id)}">${isSaved(a.id) ? 'Saved' : 'Save'}</button></p>
 <small class="credit">${esc([shortDate(a.date), a.credit && (/^photo/i.test(a.credit) ? a.credit : 'Photo: ' + a.credit)].filter(Boolean).join(' · '))}</small></div></article>`;
@@ -104,19 +104,26 @@ function featuredGame(games) {
   const close = g => Math.abs(sides(g)[0].score - sides(g)[1].score), quality = g => sides(g).reduce((n, s) => n + wins(s), 0);
   return (live.length ? live : next.length ? next : games).toSorted((a, b) => (live.length || !next.length ? close(a) - close(b) : quality(b) - quality(a)))[0];
 }
+/* One game in one row. Before tipoff each side is a button: tap who wins. */
+function slimGame(g) {
+  const pre = phase(g) === 'pre', open = pre && canPick(g), mine = PLAY.picks[g.id]?.pick;
+  const side = s => `${img(logo(s.code), 'by')}<b>${esc(teamShort(s.code))}<small>${pre ? esc(s.record || '') : ''}</small></b>${pre ? '' : `<strong>${esc(s.score)}</strong>`}`;
+  const look = s => `style="${teamStyle(s.code)}" class="${(mine && pre && mine !== s.code) || (phase(g) === 'post' && !s.won) ? 'dim' : ''}"`;
+  return `<li class="slim ${pre ? '' : 'on'}">${sides(g).map(s => (open ? `<button ${look(s)} data-game="${esc(g.id)}" data-side="${s.code}" aria-pressed="${mine === s.code}" aria-label="${esc(teamNick(s.code))} win">${side(s)}</button>` : `<a ${look(s)} href="#game/${esc(g.id)}">${side(s)}</a>`)).join('')}<a class="when ${phase(g) === 'in' ? 'live' : ''}" href="#game/${esc(g.id)}" aria-label="Open the game">${esc(phase(g) === 'in' ? gameLabel(g).replace(/^Live · /, '').split(' - ').reverse().join(' ') : gameLabel(g))}</a></li>`;
+}
 function tonight() {
   if (!state.today) return `<section class="block" id="tonight"><p class="wait">Loading tonight's games</p></section>`;
   if (!state.today.length) return `<section class="block" id="tonight">${headline(state.todayError ? 'Scores are down' : 'No games today', { lines: 1, max: 220 })}<p class="line"><a href="#scores">See other days</a></p></section>`;
-  // Your team's game already has its own spot above.
-  const others = state.today.filter(g => !sides(g).some(s => s.code === state.fav[0])), mine = others.length < state.today.length;
-  if (!others.length) return '<div id="tonight"></div>';
-  const g = featuredGame(others), title = { in: 'On right now', pre: mine ? 'Also tonight' : 'Tonight', post: 'Final' }[phase(g)];
-  return `<section class="block" id="tonight">${headline(title, { lines: 1, max: 260 })}${versus(g, true)}<p class="line"><a href="#scores">${state.today.length > 1 ? `All ${state.today.length} games` : 'Scores'}</a></p></section>`;
+  const own = g => (sides(g).some(s => s.code === state.fav[0]) ? 0 : 1), games = [...state.today].sort((a, b) => own(a) - own(b) || ['in', 'pre', 'post'].indexOf(phase(a)) - ['in', 'pre', 'post'].indexOf(phase(b)) || a.date.localeCompare(b.date)), open = games.some(g => phase(g) === 'pre' && canPick(g)), r = picksRecord(), called = games.filter(g => PLAY.picks[g.id]).length;
+  return `<section class="block tonight" id="tonight"><header>${headline(games.every(g => phase(g) === 'post') ? 'Final' : 'Tonight', { lines: 1, max: 150 })}<p>${open ? 'Tap who wins' : r.w + r.l ? `Your calls: ${r.w}-${r.l}` : ''}</p></header><ol class="slims">${games.map(slimGame).join('')}</ol>${called ? `<p class="line"><a href="#play/picks">You called ${called} of ${games.length}${r.w + r.l ? `. You're ${r.w}-${r.l}` : ''}</a></p>` : ''}</section>`;
 }
-
+/* Straight to the graphics people make most. */
+const makeSomething = () => `<section class="block">${headline('Make something', { lines: 2, max: 150 })}<ul class="makes"><li><button id="make-last5"><b>His last 5</b><small>Pick a player</small></button></li><li><a href="#savant/compare"><b>Player vs player</b><small>Any two. Settle it.</small></a></li><li><a href="#trade"><b>A trade</b><small>Type a name. We check the rules.</small></a></li></ul></section>`;
+const lastFiveRows = q => (q ? findPeople(q, SAV.currentData) : [...SAV.currentData].filter(p => p.gp >= 5).sort((a, b) => b.ppg - a.ppg)).slice(0, 8).map(p => `<button class="search-item" data-last5="${esc(p.id)}">${p.head ? img(tilePhoto(p.head, 200), '', '') : ''}${esc(p.name)}<small>${esc(p.team)}</small></button>`).join('') || '<p class="wait">Nobody by that name this season.</p>';
+function lastFivePick() { dialog('Whose last 5?', `<input id="last5-search" class="find" type="search" autocomplete="off" placeholder="Player" aria-label="Find a player"><div id="last5-results">${lastFiveRows('')}</div>`); $('#last5-search').focus(); }
 /* One player, one huge number */
 function statSlide(p, { kicker, href = `#savant/${p.id}`, tag = 'h2', make = ['form', { id: p.id }], more = '' } = {}) {
-  return `<section class="slide star" style="${teamStyle(p.team)}">${p.oldTeam ? '' : img(logo(p.team), 'ghost')}${cutout(p)}<i class="rise"></i>
+  return `<section class="slide star" style="${teamStyle(p.team)}">${p.oldTeam ? '' : img(logo(p.team), 'crest')}${cutout(p)}<i class="rise"></i>
 <div class="copy"><p class="kicker">${esc(kicker)}</p><a href="${href}">${headline(esc(p.name), { lines: 2, max: 170, tag })}</a>${SAV.year === 2027 ? hurtTag(p.name, true) : ''}
 <div class="mega"><b>${savFmt(p.ppg)}</b><small>Points<br>a game</small></div><div class="stats">${bigStat(savFmt(p.rpg), 'Rebounds')}${bigStat(savFmt(p.apg), 'Assists')}${Number.isFinite(p.ts) || !p.all ? bigStat(savFmt(p.ts, true), 'True shooting') : bigStat(savFmt(p.fgPct, true), 'Field goals')}</div>${make ? `<p class="line">${makeButton(...make)}${more}${more ? shareButton() : ''}</p>` : ''}</div></section>`;
 }
@@ -131,7 +138,7 @@ function bestSlide() {
   const p = state.best;
   if (!p) return '';
   const s = sides(p.game), me = s.find(x => x.code === p.team), them = s.find(x => x.code !== p.team);
-  return `<section class="slide star" style="${teamStyle(p.team)}">${img(logo(p.team), 'ghost')}${cutout(p)}<i class="rise"></i><div class="copy"><p class="kicker">Best of ${esc(dayName(p.day))} night</p><a href="#game/${esc(p.game.id)}">${headline(esc(p.name), { lines: 2, max: 170 })}</a><div class="mega"><b>${p.pts}</b><small>Points ${me.home ? 'vs' : 'at'}<br>${esc(teamShort(them.code))}</small></div><p class="line"><a href="#game/${esc(p.game.id)}">${me.won ? 'Won' : 'Lost'} ${me.score}-${them.score}. See the game</a></p><p class="line">${makeButton('receipt', { id: p.game.id, who: p.id })}</p></div></section>`;
+  return `<section class="slide star best" style="${teamStyle(p.team)}">${img(logo(p.team), 'crest')}${cutout(p)}<i class="rise"></i><div class="copy"><p class="kicker">Best of ${esc(dayName(p.day))} night</p><a href="#game/${esc(p.game.id)}"><div class="mega"><b>${p.pts}</b><small>Points ${me.home ? 'vs' : 'at'}<br>${esc(teamShort(them.code))}</small></div>${headline(esc(p.name), { lines: 2, max: 124 })}</a><p class="line">${makeButton('receipt', { id: p.game.id, who: p.id }, 'Make this a graphic')}</p></div></section>`;
 }
 const teamPanel = t => `<a class="team-panel" href="#team/${t[0]}" style="${teamStyle(t[0])}">${img(logo(t[0]), 'mark')}<b>${esc(teamShort(t[0]))}</b><small>${esc(state.standings?.[t[0]]?.overall || '')}</small></a>`;
 
@@ -144,32 +151,30 @@ function myTeam() {
   const last = games.filter(g => phase(g) === 'post').pop(), next = games.find(g => phase(g) !== 'post');
   const star = SAV.currentData.filter(p => p.team === code && p.gp >= 5 && hurtOf(p.name)?.kind !== 'out').sort((a, b) => b.ppg - a.ppg)[0], outs = hurtOn(code);
   const ago = last && Math.round((Date.parse(gameDay()) - Date.parse(localDate(new Date(last.date)))) / 864e5);
-  return `<section class="slide star mine" style="${teamStyle(code)}">${img(logo(code), 'ghost')}${star ? cutout(star) : ''}<i class="rise"></i><div class="copy"><p class="kicker">Your team${s ? `. ${esc(s.overall)}, ${ordinal(Number(s.playoffSeed))} in the ${teamData(code)[2]}` : ''}</p><a href="#team/${code}">${headline(esc(nick), { lines: 1, max: 200 })}</a>
+  return `<section class="slide star mine" style="${teamStyle(code)}">${img(logo(code), 'crest')}${star ? cutout(star) : ''}<i class="rise"></i><div class="copy"><p class="kicker">Your team${s ? `. ${esc(s.overall)}, ${ordinal(Number(s.playoffSeed))} in the ${teamData(code)[2]}` : ''}</p><a href="#team/${code}">${headline(esc(nick), { lines: 1, max: 200 })}</a>
 ${last ? `<div class="mega score"><b>${me(last).score}-${them(last).score}</b></div><p class="line"><a href="#game/${esc(last.id)}">${me(last).won ? 'Beat' : 'Lost to'} the ${esc(teamNick(them(last).code))} ${ago === 0 ? 'today' : ago === 1 ? 'last night' : esc(dayName(localDate(new Date(last.date)), ago < 7 ? undefined : { month: 'short', day: 'numeric' }))}</a></p>` : page?.games === undefined ? '<p class="say">Loading their last game.</p>' : ''}</div></section>
-<div style="${teamStyle(code)}">${next ? `<section class="block">${headline(phase(next) === 'in' ? 'On right now' : localDate(new Date(next.date)) === gameDay() ? 'Tonight' : `Next: ${esc(dayName(localDate(new Date(next.date)), Date.parse(next.date) - Date.now() < 6 * 864e5 ? undefined : { month: 'short', day: 'numeric' }))}`, { lines: 1, max: 260 })}${state.today?.includes(next) && canPick(next) ? `${pickCard(next, true)}<p class="say">${PLAY.picks[next.id] ? `You've got the ${esc(teamNick(PLAY.picks[next.id].pick))}. Locks at tipoff.` : 'Tap who wins.'}${picksRecord().w + picksRecord().l ? ` You're ${picksRecord().w}-${picksRecord().l}.` : ' We\'ll keep your record.'}</p>` : versus(next, true)}</section>` : ''}
+<div style="${teamStyle(code)}">${next && !state.today?.includes(next) ? `<section class="block">${headline(phase(next) === 'in' ? 'On right now' : localDate(new Date(next.date)) === gameDay() ? 'Tonight' : `Next: ${esc(dayName(localDate(new Date(next.date)), Date.parse(next.date) - Date.now() < 6 * 864e5 ? undefined : { month: 'short', day: 'numeric' }))}`, { lines: 1, max: 260 })}${versus(next, true)}</section>` : ''}
 ${outs.length ? `<section class="block"><h2 class="mid">Who is out</h2>${hurtList(outs.slice(0, 3))}${outs.length > 3 ? `<p class="line"><a href="#team/${code}">See all ${outs.length}</a></p>` : ''}</section>` : ''}</div>`;
 }
 
 /* The top of the home page: your pinned lead from featured.js, or the best game of the last finished night. */
 function leadSlide() {
   const l = HOME_LEAD;
-  if (l) return `<section class="slide ${l.photo ? '' : 'no-photo'}" style="${teamStyle(l.team)}">${l.photo ? img(l.photo, 'photo') : img(logo(l.team), 'ghost')}<i class="rise"></i><div class="copy">${headline(esc(l.headline), { lines: innerWidth < 760 ? 4 : 3, max: 190 })}${l.take ? `<p class="say">${esc(l.take)}</p>` : ''}${l.link ? `<p class="line"><a href="${esc(l.link.startsWith('#') ? l.link : safeUrl(l.link))}">${esc(l.linkText || 'See more')}</a></p>` : ''}${l.credit ? `<small class="credit">${esc(l.credit)}</small>` : ''}</div></section>`;
+  if (l) return `<section class="slide ${l.photo ? '' : 'no-photo'}" style="${teamStyle(l.team)}">${l.photo ? img(l.photo, 'photo') : img(logo(l.team), 'crest')}<i class="rise"></i><div class="copy">${headline(esc(l.headline), { lines: innerWidth < 760 ? 4 : 3, max: 190 })}${l.take ? `<p class="say">${esc(l.take)}</p>` : ''}${l.link ? `<p class="line"><a href="${esc(l.link.startsWith('#') ? l.link : safeUrl(l.link))}">${esc(l.linkText || 'See more')}</a></p>` : ''}${l.credit ? `<small class="credit">${esc(l.credit)}</small>` : ''}</div></section>`;
   if (state.best) return bestSlide();
   const leader = regulars().sort((a, b) => b.ppg - a.ppg)[0];
   return leader ? statSlide(leader, { kicker: 'Leading the league in scoring' }) : '<section class="slide loading"></section>';
 }
 function home() {
-  const mine = myTeam(), list = (state.news || []).slice(0, 4), order = [...teams].sort((a, b) => state.fav.includes(b[0]) - state.fav.includes(a[0]));
-  const pickTeam = `<section class="block">${headline(mine ? 'All 30' : 'Pick your team', { lines: 1, max: 260 })}${mine ? '' : '<p class="say">Scores, stats, trades and graphics, all about your team. Follow one and it opens this page every day.</p>'}</section><div class="team-row" data-keep="teams">${order.map(teamPanel).join('')}</div>`;
+  const mine = myTeam(), order = [...teams].sort((a, b) => state.fav.includes(b[0]) - state.fav.includes(a[0]));
   return `<h1 class="sr">TipoffTalk</h1>
-${mine}${leadSlide()}
+${mine || leadSlide()}
 ${tonight()}
-${mine ? '' : pickTeam}
+${mine ? leadSlide() : ''}
+${typeof habitHome === 'function' ? habitHome() : ''}
+${makeSomething()}
 ${igSection()}
-${featuredTrade()}
-<section class="block">${toolLinks(PLAY_LINKS.slice(0, 1).concat(TOOLS.slice(0, 2)))}</section>
-${list.length ? `<section class="block"><h2 class="mid">Around the league</h2>${list.map(storyLine).join('')}<p class="line"><a href="#news">More from ESPN</a></p></section>` : ''}
-${mine ? pickTeam : ''}`;
+<section class="block">${headline(mine ? 'All 30' : 'Your team?', { lines: 1, max: 170 })}${mine ? '' : '<p class="say">Pick one and tap Follow. This page opens on them from then on.</p>'}</section><div class="team-row" data-keep="teams">${order.map(teamPanel).join('')}</div>`;
 }
 
 function scorePage() {
@@ -261,7 +266,7 @@ function setTitle() {
 /* Which menu item lights up for pages that aren't in the menu. */
 const NAV_HOME = { playoffs: '#standings', swaps: '#trade', freeagents: '#trade', moves: '#trade', rookies: '#savant', awards: '#savant', injuries: '#savant', check: '#savant' };
 /* Showing pages. The address after # says which page, e.g. #team/TOR */
-const pages = { home, scores: scorePage, game: gamePage, news: newsPage, savant: savantPage, standings: standingsPage, teams: teamsPage, team: teamPage, trade: tradePage, saved: savedPage, tools: toolsPage, rookies: rookiesPage, awards: awardsPage, playoffs: playoffsPage, freeagents: freeAgentsPage, check: checkPage, swaps: swapsPage, moves: movesPage, injuries: injuriesPage, play: playPage };
+const pages = { home, scores: scorePage, game: gamePage, news: newsPage, savant: savantPage, standings: standingsPage, teams: teamsPage, team: teamPage, trade: tradePage, saved: savedPage, rookies: rookiesPage, awards: awardsPage, playoffs: playoffsPage, freeagents: freeAgentsPage, check: checkPage, swaps: swapsPage, moves: movesPage, injuries: injuriesPage, play: playPage };
 function render() {
   const typing = document.activeElement?.closest('#main') && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'date' ? { id: document.activeElement.id, value: document.activeElement.value } : null;
   const held = holdFocus(), main = $('#main'), rows = Object.fromEntries($$('[data-keep]').map(el => [el.dataset.keep, el.scrollLeft]));
@@ -289,7 +294,7 @@ function route() {
   if (changed) goTo(history.state?.y || 0);
   render();
   if (changed && !wantY) scrollTo({ top: 0, behavior: 'instant' });
-  $$('#main-nav a').forEach(a => { const on = a.hash === '#' + next || (next === 'team' && a.hash === '#teams') || (next === 'game' && a.hash === '#scores') || a.hash === NAV_HOME[next]; on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  $$('#main-nav a, #tabs a').forEach(a => { const on = a.hash === '#' + next || (next === 'team' && a.hash === '#teams') || (next === 'game' && a.hash === '#scores') || a.hash === NAV_HOME[next]; on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   if (next === 'scores') refreshScores(state.date, !!state.games);
   if (next === 'game') loadGame(arg);
   if (next === 'team') { loadTeam(arg); if (!TOOL.moves) loadMoves(); }
@@ -307,7 +312,9 @@ document.addEventListener('click', e => {
     return;
   }
   if (!b) return;
-  if (d.save) {
+  if (b.id === 'make-last5') lastFivePick();
+  else if (d.last5) openGraphic('form', { id: d.last5 });
+  else if (d.save) {
     const a = [...(state.news || []), ...Object.values(TEAM_PAGES).flatMap(t => t.news || []), ...state.savedStories].find(x => x.id === d.save);
     state.savedStories = isSaved(d.save) ? state.savedStories.filter(x => x.id !== d.save) : [a, ...state.savedStories].filter(Boolean).slice(0, 100);
     persist(); if (state.page === 'saved') render(); else $$(`[data-save="${CSS.escape(d.save)}"]`).forEach(x => { x.textContent = isSaved(d.save) ? 'Saved' : 'Save'; });
@@ -317,11 +324,12 @@ document.addEventListener('click', e => {
   else if (d.conf) { state.conf = d.conf; render(); }
   else if (d.share !== undefined) shareText(location.href, b.parentElement.querySelector('.shared') || b.parentElement.appendChild(Object.assign(document.createElement('span'), { className: 'shared', role: 'status' })), document.title);
   else if (b.id === 'menu') { if (document.body.classList.contains('menu-open')) backOut(); else { sheetOpened(); setMenu(true); } }
-  else if (b.id === 'search-open') { setMenu(false); search(); }
+  else if (['search-open', 'search-top'].includes(b.id)) { setMenu(false); search(); }
   else if (b.id === 'dialog-close') $('#dialog').close();
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'team-search') { state.teamQuery = e.target.value; $('#team-results').innerHTML = teamGrid(); }
+  if (e.target.id === 'last5-search') $('#last5-results').innerHTML = lastFiveRows(e.target.value.trim());
   if (e.target.id === 'global-search') $('#search-results').innerHTML = searchResults(e.target.value);
 });
 document.addEventListener('change', e => { if (e.target.id === 'gamedate' && e.target.value) refreshScores(e.target.value); });

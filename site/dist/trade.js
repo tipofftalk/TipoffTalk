@@ -39,9 +39,9 @@ function runTrade() {
 /* The mock trade look from the Instagram templates: photos, band, team panels, logo bars. */
 function tradePoster({ band, credit, photos, gets }) {
   const codes = Object.keys(gets);
-  return `<div class="poster" style="--n:${codes.length}"><div class="poster-photos">${photos.map(([code, name]) => `<span style="${teamStyle(code)}">${img(logo(code), 'ghost')}${cutout({ name })}</span>`).join('')}</div>
+  return `<div class="poster" style="--n:${codes.length}"><div class="poster-photos">${photos.map(([code, name]) => `<span style="${teamStyle(code)}">${img(logo(code), 'crest')}${cutout({ name })}</span>`).join('')}</div>
 <div class="band ${/break/i.test(band) ? 'gold' : ''}"><b>${esc(band)}</b><small>${esc(credit)}</small></div>
-<div class="poster-panels">${codes.map(code => `<div style="${teamStyle(code)}">${img(logo(code), 'ghost')}<h3>${esc(teamNick(code))} get</h3><ul>${gets[code].map(x => `<li>${esc(x).replace(/( \(.*\))/, '<small>$1</small>')}</li>`).join('')}</ul></div>`).join('')}</div>
+<div class="poster-panels">${codes.map(code => `<div style="${teamStyle(code)}"><h3>${esc(teamNick(code))} get</h3><ul>${gets[code].map(x => `<li>${esc(x).replace(/( \(.*\))/, '<small>$1</small>')}</li>`).join('')}</ul></div>`).join('')}</div>
 <div class="poster-logos">${codes.map(code => `<span style="${teamStyle(code)}">${img(logo(code))}</span>`).join('')}</div></div>`;
 }
 
@@ -54,7 +54,7 @@ const leagueNow = id => Object.values(LEAGUE.teams).flatMap(t => t.players).find
 
 function sendPanel(code) {
   const mine = TR.moves.filter(m => m.from === code);
-  return `<section class="send" style="${teamStyle(code)}">${img(logo(code), 'ghost')}<header><h2>${esc(teamNick(code))} send</h2><button data-remove-team="${code}" aria-label="Remove the ${esc(teamNick(code))}">Remove</button></header>
+  return `<section class="send" style="${teamStyle(code)}"><header>${img(logo(code), 'by')}<h2>${esc(teamNick(code))} send</h2><button data-remove-team="${code}" aria-label="Remove the ${esc(teamNick(code))}">Remove</button></header>
 <ul>${mine.map(assetRow).join('')}</ul><button class="add" data-sheet="${code}">+ Add player, pick or swap</button></section>`;
 }
 const teamChooser = n => `<button class="send choose" data-choose="1"><b>${['First team', 'Second team', 'Add a third team', 'Add a fourth team'][n]}</b><i>+</i></button>`;
@@ -78,7 +78,7 @@ function whyPanel(r) {
   const word = { works: 'Good to go', fails: 'Not allowed', check: 'Depends', empty: 'Not finished' }[r.verdict], rules = LEAGUE.rules;
   const line = r.apronAfter > rules.apron2 ? 'Over the second apron' : r.apronAfter > rules.apron1 ? 'Over the first apron' : r.taxAfter > rules.tax ? 'In the luxury tax' : r.capRoomAfter > 0 ? 'Under the cap' : 'Under the tax';
   const broke = r.lines.find(l => l.level === 'fail')?.big, bonus = Math.abs(r.apronAfter - r.taxAfter) > 50000;
-  return `<section class="why" style="${teamStyle(r.code)}">${img(logo(r.code), 'ghost')}<header><h3>${esc(teamNick(r.code))}</h3><b class="tag ${r.verdict}">${word}</b></header>
+  return `<section class="why" style="${teamStyle(r.code)}"><header>${img(logo(r.code), 'by')}<h3>${esc(teamNick(r.code))}</h3><b class="tag ${r.verdict}">${word}</b></header>
 ${broke ? `<div class="mega broke"><b>${esc(broke[0])}</b><small>${esc(broke[1])}</small></div>` : ''}<ul class="reasons">${r.lines.map(l => `<li class="${l.level}">${esc(l.text)}${l.rule ? ` <small>${esc(l.rule)}</small>` : ''}</li>`).join('')}</ul>
 <div class="stats">${bigStat(millions(r.outSalary), 'Salary out')}${bigStat(millions(r.inSalary), 'Salary in')}${bigStat(millions(r.taxAfter), 'Payroll after')}${bonus ? bigStat(millions(r.apronAfter), 'With possible bonuses, for the aprons') : ''}${bigStat(r.roster, 'Players after')}</div><p class="after">${line} after this trade.</p>${whatTheyGet(r).length ? `<h4>What it means for them</h4><ul class="gets">${whatTheyGet(r).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`;
 }

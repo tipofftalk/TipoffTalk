@@ -8,10 +8,8 @@
 .poster { margin: 0 calc(var(--side) * -1); background: #fff; }
 .poster-photos, .poster-panels, .poster-logos { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 7px; }
 .poster-photos span { position: relative; isolation: isolate; overflow: hidden; height: 74vw; background: var(--team); }
-.poster-photos .ghost { top: 42%; opacity: .3; width: 130%; }
 .poster-photos .cutout { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); height: 88%; max-width: none; }
 .poster-panels > div { position: relative; isolation: isolate; overflow: hidden; background: var(--team); padding: 18px 12px; display: flex; flex-direction: column; justify-content: center; min-height: 190px; }
-.poster-panels .ghost { opacity: .12; top: 50%; }
 .poster-panels h3 { font: 15px/1 var(--tipoff-label); letter-spacing: .1em; text-transform: uppercase; color: var(--trim); margin-bottom: 9px; }
 .poster-panels li { font: clamp(20px, 5.4vw, 46px)/1.1 var(--tipoff-label); text-transform: uppercase; text-shadow: 2px 3px 0 rgba(0, 0, 0, .35); padding-left: .3em; text-indent: -.3em; }
 .poster-panels li::before { content: "-"; }
@@ -23,7 +21,6 @@
 
 .sends { display: grid; gap: 7px; background: #fff; padding-bottom: 7px; }
 .send { position: relative; isolation: isolate; overflow: hidden; background: var(--team); padding: 20px var(--side) 22px; min-height: 230px; display: flex; flex-direction: column; }
-.send .ghost { opacity: .13; top: 50%; width: 120%; }
 .send header { display: flex; justify-content: space-between; align-items: center; }
 .send h2 { font: 20px/1.2 var(--tipoff-label); letter-spacing: .08em; text-transform: uppercase; color: var(--trim); }
 .send header button { font-size: 14px; min-height: 44px; padding-left: 20px; text-decoration: underline; text-underline-offset: 3px; }
@@ -58,7 +55,6 @@
 .why-title { padding-top: 40px; }
 .whys { display: grid; gap: 7px; }
 .why { position: relative; isolation: isolate; overflow: hidden; background: var(--team); padding: 24px var(--side) 28px; }
-.why .ghost { opacity: .12; top: 50%; }
 .why header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .why h3 { font: 900 52px/.84 var(--tipoff-display); text-transform: uppercase; transform: scaleY(1.14); transform-origin: bottom; margin-top: 8px; }
 .tag { font: 400 17px/1 var(--tipoff-label); text-transform: uppercase; background: #000; padding: 8px 11px; }
