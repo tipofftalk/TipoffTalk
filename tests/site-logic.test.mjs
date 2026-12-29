@@ -189,3 +189,10 @@ test('betting stories stay out and postponed games are not results', () => {
   for (const h of ['Curry scores on a 3-point shot', 'Nets erase a 20-point deficit', 'Underdog story in Utah']) assert.equal(run(`unsafeStory({headline:${JSON.stringify(h)}})`), false, h);
   assert.equal(run("phase({status:{type:{state:'post',description:'Postponed'}}})"), 'pre'); assert.equal(run("phase({status:{type:{state:'post',description:'Final'}}})"), 'post');
 });
+
+/* The words on top of the numbers: nothing may say more than the numbers do. */
+test('compare names both players and never picks a winner', () => {
+  const html = run(`(()=>{const old=[SAV.data,SAV.player,SAV.opponent,SAV.year];SAV.year=2027;SAV.data=[{...players[0],id:'a1',position:'G',fga:500,fta:200,threeA:200},{...players[3],id:'a2',position:'G',fga:500,fta:200,threeA:200}];SAV.player='a1';SAV.opponent='a2';const h=savCompare();[SAV.data,SAV.player,SAV.opponent,SAV.year]=old;return h})()`);
+  assert.match(html, /<h1[^>]*>Luka<br>vs Brunson<\/h1>/); assert.doesNotMatch(html, /\bleads?\b|\bwon\b|dead even/i);
+  assert.match(html, /class="more"><i[^>]*><\/i><b>36\.4/); assert.match(read('extra.css'), /\.face-off \.more b::after/);
+});
