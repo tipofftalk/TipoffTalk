@@ -84,7 +84,8 @@ function seasonAge(dob, year) { const m = String(dob || '').match(/^(\d+)\/(\d+)
 function careerSeasons(d, dob) {
   const c = (d.categories || []).find(x => x.name === 'averages'), by = new Map();
   for (const s of c?.statistics || []) { if (s.stats[0] === '-') continue; const old = by.get(s.season.year); if (!old || !s.teamId) by.set(s.season.year, s); }
-  return [...by.values()].sort((a, b) => a.season.year - b.season.year).map(s => ({ year: s.season.year, label: `${s.season.year - 1}-${String(s.season.year).slice(-2)}`, team: teamById(s.teamId)?.[0] || '', age: seasonAge(dob, s.season.year), ...Object.fromEntries(c.names.map((n, i) => [n, /-/.test(s.stats[i]) ? s.stats[i] : Number(s.stats[i])])) }));
+  const played = c ? teamsByYear(c.statistics || [], c.names) : {};
+  return [...by.values()].sort((a, b) => a.season.year - b.season.year).map(s => ({ year: s.season.year, label: `${s.season.year - 1}-${String(s.season.year).slice(-2)}`, team: played[s.season.year]?.[0][0] || '', teams: played[s.season.year] || [], age: seasonAge(dob, s.season.year), ...Object.fromEntries(c.names.map((n, i) => [n, /-/.test(s.stats[i]) ? s.stats[i] : Number(s.stats[i])])) }));
 }
 /* A best season needs 40 games, and 80 tries for threes, so a five-game cameo can't be a career high. Short careers fall back to every season. */
 function careerBest(list, k) {
@@ -98,8 +99,8 @@ function careerSection(p) {
   const k = PLAYER.careerStat, label = CAREER_STATS.find(x => x[0] === k)[1], list = c.seasons.filter(s => Number.isFinite(s[k])), max = Math.max(...list.map(s => s[k])) || 1, best = careerBest(list, k);
   if (!best) return `<section class="block"><h2 class="mid">Career arc</h2><div class="pick scroll" data-keep="career" role="group" aria-label="Stat">${CAREER_STATS.map(([v, l]) => `<button data-career="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div><p class="note">Not counted in his day.</p></section>`;
   return `<section class="block"><h2 class="mid">Career arc</h2><div class="pick scroll" data-keep="career" role="group" aria-label="Stat">${CAREER_STATS.map(([v, l]) => `<button data-career="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>
-<div class="mega"><b>${best[k].toFixed(1)}</b><small>Career best${best.year === NOW_YEAR ? ' so far' : ''}<br>${esc(best.label)}</small></div>
-<div class="arc" style="--n:${list.length}" role="img" aria-label="${esc(label)} by season: ${list.map(s => `${s.label} ${s[k]}`).join(', ')}">${list.map(s => `<div class="${s === best ? 'peak' : ''}"><b>${s[k].toFixed(1)}</b><i style="height:calc((100% - 28px) * ${(s[k] / max).toFixed(4)})"></i><small>'${String(s.year).slice(-2)}</small></div>`).join('')}</div>
+<div class="mega"><b>${best[k].toFixed(1)}</b><small>Career best${best.year === NOW_YEAR ? ' so far' : ''}<br>${esc(best.label)}</small></div>${stintLine(list)}
+<div class="arc" style="--n:${list.length}" role="img" aria-label="${esc(label)} by season: ${list.map(s => `${s.label} ${s[k]}`).join(', ')}">${list.map(s => `<div class="${s === best ? 'peak' : ''}"><b>${s[k].toFixed(1)}</b><i style="background:${TEAM_COLORS[eraLook(s.team, s.year).colors][2]};height:calc((100% - 28px) * ${(s[k] / max).toFixed(4)})"></i><small>'${String(s.year).slice(-2)}</small></div>`).join('')}</div>
 <p class="line">${makeButton('career', { id: p.id, y: SAV.year, key: k }, 'Make a career graphic')}</p><p class="note">${esc(label)}${/Pct/.test(k) ? '' : ' a game'}, regular season. Labels show the year each season ends. ${c.draft ? `Drafted ${esc(c.draft)}.` : ''}</p></section>`;
 }
 
@@ -114,7 +115,7 @@ function ageSection() {
   if (!ages.includes(PLAYER.age)) PLAYER.age = a.all && ages.includes(27) ? 27 : ages.at(-1);
   const x = ca.seasons.find(s => s.age === PLAYER.age), y = cb.seasons.find(s => s.age === PLAYER.age);
   return `<section class="same-age"><h2 class="mid">At the same age</h2><div class="pick scroll" data-keep="ages" role="group" aria-label="Age">${ages.map(n => `<button data-age="${n}" aria-pressed="${n === PLAYER.age}">${n}</button>`).join('')}</div>
-<div class="face-names"><span>${esc(a.name)}<small>${esc(x.label)}</small></span><span>${esc(b.name)}<small>${esc(y.label)}</small></span></div>${faceOff(ageRows(x, y), a.name, b.name)}
+<div class="then">${eraPanel(a, x)}${eraPanel(b, y)}</div>${faceOff(ageRows(x, y), a.name, b.name)}
 <p class="line">${makeButton('age')}</p></section>`;
 }
 /* One stat for two players: [label, left text, right text, left leads, right leads, left value, right value].

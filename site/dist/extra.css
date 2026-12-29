@@ -36,7 +36,7 @@
 /* Career arc */
 .arc { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 4px; height: 280px; margin-top: 30px; }
 .arc div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
-.arc i { width: 100%; background: #fff; flex: none; } .arc .peak i { background: var(--ink); }
+.arc i { width: 100%; background: #fff; flex: none; } .arc div:not(.peak) i { opacity: .6; } .arc div:not(.peak) b { color: #b5b5b5; }
 .arc div { position: relative; padding: 22px 0 24px; } .arc small { position: absolute; bottom: 0; font: 14px var(--tipoff-label); color: #b5b5b5; }
 .arc b { font: clamp(10px, calc(56vw / var(--n)), 20px)/1.3 var(--tipoff-label); }
 .same-age { margin-top: 70px; } .same-age .duel { margin-top: 18px; }
@@ -297,3 +297,12 @@ img[src*="/hou.png"]:not(.dim *) { filter: brightness(0) invert(1); }
 .desk-pic { max-width: 560px; aspect-ratio: 3 / 4; background: #101010; display: grid; place-items: center; } .desk-pic img { width: 100%; height: auto; display: block; } .desk-words textarea { width: 100%; max-width: 560px; background: #000; color: #fff; border: 0; border-bottom: 3px solid #fff; border-radius: 0; font: 500 18px/1.45 var(--tipoff-text); padding: 14px 0; margin-top: 12px; resize: vertical; }
 @media (min-width: 900px) { .desk-post { display: grid; grid-template-columns: 460px 1fr; gap: 0 56px; } .desk-post .mid { grid-column: 1 / -1; } .desk-words textarea { font-size: 21px; margin-top: 0; } }
 .btn.dark { background: #2e2e2e; color: #fff; min-height: 56px; }
+/* The team he played for that season (eras.js) */
+.then { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 18px calc(var(--side) * -1) 0; }
+.then > div { container-type: inline-size; position: relative; overflow: hidden; background: var(--team); min-height: 310px; padding: 14px 14px 18px; display: flex; flex-direction: column; justify-content: flex-end; }
+.then i { position: absolute; inset: 20px 0 auto; text-align: center; font: normal 900 min(44cqw, calc(188cqw / var(--n)))/.8 var(--tipoff-display); text-transform: uppercase; color: var(--trim); transform: scaleY(1.14); transform-origin: top; }
+.then img { position: absolute; left: 50%; bottom: 62px; width: 128cqw; max-width: none; translate: -50%; -webkit-mask: linear-gradient(#000 60%, transparent 97%); mask: linear-gradient(#000 60%, transparent 97%); }
+.then b { position: relative; font: 900 clamp(34px, 11vw, 96px)/.84 var(--tipoff-display); text-transform: uppercase; overflow-wrap: anywhere; }
+.then small { position: relative; font: 17px/1.2 var(--tipoff-label); margin-top: 6px; }
+.stints { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 18px; font: 22px/1.2 var(--tipoff-label); text-transform: uppercase; } .stints small { font-size: 15px; color: #b5b5b5; }
+@media (min-width: 760px) { .then { max-width: 1100px; margin-inline: auto; } .then > div { min-height: 480px; padding: 28px; } .then small { font-size: 24px; } .stints { font-size: 30px; } }
