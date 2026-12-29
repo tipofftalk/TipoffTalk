@@ -1,5 +1,5 @@
 /* The partner portal page. It only shows what the server sends for whoever is logged in. */
-let ME = null, OPEN = '', CODE = null, EDIT = null, ASK = '';
+let ME = null, OPEN = '', CODE = null, EDIT = null, ASK = '', PEEK = '';
 const say = (text, bad) => { const t = $('#toast'); t.textContent = text; t.className = 'on' + (bad ? ' bad' : ''); clearTimeout(say.t); say.t = setTimeout(() => { t.className = ''; }, 4500); };
 async function send(body) {
   let d = {}, r;
@@ -10,6 +10,8 @@ async function send(body) {
 /* This phone belongs to TipoffTalk, so its own visits to a partner's spot are never counted. */
 const markOwner = () => { if (ME?.role === 'admin') try { localStorage.setItem('tt-owner', '1'); } catch {} };
 async function refresh() { try { ME = await (await fetch('/api/portal')).json(); if (ME.error) throw 0; markOwner(); draw(); } catch { $('#main').innerHTML = '<section class="block first"><p class="say">The portal isn\'t answering. Try again in a minute.</p></section>'; } }
+/* Only the boxes someone changed get sent, so two phones saving at once don't undo each other. */
+const changed = form => Object.fromEntries([...form.elements].filter(x => x.name && x.type !== 'file' && (x.dataset.typed || (x.type === 'checkbox' ? x.checked !== x.defaultChecked : x.value !== (x.options ? [...x.options].find(o => o.defaultSelected) || x.options[0] : { value: x.defaultValue }).value))).map(x => [x.name, x.type === 'checkbox' ? x.checked : x.value]));
 const niceDay = d => dayName(d, { weekday: 'short', month: 'short', day: 'numeric' }), num = n => Number(n).toLocaleString('en-US');
 const total = (o, days) => { const from = days ? localDate(new Date(Date.now() - (days - 1) * 864e5)) : ''; return Object.entries(o).reduce((n, [d, v]) => (d >= from ? n + Number(v) : n), 0); };
 const NUMBERS = { views: 'Views', likes: 'Likes', comments: 'Comments', shares: 'Shares', saves: 'Saves', taps: 'Link taps' };
@@ -65,6 +67,7 @@ ${p.deal || p.terms || p.pay ? `<section class="block"><h2 class="mid">The deal<
 }
 
 /* TipoffTalk's side */
+const peeking = () => ME.partners?.find(p => p.id === PEEK);
 const left = p => { if (!p.end) return ''; const n = Math.round((Date.parse(p.end) - Date.parse(localDate())) / 864e5); return n < 0 ? 'Deal over' : n === 0 ? 'Ends today' : n <= 30 ? `Ends in ${n} ${n === 1 ? 'day' : 'days'}` : ''; };
 const nudge = (p, x) => `Hey! Your draft "${x.title}"${x.when ? ` for ${shortDay(x.when)}` : ''} is ready to look at. Open the TipoffTalk link I sent you to approve it or ask for a change.`;
 function ownerPage(all) {
@@ -77,7 +80,7 @@ function ownerPage(all) {
 ${p.posts.filter(x => x.id !== EDIT).map(x => `<article class="draft"><p class="when-post">${STATUS[x.status]}</p>${body(p, x)}${['approved', 'posted'].includes(x.status) ? `${x.status === 'posted' ? results(x) : ''}<details><summary>${x.status === 'posted' ? 'Update the numbers' : "It's up on Instagram"}</summary><form class="pf" data-form="live" data-id="${x.id}"><label>Went up on<input name="postedOn" type="date" value="${esc(x.postedOn || localDate())}"></label><label>Link to the post<input name="url" type="url" placeholder="https://www.instagram.com/p/..." value="${esc(x.url)}"></label><div class="six">${Object.entries(NUMBERS).map(([k, l]) => `<label>${l}<input name="${k}" inputmode="numeric" value="${esc(x.numbers[k] ?? '')}"></label>`).join('')}</div><p class="note">Copy these from Instagram's insights. Leave blank what you don't have.</p><button class="big-btn">Save</button></form></details>` : ''}<div class="asks">${x.status === 'waiting' ? `<button data-copy="${esc(nudge(p, x))}">Copy a message for them</button>` : ''}${x.status === 'posted' ? '' : `<button data-edit="${x.id}">Edit</button>`}<button class="danger" data-drop="${x.id}">Delete</button></div></article>`).join('')}</section>
 ${dealReport(p).replace('Saw your spot', 'Saw their spot').replace('Tapped your link', 'Tapped their link')}
 ${linkStats(p).replace('Your spot', 'Their spot').replace("You're on", "They're on").replace("You're not on", "They're not on").replace('taps on your link', 'taps on their link').replace('your own analytics', 'their own analytics')}
-<section class="block"><h2 class="mid">Their login</h2>${link ? `<p class="say">Send them this link. It logs them straight in.</p><p class="code">${esc(link)}</p><div class="asks"><button class="big-btn" data-copy="${esc(link)}">Copy the link</button></div><p class="note">Copy it now. For safety, it won't be shown again. Anyone with this link can see their page, so only send it to them.</p>` : `<p class="say">${p.hasCode ? 'They have a login. Making a new one turns the old one off.' : "They can't log in yet."}</p><button class="big-btn" data-code="${p.id}">${p.hasCode ? 'Make a new login' : 'Make their login'}</button>`}</section>
+<section class="block"><h2 class="mid">Their login</h2><p class="line"><button data-peek="${p.id}">See their page</button></p>${link ? `<p class="say">Send them this link. It logs them straight in.</p><p class="code">${esc(link)}</p><div class="asks"><button class="big-btn" data-copy="${esc(link)}">Copy the link</button></div><p class="note">Copy it now. For safety, it won't be shown again. Anyone with this link can see their page, so only send it to them.</p>` : `<p class="say">${p.hasCode ? 'They have a login. Making a new one turns the old one off.' : "They can't log in yet."}</p><button class="big-btn" data-code="${p.id}">${p.hasCode ? 'Make a new login' : 'Make their login'}</button>`}</section>
 <section class="block"><h2 class="mid">Details</h2>${details(p)}<div class="asks">${p.end && p.end < localDate() ? '' : `<button data-end="${p.id}">End this deal</button>`}<button class="danger" data-remove="${p.id}">Delete this partner</button></div></section></div>`;
 }
 const field = (label, name, value = '', more = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${more}></label>`;
@@ -93,6 +96,7 @@ const postForm = (p, x = {}) => `<form class="pf" data-form="post" data-id="${x.
 function draw() {
   $('#out').hidden = ME.role === 'out';
   $('#main').innerHTML = !ME.ready ? `<section class="block first">${headline('Partners', { lines: 1, max: 240, tag: 'h1' })}<p class="say">The partner portal isn't open yet.</p></section>`
+    : ME.role === 'admin' && peeking() ? partnerPage(peeking()) + `<p class="peek"><span>This is what ${esc(peeking().name)} sees</span><button data-peek="">Back to your side</button></p>`
     : ME.role === 'admin' ? ownerPage(ME.partners) : ME.role === 'partner' ? partnerPage(ME.partner)
       : `<section class="block first login">${headline('Partners', { lines: 1, max: 240, tag: 'h1' })}<p class="say">Check your drafts, see how your posts did, and find your deal.</p><form class="pf" data-form="login"><label>Your code<input name="code" type="password" required autocomplete="current-password" autocapitalize="off" spellcheck="false"></label><div><button class="big-btn">Log in</button></div></form><p class="note">Lost your code, or want to work with us? Message ${out('https://www.instagram.com/tipofftalk/', '@tipofftalk')} on Instagram.</p></section>`;
   $('[data-logo]').src = brandLogo(); fitHeadlines(); DIRTY = false;
@@ -100,8 +104,9 @@ function draw() {
 /* Half-typed details never vanish without a warning. */
 let DIRTY = false; const leaving = () => !DIRTY || confirm("You haven't saved your changes. Leave anyway?");
 document.addEventListener('input', e => { if (e.target.closest('[data-form="partner"], [data-form="post"]')) DIRTY = true; });
+document.addEventListener('input', e => { e.target.dataset.typed = 1; });
 addEventListener('beforeunload', e => { if (DIRTY) e.preventDefault(); });
-const go = id => { OPEN = id; EDIT = null; draw(); scrollTo(0, 0); };
+const go = id => { OPEN = id; EDIT = null; PEEK = ''; draw(); scrollTo(0, 0); };
 /* Shrinks a picture before sending, so phone photos go through. */
 async function shrink(file) {
   const pic = await createImageBitmap(file), k = Math.min(1, 1080 / pic.width, 1920 / pic.height), c = document.createElement('canvas'); c.width = Math.round(pic.width * k); c.height = Math.round(pic.height * k);
@@ -113,19 +118,21 @@ document.addEventListener('submit', async e => {
   e.preventDefault(); const form = e.target, d = form.dataset, b = Object.fromEntries(new FormData(form)), btn = form.querySelector('.big-btn'); btn.disabled = true;
   try {
     if (d.form === 'login') { if (await send({ do: 'login', code: b.code })) { markOwner(); go(''); } }
-    else if (d.form === 'partner') { const r = await send({ ...b, do: 'savePartner', id: d.id, paid: 'paid' in b, spotOn: 'spotOn' in b }); if (r) { say('Saved.'); if (!d.id) go(r.done.id); else draw(); } }
+    else if (d.form === 'partner') { const r = await send({ ...(d.id ? changed(form) : { ...b, paid: 'paid' in b, spotOn: 'spotOn' in b }), do: 'savePartner', id: d.id }); if (r) { say('Saved.'); if (!d.id) go(r.done.id); else draw(); } }
     else if (d.form === 'post') {
       let image = ''; try { if (b.file?.size) image = await shrink(b.file); } catch { say("That picture didn't open. Try a JPG or PNG.", true); return; }
-      delete b.file; if (await send({ ...b, do: 'savePost', partner: OPEN, id: d.id, image })) { EDIT = null; say(d.id ? 'Saved.' : 'Sent. It shows up on their page now.'); draw(); }
+      delete b.file; if (await send({ ...(d.id ? changed(form) : b), do: 'savePost', partner: OPEN, id: d.id, image })) { EDIT = null; say(d.id ? 'Saved.' : 'Sent. It shows up on their page now.'); draw(); }
     }
-    else if (d.form === 'live') { if (await send({ ...b, do: 'postLive', partner: OPEN, id: d.id })) { say('Saved.'); draw(); } }
+    else if (d.form === 'live') { if (await send({ ...changed(form), do: 'postLive', partner: OPEN, id: d.id })) { say('Saved.'); draw(); } }
     else if (d.form === 'changes') { if (await send({ do: 'answer', id: d.id, version: d.version, ok: false, note: b.note })) { ASK = ''; say('Sent. We\'ll fix it.'); draw(); } }
   } finally { btn.disabled = false; }
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'), d = b?.dataset; if (!b) return;
-  if (['open', 'edit', 'code', 'drop', 'end'].some(k => k in d) && !leaving()) return;
+  if (['open', 'edit', 'code', 'drop', 'end', 'peek'].some(k => k in d) && !leaving()) return;
   if (b.id === 'out') { if (await send({ do: 'logout' })) { CODE = null; go(''); } }
+  else if ('peek' in d) { const at = PEEK || d.peek; go(at); PEEK = d.peek; draw(); }
+  else if (PEEK && ('ask' in d || d.ok)) say('Only they can answer this.');
   else if ('open' in d) go(d.open);
   else if ('edit' in d) { EDIT = d.edit || null; draw(); $('[data-form="post"]')?.scrollIntoView({ block: 'center' }); }
   else if ('ask' in d) { ASK = d.ask; draw(); $('[data-form="changes"] textarea')?.focus(); }
@@ -141,5 +148,5 @@ document.addEventListener('click', async e => {
 /* A private link looks like /partners/#TT-XXXX. The code after # never reaches a server log, and it's wiped from the address right away. */
 (async () => {
   const code = location.hash.slice(1); if (code) history.replaceState(null, '', '/partners/');
-  if (/^TT-/i.test(code) && await send({ do: 'login', code })) draw(); else await refresh();
+  if (/^TT-/i.test(code) && await send({ do: 'login', code })) { PEEK = ME.preview || ''; draw(); } else await refresh();
 })();

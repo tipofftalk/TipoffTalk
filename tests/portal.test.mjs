@@ -103,3 +103,38 @@ test('logging in with your own code does not reset the guess limit', async () =>
   for (let i = 0; i < 20; i++) if ((await g.send({ do: 'login', code: i % 5 === 4 ? a.code : 'nope' + i })).status === 429) blocked++;
   assert.equal(blocked, 10);
 });
+/* A database that answers a little late, in any order, like the real one does. */
+const slow = db => async (...a) => { await new Promise(r => setTimeout(r, Math.random() * 3)); const v = await db(...a); await new Promise(r => setTimeout(r, Math.random() * 3)); return v; };
+test('saves that land at the same time all count', async () => {
+  const { db, a, b, draft } = await setup(), portal = createPortal({ env, db: slow(db) }), jay = person(portal, '5.5.5.5'), pa = person(portal, '5.5.5.6'); await jay.send({ do: 'login', code: PASS });
+  const save = more => jay.send({ do: 'savePartner', id: a.id, ...more }), mine = async () => (await jay.look()).body.partners.find(p => p.id === a.id);
+  // Two phones editing different boxes, and a new code, all at once.
+  const [, , code] = await Promise.all([save({ deal: 'Full season' }), save({ terms: 'Two posts a month' }), jay.send({ do: 'newCode', id: a.id }), save({ promised: '12' }), save({ paid: true })]);
+  let p = await mine(); assert.deepEqual([p.deal, p.terms, p.promised, p.paid, p.name, p.spot.on], ['Full season', 'Two posts a month', 12, true, 'Partner A', true]);
+  await Promise.all([pa.send({ do: 'login', code: code.done.code }), save({ deal: 'Half season' })]); p = await mine(); assert.deepEqual([p.deal, p.lastLogin, (await pa.look()).body.role], ['Half season', today(), 'partner']);
+  // Two people answering one draft: both notes are kept.
+  const id = await draft(); await Promise.all([pa.send({ do: 'answer', id, version: 1, ok: false, note: 'One' }), pa.send({ do: 'answer', id, version: 1, ok: false, note: 'Two' })]);
+  assert.deepEqual((await mine()).posts.find(x => x.id === id).notes.map(n => n.text).sort(), ['One', 'Two']);
+  // An OK and an edit at once: the OK never sticks to words they didn't see.
+  for (let i = 0; i < 8; i++) { const d = await draft(), [ok] = await Promise.all([pa.send({ do: 'answer', id: d, version: 1, ok: true }), jay.send({ do: 'savePost', partner: a.id, id: d, caption: 'Changed ' + i })]), x = (await mine()).posts.find(y => y.id === d); assert.deepEqual([x.caption, x.status, x.version], ['Changed ' + i, 'waiting', 2]); assert.ok([200, 409].includes(ok.status)); }
+  // Two partners can't both take one team page.
+  await save({ spotOn: false }); await jay.send({ do: 'savePartner', id: b.id, team: 'TOR', spotOn: false });
+  await Promise.all([save({ spotOn: true }), jay.send({ do: 'savePartner', id: b.id, spotOn: true })]); assert.ok((await jay.look()).body.partners.filter(x => x.live).length <= 1);
+  // Deleting wins. A late save doesn't bring half a partner back.
+  await Promise.all([jay.send({ do: 'deletePartner', id: a.id, name: 'Partner A' }), save({ deal: 'Late' }), pa.send({ do: 'login', code: code.done.code })]);
+  await save({ deal: 'Later' }); assert.equal((await jay.look()).body.partners.some(x => x.id === a.id), false);
+});
+test('a new picture replaces the old one everywhere', async () => {
+  const { db, jay, a, draft } = await setup(), id = await draft(), key = async () => { const x = (await jay.look()).body.partners.find(p => p.id === a.id).posts.find(p => p.id === id); return `image:${id}:${x.pic}`; }, first = await key();
+  await draft({ id, image: 'data:image/png;base64,' + Buffer.from('second').toString('base64') }); assert.equal(await db('GET', first), null);
+  assert.equal((await jay.look(`?image=${id}&partner=${a.id}`)).body.toString(), 'second');
+  const second = await key(); await jay.send({ do: 'deletePost', partner: a.id, id }); assert.equal(await db('GET', second), null);
+});
+test("opening a partner's link keeps TipoffTalk logged in", async () => {
+  const { portal, jay, a, b } = await setup(), before = jay.cookie();
+  const r = await jay.send({ do: 'login', code: a.code }); assert.deepEqual([r.status, r.role, r.preview, r.set], [200, 'admin', a.id, null]);
+  assert.equal(jay.cookie(), before); assert.equal((await jay.look()).body.role, 'admin'); assert.equal((await jay.look()).body.partners.find(p => p.id === a.id).lastLogin, ''); // looking isn't them logging in
+  assert.equal((await jay.send({ do: 'answer', id: 'x', version: 1, ok: true })).status, 403); // and can't answer for them
+  // A partner opening another link still just switches, and is never handed the admin side.
+  const p = person(portal); await p.send({ do: 'login', code: a.code }); const q = await p.send({ do: 'login', code: b.code }); assert.deepEqual([q.role, q.partner.name, q.preview], ['partner', 'Partner B', undefined]);
+});
