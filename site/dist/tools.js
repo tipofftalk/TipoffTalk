@@ -154,7 +154,7 @@ function readInjury(i, code) {
   const soft = /gtd|day/i.test(i.details?.fantasyStatus?.description || ''), word = (i.shortComment || '').match(/\b(questionable|doubtful|probable)\b/i)?.[1];
   const ruled = /\bruled out\b/i.test(i.shortComment || '') && Date.now() - Date.parse(i.date) < 36 * 36e5; // the status can lag behind the note
   const out = (/^out/i.test(i.status || '') && !soft) || (ruled && !word), label = out ? 'Out' : word ? word[0].toUpperCase() + word.slice(1).toLowerCase() : 'Day-to-day';
-  return { code, name: i.athlete?.displayName, kind: out ? 'out' : 'maybe', label, part: i.details?.type || '', note: unsafeStory({ headline: i.shortComment || '' }) ? '' : i.shortComment || '', date: i.date };
+  return { code, name: i.athlete?.displayName, kind: out ? 'out' : 'maybe', label, part: i.details?.type || '', note: unsafeStory({ headline: i.shortComment || '' }) ? '' : i.shortComment || '', date: i.date, back: i.details?.returnDate || '' };
 }
 async function loadInjuries() {
   try {
