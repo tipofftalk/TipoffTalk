@@ -229,7 +229,9 @@ function decidingStat(data, s) {
 /* The preview */
 const MAKE = { run: 0, kind: '', args: {}, blob: null, file: '' };
 const fileName = name => `tipofftalk-${String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.png`;
-const canShareFile = (...files) => { try { return matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files }); } catch { return false; } };
+/* Saving itself is in save.js. This prints what it says. */
+const saveNow = (files, name, way) => savePicture(files, name, { way }).then(r => { if (r.say && $('#card-say')) $('#card-say').textContent = r.say; });
+const saveMore = can => `${can.share ? '<button class="plain" id="card-share">Share</button>' : ''}${can.hold ? '<button class="plain" id="card-hold">Hold to save</button>' : ''}`;
 /* A carousel is the graphic on screen, then the others that tell the rest of the same story. */
 function carouselOf(kind, args, spec) {
   if (spec.roll) return spec.roll;
@@ -250,14 +252,9 @@ async function openCarousel() {
 }
 const rollFiles = () => MAKE.roll.filter(x => x.on).map((x, i) => new File([x.blob], fileName(`${i + 1}-${x.name}`), { type: 'image/png' }));
 function showCarousel() {
-  const files = rollFiles(), n = files.length, at = $('.roll')?.scrollLeft || 0, share = n > 0 && canShareFile(...files); let k = 0;
+  const files = rollFiles(), n = files.length, at = $('.roll')?.scrollLeft || 0, can = n && canSave(files); let k = 0;
   $('#card-frame').innerHTML = `<div class="roll">${MAKE.roll.map((x, i) => `<button data-slide="${i}" aria-pressed="${x.on}" aria-label="Slide ${i + 1}, ${x.on ? 'in' : 'left out'}"><img src="${x.url}" alt=""><b>${x.on ? ++k : 'Out'}</b></button>`).join('')}</div>`; $('.roll').scrollLeft = at;
-  $('#card-save').innerHTML = `${n ? `<button class="make" id="roll-save" data-how="${share ? 'share' : 'files'}">Save ${n === 1 ? 'the slide' : `all ${n}`}</button>` : ''}<button class="plain" id="roll-back">Back to one</button><p class="note" id="card-say" role="status">Tap a slide to leave it out.</p>`;
-}
-function saveCarousel(b) {
-  const files = rollFiles(), say = t => { if ($('#card-say')) $('#card-say').textContent = t; };
-  if (b.dataset.how === 'share') return navigator.share({ files }).catch(x => { if (x.name !== 'AbortError') { b.dataset.how = 'files'; b.textContent = `Download ${files.length}`; say("Your phone didn't open the menu. Download them instead."); } });
-  return files.reduce((wait, f) => wait.then(() => { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000); return new Promise(r => setTimeout(r, 350)); }), Promise.resolve()).then(() => say('Saved to your downloads, numbered in order.'));
+  $('#card-save').innerHTML = `${n ? `<button class="make" id="roll-save">${can.button}</button>${saveMore(can)}` : ''}<button class="plain" id="roll-back">Back to one</button><p class="note" id="card-say" role="status">Tap a slide to leave it out.${n ? ` ${can.note}` : ''}</p>`;
 }
 async function openGraphic(kind, args = {}) {
   const run = ++MAKE.run; Object.assign(MAKE, { kind, args, blob: null });
@@ -272,9 +269,9 @@ async function openGraphic(kind, args = {}) {
     $$('#card-picks .pick').forEach((el, i) => { el.scrollLeft = at[i] || 0; const on = el.querySelector('[aria-pressed="true"]'); if (on) { const box = el.getBoundingClientRect(), o = on.getBoundingClientRect(); if (o.left < box.left || o.right > box.right) el.scrollLeft += o.left - box.left - (box.width - o.width) / 2; } });
     const blob = await drawOne(spec); if (run !== MAKE.run || !$('#card-view')) return;
     if (MAKE.url) URL.revokeObjectURL(MAKE.url); Object.assign(MAKE, { blob, file: fileName(spec.name), url: URL.createObjectURL(blob) });
-    const share = canShareFile(new File([blob], MAKE.file, { type: 'image/png' }));
+    const can = canSave(blob);
     $('#card-frame').innerHTML = `<button id="card-zoom" aria-label="See it full screen"><img src="${MAKE.url}" alt="Your graphic" width="1500" height="2000"></button>`;
-    $('#card-save').innerHTML = `${share ? '<button class="make" id="card-share">Save or share</button>' : ''}<button class="${share ? 'plain' : 'make'}" id="card-download">Download</button>${carouselOf(kind, args, spec).length > 1 ? '<button class="plain" id="card-roll">Make a carousel</button>' : ''}<p class="note" id="card-say" role="status">${share ? 'Tap Save Image in the menu that opens.' : '1500 x 2000, sized for Instagram.'}</p>`;
+    $('#card-save').innerHTML = `<button class="make" id="card-download">${can.button}</button>${saveMore(can)}${carouselOf(kind, args, spec).length > 1 ? '<button class="plain" id="card-roll">Make a carousel</button>' : ''}<p class="note" id="card-say" role="status">${can.how === 'download' ? '1500 x 2000, sized for Instagram.' : can.note}</p>`;
   } catch (e) {
     if (run !== MAKE.run || !$('#card-view')) return;
     // Keep the other choices on screen, so a graphic we can't make is never a dead end.
@@ -291,11 +288,11 @@ document.addEventListener('click', e => {
   else if (d.cardHead) openGraphic(MAKE.kind, { ...MAKE.args, head: d.cardHead, own: false });
   else if (b.id === 'card-roll') openCarousel();
   else if (b.id === 'roll-back') openGraphic(MAKE.kind, MAKE.args);
-  else if (b.id === 'roll-save') saveCarousel(b);
+  else if (b.id === 'roll-save') saveNow(rollFiles());
+  else if (b.id === 'card-download') saveNow(MAKE.blob, MAKE.file);
+  else if (b.id === 'card-share' || b.id === 'card-hold') $('.rolling') ? saveNow(rollFiles(), '', b.id.slice(5)) : saveNow(MAKE.blob, MAKE.file, b.id.slice(5));
   else if (d.slide) { const x = MAKE.roll[d.slide]; x.on = !x.on; showCarousel(); $(`[data-slide="${d.slide}"]`)?.focus(); }
   else if (b.id === 'card-own') { $('#card-words').hidden = false; $('#card-text').focus(); }
   else if (b.id === 'card-zoom') b.setAttribute('aria-label', b.classList.toggle('full') ? 'Make it small again' : 'See it full screen');
-  else if (b.id === 'card-download') { const a = document.createElement('a'); a.href = MAKE.url; a.download = MAKE.file; a.click(); $('#card-say').textContent = 'Saved to your downloads.'; }
-  else if (b.id === 'card-share') navigator.share({ files: [new File([MAKE.blob], MAKE.file, { type: 'image/png' })] }).catch(x => { if (x.name !== 'AbortError') $('#card-say').textContent = "Your phone didn't open the menu. Use Download instead."; });
 });
 document.addEventListener('submit', e => { if (e.target.id !== 'card-words') return; e.preventDefault(); const t = $('#card-text').value.trim(); openGraphic(MAKE.kind, { ...MAKE.args, head: t, own: !!t }); });

@@ -147,10 +147,11 @@ main:focus { outline: none; }
 .results .won i { color: var(--ink); }
 .results span { font: 18px/1.1 var(--tipoff-label); text-transform: uppercase; flex: 1; }
 .results small { color: #a6a6a6; white-space: nowrap; }
-.hurt li { padding: 12px 0 14px; display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; align-items: baseline; }
+.hurt li { padding: 12px 0 14px; display: grid; grid-template-columns: 84px 1fr auto; gap: 2px 14px; align-items: baseline; }
+.hurt .cutout { grid-row: 1 / span 2; align-self: start; width: 84px; height: 72px; object-fit: cover; object-position: bottom; background: var(--team); } .hurt .cutout.crest { object-fit: contain; padding: 8px; }
 .hurt b { font: 900 36px/.95 var(--tipoff-display); text-transform: uppercase; }
 .hurt i { font: 17px/1.1 var(--tipoff-label); text-transform: uppercase; color: var(--ink); }
-.hurt p { grid-column: 1 / -1; color: #c4c4c4; max-width: 46em; }
+.hurt p { grid-column: 2 / -1; color: #c4c4c4; max-width: 46em; }
 .roster { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
 .man { position: relative; isolation: isolate; overflow: hidden; flex: 0 0 62vw; max-width: 290px; height: 340px; background: var(--team); display: flex; flex-direction: column; justify-content: flex-end; padding: 14px 16px; scroll-snap-align: start; }
 .man .cutout { position: absolute; z-index: -2; bottom: 84px; left: 50%; transform: translateX(-50%); height: 236px; max-width: none; }

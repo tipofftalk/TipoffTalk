@@ -1,6 +1,7 @@
 // The photo proxy: strict about what it accepts, and it finds the closest season without asking the real NBA.com.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { GET } from '../api/headshot.js';
 
 const real = globalThis.fetch, asked = [];
@@ -22,4 +23,9 @@ test('no photo is a plain not found, and an outage is not remembered as one', as
   site([]); assert.equal((await get('id=893&team=CHI&year=1991')).status, 404);
   site([], true); const r = await get('id=893&team=CHI&year=1991'); assert.equal(r.status, 502); assert.equal(r.headers.get('cache-control'), null);
   site(['latest']); assert.equal((await get('id=893')).status, 200);
+});
+test("NBA.com's gray outline counts as no photo", async () => {
+  const outline = readFileSync(new URL('./fixtures/nba-nobody.png', import.meta.url));
+  globalThis.fetch = async () => new Response(outline, { headers: { 'content-type': 'image/png' } });
+  assert.equal((await get('id=1643022&small=1')).status, 404);
 });

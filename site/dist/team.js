@@ -40,7 +40,7 @@ function capPosition(t, rules) {
   if (t.capRoom > 0) return ['Cap space', `${millions(t.capRoom)} of room.`];
   return ['Under the tax', `${millions(rules.tax - t.tax)} below the line.`];
 }
-const pickLabel = (code, p) => `${p.year} ${p.round === 1 ? '1st' : '2nd'}${p.desc === 'Own' ? '' : ` (${p.desc.replace(/\s*\((.*)\)$/, ', $1')})`}`;
+const pickLabel = (code, p) => `${p.year} ${p.round === 1 ? '1st' : '2nd'}${pickTag(p, code)}`;
 
 function moneySection(code) {
   const t = LEAGUE?.teams[code], rules = LEAGUE?.rules;
@@ -57,7 +57,7 @@ const jjNote = () => `<p class="note">Salaries and picks from <a href="https://j
 function pickSection(code) {
   const t = LEAGUE?.teams[code]; if (!t) return '';
   const firsts = t.picks.filter(p => p.round === 1), seconds = t.picks.filter(p => p.round === 2);
-  return `<section class="block"><h2 class="mid">Draft picks</h2><p class="say">First-rounders through ${capYear() + 6}. Some are swaps or protected, so read the fine print.</p><ul class="picks">${firsts.map(p => `<li>${esc(pickLabel(code, p))}${/^no/i.test(p.status) ? ' <small>Can\'t be traded right now</small>' : ''}</li>`).join('') || `<li>No first-round picks through ${capYear() + 6}</li>`}</ul>${seconds.length ? `<details><summary>${seconds.length} second-rounders</summary><ul class="picks small">${seconds.map(p => `<li>${esc(pickLabel(code, p))}</li>`).join('')}</ul></details>` : ''}
+  return `<section class="block"><h2 class="mid">Draft picks</h2><p class="say">First-rounders through ${capYear() + 6}, and what has to happen for them to get each one.</p><ul class="picks">${firsts.map(p => `<li>${esc(pickLabel(code, p))}${/^no/i.test(p.status) ? ' <small>Can\'t be traded right now</small>' : ''}</li>`).join('') || `<li>No first-round picks through ${capYear() + 6}</li>`}</ul>${seconds.length ? `<details><summary>${seconds.length} second-rounders</summary><ul class="picks small">${seconds.map(p => `<li>${esc(pickLabel(code, p))}${p.doubt ? ' <small>Pick lists disagree on this one</small>' : ''}</li>`).join('')}</ul></details>` : ''}
 ${jjNote()}</section>`;
 }
 
@@ -93,7 +93,7 @@ ${page.ranks?.length ? `<section class="block"><h2 class="mid">Where they rank</
 ${scheduleSection(code, games)}`,
   roster: ({ code, roster }) => {
     const deal = deals().filter(x => x.codes.includes(code)).slice(0, 4);
-    return `${roster.length ? `<div class="roster" data-keep="roster">${[...roster].sort((a, b) => (b.stats?.ppg || 0) - (a.stats?.ppg || 0)).map(p => `<${p.stats ? `a href="#savant/${esc(p.stats.id)}"` : 'div'} class="man">${cutout({ ...p, head: p.stats?.head }, { tile: true })}<b>${esc(p.name)}</b><small>${hurtTag(p.name)}${esc([p.pos, p.twoWay ? 'two-way' : '', p.stats ? savFmt(p.stats.ppg) + ' points' : 'No stats yet'].filter(Boolean).join(' · '))}</small></${p.stats ? 'a' : 'div'}>`).join('')}</div>` : leagueWait('Loading the roster')}
+    return `${roster.length ? `<div class="roster" data-keep="roster">${[...roster].sort((a, b) => (b.stats?.ppg || 0) - (a.stats?.ppg || 0)).map(p => `<${p.stats ? `a href="#savant/${esc(p.stats.id)}"` : 'div'} class="man">${cutout({ ...p, code, head: p.stats?.head }, { tile: true })}<b>${esc(p.name)}</b><small>${hurtTag(p.name)}${esc([p.pos, p.twoWay ? 'two-way' : '', p.stats ? savFmt(p.stats.ppg) + ' points' : 'No stats yet'].filter(Boolean).join(' · '))}</small></${p.stats ? 'a' : 'div'}>`).join('')}</div>` : leagueWait('Loading the roster')}
 ${depthSection(roster)}
 ${deal.length ? `<section class="block"><h2 class="mid">Latest moves</h2><ul class="moves">${deal.map(moveLine).join('')}</ul><p class="line"><a href="#moves">Around the league</a></p></section>` : ''}`;
   },

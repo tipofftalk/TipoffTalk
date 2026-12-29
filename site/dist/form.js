@@ -97,7 +97,7 @@ function formTab(p) {
   const log = SAV.logs[savLogKey()];
   if (!log || log.state === 'loading') return '<p class="wait">Loading his games</p>';
   if (log.state === 'error') return '<div class="block"><p class="say">His game log didn\'t load.</p><p class="line"><button id="sav-log-retry">Try again</button></p></div>';
-  return formRows(log.rows).length ? splitSection(p) + trendSection(p, log.rows) + savRecentTable(p) : '<div class="block"><p class="say">No games this season yet.</p></div>';
+  return formRows(log.rows).length ? splitSection(p) + lastFive(p) + part(() => atAge(p)) + trendSection(p, log.rows) : '<div class="block"><p class="say">No games this season yet.</p></div>';
 }
 
 /* How a split is named on its graphic */

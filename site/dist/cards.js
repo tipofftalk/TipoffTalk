@@ -8,12 +8,12 @@ const SOFT = 'rgba(255,255,255,.8)', TALL_CAP = .79, SMALL_CAP = .87; // height 
 
 /* A photo gets 8 seconds. After that the graphic is made without it. */
 const loadPhoto = src => new Promise(done => { if (!src) return done(null); setTimeout(() => done(null), 8000); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => done(i); i.onerror = () => done(null); i.src = src; });
+const firstPhoto = async list => { for (const src of list) { const i = await loadPhoto(src); if (i) return i; } return null; };
 /* Large photo first, ESPN's if that one is missing. */
 async function facePhoto(p) {
   if (p.look) return loadPhoto(p.photo); // dressed for one season: that jersey or nothing
   if (p.all) return (p.nba && await loadPhoto(bigPhoto(p.nba))) || loadPhoto(p.head);
-  const known = leaguePlayer(p.name), id = p.nba || known?.nba;
-  return (id && await loadPhoto(bigPhoto(id))) || loadPhoto(p.head || SAV.currentData.find(x => playerKey(x.name) === playerKey(p.name))?.head);
+  return firstPhoto(facePics(p));
 }
 /* The Rockets' logo is the same red as their background, so on their own colour it's drawn in white. */
 async function markOf(code) {
@@ -206,7 +206,7 @@ const versusCard = (a, b, title, rows, note) => async k => {
   const names = [a, b].map(p => (p.crest ? [p.name] : nameLines(p.name))), size = k.fit(names.flat(), HALF, 112), step = size * (TALL_CAP + .12), W = 536, bottom = [a, b].some(p => p.sub) ? 640 : 690;
   [a, b].forEach((p, i) => {
     const left = i * 544, mid = i ? RIGHT : LEFT, base = cardColors(p.team)[0];
-    k.clip(left, 0, W, 1440, () => { k.ground(p.team, left, W, 420, .22); if (p.crest) k.logo(art[i][1], mid, 330, 400); else if (art[i][0]) k.photo(art[i][0], mid, 610, 468, { from: .62, to: .95 }); else k.tall(p.nick || '', mid, 400, k.fit(p.nick || '', HALF, 230), { align: 'center', color: cardColors(p.team)[1] }); });
+    k.clip(left, 0, W, 1440, () => { k.ground(p.team, left, W, 420, .22); if (p.crest) k.logo(art[i][1], mid, 330, 400); else if (art[i][0]) k.photo(art[i][0], mid, 610, 468, { from: .62, to: .95 }); else { const big = p.nick || (p.look?.year ? seasonName(p.look.year) : ''); k.tall(big, mid, 400, k.fit(big, HALF, 230), { align: 'center', color: cardColors(p.team)[1] }); } });
     names[i].forEach((l, j) => k.tall(l, mid, bottom - step * (names[i].length - 1 - j), size, { align: 'center', shadow: base }));
     if (p.sub) k.small(p.sub, mid, 692, 32, { align: 'center', color: SOFT, max: HALF });
   });
@@ -253,7 +253,7 @@ const askCard = ({ sides: men, title, hint, note }) => Object.assign(async k => 
 /* A list: top 10s, standings, injuries, salaries. rows: [{ n, code, name, value, small, p }]
    Three rows or fewer get big rows with the value under the name, so a short list still fills the page. */
 const listCard = ({ title, sub, rows, note }) => async k => {
-  const { R, BOTTOM } = CARD, art = await Promise.all(rows.map(async r => [await markOf(r.code), r.p?.head ? await loadPhoto(tilePhoto(r.p.head)) : null]));
+  const { R, BOTTOM } = CARD, art = await Promise.all(rows.map(async r => [await markOf(r.code), r.p?.all ? await loadPhoto(tilePhoto(r.p.head)) : r.p ? await firstPhoto(facePics({ name: r.name, ...r.p }, { tile: true })) : null]));
   const few = rows.length < 4, top0 = 336, h = few ? [0, 520, 410, 302][rows.length] : (BOTTOM + 6 - top0) / rows.length > 174 ? Math.min(230, (BOTTOM + 6 - top0) / rows.length) : (BOTTOM + 6 - top0) / rows.length, gap = 6, box = h - gap, top = top0 + (few ? (BOTTOM + 6 - top0 - h * rows.length) / 2 : 0);
   const numbered = rows.some(r => r.n !== undefined), two = rows.some(r => r.small), face = Math.min(h, 230) * .72, pic = few ? 40 + h * .42 : numbered ? 268 : Math.max(158, face * .9), left = few ? pic + h * .42 + 24 : pic + face + 22;
   k.header(title, sub);
