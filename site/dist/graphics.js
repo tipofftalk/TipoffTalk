@@ -92,13 +92,13 @@ const GRAPHICS = {
   },
   compare(g) {
     const a = savPlayer(SAV.player), b = savPlayer(SAV.opponent), sub = p => (p.all ? p.span : `${p.gp} games`), plain = a.all ? 'Career head to head' : `${SAV.season} head to head`, h = pickHead(g, HEADS.two(a, b), plain);
-    return { name: `${a.name}-vs-${b.name}`, heads: h, paint: versusCard({ ...a, sub: sub(a) }, { ...b, sub: sub(b) }, h.head, compareRows(a, b), `Per game. Stats: ESPN${a.wiki || b.wiki ? ' and Wikipedia (CC BY-SA)' : ''}  ·  @tipofftalk`) };
+    return { name: `${a.name}-vs-${b.name}`, heads: h, paint: versusCard({ ...a, sub: sub(a) }, { ...b, sub: sub(b) }, h.head, compareRows(a, b), `Per game. Stats: ESPN${a.wiki || b.wiki ? ' and Wikipedia (CC BY-SA)' : ''}  ·  @tipofftalk`), video: () => compareReel(a, b) };
   },
   age(g) {
     const a = savPlayer(SAV.player), b = savPlayer(SAV.opponent), at = p => PLAYER.career[p.id]?.seasons?.find(s => s.age === PLAYER.age), x = at(a), y = at(b);
     if (!x || !y) throw miss('Their careers are still loading. Try again in a second.');
     const plain = `Both in their age ${PLAYER.age} season`, h = pickHead(g, HEADS.two(a, b, ` at ${PLAYER.age}`), plain);
-    return { name: `${a.name}-vs-${b.name}-age-${PLAYER.age}`, heads: h, paint: versusCard({ ...eraPlayer(a, x), sub: x.label }, { ...eraPlayer(b, y), sub: y.label }, h.head, ageRows(x, y), `Per game. ${ESPN_LINE}`) };
+    return { name: `${a.name}-vs-${b.name}-age-${PLAYER.age}`, heads: h, paint: versusCard({ ...eraPlayer(a, x), sub: x.label }, { ...eraPlayer(b, y), sub: y.label }, h.head, ageRows(x, y), `Per game. ${ESPN_LINE}`), video: () => compareReel(eraPlayer(a, x), eraPlayer(b, y), ageRows(x, y), `Both at ${PLAYER.age}. ${ESPN_LINE}`) };
   },
   /* Any two players, any year (versus.js), each dressed for the team he played for that season. */
   versus(g) {
@@ -106,7 +106,8 @@ const GRAPHICS = {
     const dress = i => { const p = now.pair[i].all || now.pair[i].cur, s = now.lines[i], own = now.mode === 'career' ? null : s, d = eraPlayer(own ? now.pair[i].cur || p : p, own); return { ...d, name: now.pair[i].name, sub: own ? `${s.label}, age ${s.age}` : p.span || 'Career' }; };
     const [a, b] = [dress(0), dress(1)], ages = now.lines.map(l => l.age), plain = now.mode === 'career' ? 'Whole careers' : now.mode === 'age' && ages[0] === ages[1] ? `Both at ${ages[0]}` : `${now.names[0]} at ${ages[0]}, ${now.names[1]} at ${ages[1]}`;
     const wiki = now.pair.some(p => p.all?.wiki);
-    return { name: `${a.name}-vs-${b.name}`, heads: pickHead(g, [], plain), paint: versusCard(a, b, g.head || plain, now.rows.filter(r => r[0] !== 'Minutes' && [r[1], r[2]].some(v => /\d/.test(v))), `Per game. ${wiki ? 'Stats: ESPN and Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE}`) };
+    const rows = now.rows.filter(r => r[0] !== 'Minutes' && [r[1], r[2]].some(v => /\d/.test(v))), from = wiki ? 'Stats: ESPN and Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE;
+    return { name: `${a.name}-vs-${b.name}`, heads: pickHead(g, [], plain), paint: versusCard(a, b, g.head || plain, rows, `Per game. ${from}`), video: () => compareReel(a, b, rows, `${plain}. ${from}`) };
   },
   top(g) {
     const col = SAV_COLUMNS.find(x => x[0] === SAV.sort), metric = SAV_METRICS.find(m => m.key === SAV.sort), name = { ppg: 'Points a game', rpg: 'Rebounds a game', apg: 'Assists a game', gp: 'Games played', mpg: 'Minutes a game' }[SAV.sort] || metric?.label || col[1];
@@ -139,7 +140,7 @@ const GRAPHICS = {
     let why = ''; const { id, who, team } = a, data = await cardGame(id), { comp, g, s, now, box } = gameParts(id, data), players = needRows(box.flatMap(t => t.rows).filter(p => !p.dnp).sort((a, b) => b.pts - a.pts), 'No box score yet. It shows up after tipoff.'), p = players.find(x => x.id === who) || players.find(x => x.team === team) || players[0];
     const me = s.find(x => x.code === p.team), them = s.find(x => x.code !== p.team), done = now === 'post', plain = `${done ? (me.won ? 'W' : 'L') : 'Live'} ${me.score}-${them.score} ${signedPlace(me, them)}`, h = pickHead(a, HEADS.night(p, me, them), plain);
     if (done && SAV.currentData.some(x => x.id === String(p.id))) try { why = whyItMatters(await cardLog({ id: String(p.id), team: p.team }), id); } catch {} // a nice extra, never worth losing the graphic over
-    return { name: `${p.name}-${p.pts}-points`, heads: h, set: gameSet(id, now), options: [['who', p.id, players.map(x => [x.id, lastName(x.name)])]], paint: playerCard(p, { title: h.head, sub: [h.head === plain ? '' : plain, why].filter(Boolean).join('.  '), rows: [nightTop(p), nightCells(p)].filter(r => r.length), note: `${done ? '' : cardLabel({ ...g, date: comp.date }) + '. '}${cardDay(comp.date)}. Box score: ESPN  ·  @tipofftalk` }) };
+    return { name: `${p.name}-${p.pts}-points`, heads: h, set: gameSet(id, now), options: [['who', p.id, players.map(x => [x.id, lastName(x.name)])]], paint: playerCard(p, { title: h.head, sub: [h.head === plain ? '' : plain, why].filter(Boolean).join('.  '), rows: [nightTop(p), nightCells(p)].filter(r => r.length), note: `${done ? '' : cardLabel({ ...g, date: comp.date }) + '. '}${cardDay(comp.date)}. Box score: ESPN  ·  @tipofftalk` }), video: done && (() => nightReel({ id, who: p.id, head: h.head === plain ? '' : h.head })) };
   },
   /* Live streaks, or who is about to pass whom */
   async board(a) {
@@ -265,7 +266,7 @@ async function showCard(run) {
   if (MAKE.url) URL.revokeObjectURL(MAKE.url); Object.assign(MAKE, { blob, file: madeFile(spec.name), url: URL.createObjectURL(blob) });
   const can = canSave(blob), story = asStory(), [w, h] = story ? [1080, 1920] : [1500, 2000];
   $('#card-frame').innerHTML = `<button id="card-zoom" aria-label="See it full screen"><img src="${MAKE.url}" alt="Your graphic" width="${w}" height="${h}"></button>`;
-  $('#card-save').innerHTML = `<button class="make" id="card-download">${can.button}</button>${saveMore(can)}${carouselOf(kind, args, spec).length > 1 ? `<button class="plain" id="card-roll">${story ? 'Make a set of Stories' : 'Make a carousel'}</button>` : ''}<p class="note" id="card-say" role="status">${can.how === 'download' ? `${w} x ${h}, sized for ${story ? 'Stories' : 'Instagram'}.` : can.note}</p>`;
+  $('#card-save').innerHTML = `<button class="make" id="card-download">${can.button}</button>${saveMore(can)}${carouselOf(kind, args, spec).length > 1 ? `<button class="plain" id="card-roll">${story ? 'Make a set of Stories' : 'Make a carousel'}</button>` : ''}${videoMaker(spec)}<p class="note" id="card-say" role="status">${can.how === 'download' ? `${w} x ${h}, sized for ${story ? 'Stories' : 'Instagram'}.` : can.note}</p>`;
 }
 const cardFailed = e => { $('#card-frame').innerHTML = `<p class="say">${esc(e.friendly ? e.message : "That graphic didn't work. Try again.")}</p>`; };
 async function pickSize(size) {
@@ -275,7 +276,7 @@ async function pickSize(size) {
 }
 async function openGraphic(kind, args = {}) {
   const run = ++MAKE.run; Object.assign(MAKE, { kind, args, spec: null, blob: null });
-  $('#card-view')?.classList.remove('rolling');
+  $('#card-view')?.classList.remove('rolling', 'filming');
   if (!$('#card-view') || !$('#dialog').open) dialog('Your graphic', `<div id="card-view"><div id="card-picks"></div>${storyCard ? `<div class="pick card-size" role="group" aria-label="Size">${['post', 'story'].map(v => `<button data-card-size="${v}" aria-pressed="${v === MAKE.size}">${v}</button>`).join('')}</div>` : ''}<div class="card-frame" id="card-frame"></div><div class="card-save" id="card-save"></div></div>`);
   $('#card-frame').innerHTML = '<p class="wait">Making it</p>'; $('#card-save').innerHTML = ''; $('#dialog').scrollTop = 0;
   let spec;

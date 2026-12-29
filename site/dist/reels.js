@@ -20,10 +20,11 @@ function reelNumbers(p) {
   const [points, ...rest] = nightTop(p), good = [...rest.filter(c => Number(c[0]) >= 4), ...nightCells(p).filter(c => c[1] !== 'minutes')];
   return [points, ...good].slice(0, 5);
 }
-async function nightReel({ id, who }) {
+async function nightReel({ id, who, head }) {
   const data = await cardGame(id), { comp, s, now, box } = gameParts(id, data), men = needRows(box.flatMap(t => t.rows).filter(p => !p.dnp).sort((a, b) => b.pts - a.pts), 'No box score yet. It shows up after tipoff.'), p = men.find(x => x.id === who) || men[0];
   if (now !== 'post') throw miss('That game is still going. Make the video after the final.');
-  const me = s.find(x => x.code === p.team), them = s.find(x => x.code !== p.team), score = `${me.won ? 'W' : 'L'} ${me.score}-${them.score} ${signedPlace(me, them)}`, head = HEADS.night(p, me, them)[0], cells = reelNumbers(p), note = `${cardDay(comp.date)}. Box score: ESPN  ·  @tipofftalk`;
+  const me = s.find(x => x.code === p.team), them = s.find(x => x.code !== p.team), score = `${me.won ? 'W' : 'L'} ${me.score}-${them.score} ${signedPlace(me, them)}`, cells = reelNumbers(p), note = `${cardDay(comp.date)}. Box score: ESPN  ·  @tipofftalk`;
+  head ??= HEADS.night(p, me, them)[0];
   const [face, badge, mark] = await Promise.all([facePhoto(p), markOf(p.team), loadPhoto(brandLogo()), reelReady()]), [base, trim] = cardColors(p.team), { MID, ROOM } = CARD;
   const beat = .85, seconds = Math.min(7, Math.max(5, cells.length * beat + 2)), end = cells.length * beat, nameAt = 1050, slot = 1322, shelf = 1478;
   let top = 0; const words = reelLayer(k => { top = k.name(p.name, MID, nameAt, { shadow: base }); }), h = Math.min(900, (top - 16 - 275) / .655);
