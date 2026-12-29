@@ -2,7 +2,11 @@
    ESPN players carry career totals through last season (this season is added live). Greats ESPN doesn't cover
    carry the career averages from their Wikipedia page, so anything that needs shot totals is blank for them. */
 const ALL_TIME = { raw: null, loading: false, failed: false };
-const ALL_MIN = { threePct: p => p.threeA >= 250, three36: p => p.threeA >= 250, ftPct: p => p.wiki || p.fta >= 500, astto: p => p.to >= 100 };
+/* Career minimums for the shooting stats: Basketball Reference's, which are the usual ones for all-time lists.
+   https://www.basketball-reference.com/about/rate_stat_req.html (read December 28, 2026)
+   Wikipedia has no totals, so those players carry what that site's own lists say about them: `m3` made 250 threes, `lowft` made fewer than 1,200 free throws. */
+const ALL_MIN = { threePct: p => p.wiki ? p.m3 : p.threeM >= 250, ftPct: p => p.wiki ? !p.lowft : p.ftm >= 1200, efg: p => p.fgm >= 2000, ts: p => p.fga + .44 * p.fta >= 5000, astto: p => p.to >= 100 };
+const COUNTED = 400; // games with steals and blocks on record before they can be ranked, the same bar as the points list
 const nbaTile = id => `/api/headshot?id=${id}&small=1`; // through our own server, because the NBA's can stall in a browser
 const careerSpan = (first, last, active) => `${first - 1} to ${active ? 'now' : last}`;
 const T_KEYS = ['gp', 'mins', 'fgm', 'fga', 'threeM', 'threeA', 'ftm', 'fta', 'reb', 'ast', 'stl', 'blk', 'to', 'pts'];
@@ -16,8 +20,17 @@ function allTimePlayer(r, now) {
     Object.assign(p, { mpg: per('mins'), ppg: per('pts'), rpg: per('reb'), apg: per('ast'), spg: per('stl'), bpg: per('blk'), fgPct: pc(p.fgm, p.fga), threePct: pc(p.threeM, p.threeA), ftPct: pc(p.ftm, p.fta) });
     return savDerive(p);
   }
-  const [gp, mpg, fgPct, threePct, ftPct, rpg, apg, spg, bpg, ppg] = r.c, rate = v => (Number.isFinite(v) && mpg ? v / mpg * 36 : null);
-  return Object.assign(p, { wiki: r.page, aba: !!r.aba, gp, mpg, fgPct, threePct, ftPct, rpg, apg, spg, bpg, ppg, mins: gp * mpg, ts: null, efg: null, three36: null, astto: null, pts36: rate(ppg), reb36: rate(rpg), ast36: rate(apg), stl36: rate(spg), blk36: rate(bpg) });
+  const [gp, mpg, fgPct, threePct, ftPct, rpg, apg, spg, bpg, ppg] = r.c;
+  /* The league started counting rebounds in 1950-51, minutes in 1951-52, and steals and blocks in 1973-74. `k` and `kr` are how many of his games had
+     steals and blocks, and rebounds, when it wasn't all of them. Too few and the stat stays blank, so 31 games never stand in for a career. */
+  const enough = n => n >= Math.min(gp, COUNTED), counted = { steals: r.k ?? (r.last < 1974 ? 0 : gp), rebounds: r.kr ?? gp };
+  const steals = v => (enough(counted.steals) ? v : null), boards = enough(counted.rebounds) ? rpg : null;
+  const per36 = (v, at) => { // only the seasons that have both the stat and his minutes
+    if (!Number.isFinite(v) || !mpg) return null;
+    const rows = (r.s || []).filter(x => x[2] !== null && x[at] !== null), games = rows.reduce((n, x) => n + x[1], 0);
+    return !r.s || games === gp ? v / mpg * 36 : enough(games) ? rows.reduce((n, x) => n + x[1] * x[at], 0) / rows.reduce((n, x) => n + x[1] * x[2], 0) * 36 : null;
+  };
+  return Object.assign(p, { wiki: r.page, counted, source: { rpg }, m3: !!r.m3, lowft: !!r.lowft, aba: !!r.aba, gp, mpg, fgPct, threePct, ftPct, rpg: boards, apg, spg: steals(spg), bpg: steals(bpg), ppg, mins: gp * mpg, ts: null, efg: null, three36: null, astto: null, pts36: per36(ppg, 9), reb36: per36(boards, 5), ast36: per36(apg, 6), stl36: per36(steals(spg), 7), blk36: per36(steals(bpg), 8) });
 }
 /* Season rows for the Wikipedia players, so career arcs and same-age comparisons work for them too. */
 function wikiSeasons(r) {
@@ -28,6 +41,7 @@ function wikiSeasons(r) {
 function buildAllTime() {
   if (!ALL_TIME.raw) return;
   const now = new Map(SAV.currentData.map(p => [p.id, p]));
+  for (const r of ALL_TIME.raw.players) if (r.tm) LEGEND_TEAMS[r.id] ||= r.tm;
   for (const r of ALL_TIME.raw.players) if (r.c) PLAYER.career[r.id] ||= { seasons: wikiSeasons(r), draft: '' };
   ALL_TIME.players = ALL_TIME.raw.players.map(r => allTimePlayer(r, now.get(r.id)));
   if (SAV.year === 'all') { SAV.data = ALL_TIME.players; SAV.season = 'Career'; SAV.status = 'ready'; allTimeDefaults(); }
@@ -59,5 +73,10 @@ async function loadAllTime() {
 }
 /* Greats most fans call by their first name. */
 const FIRST_NAMES = ['LeBron James', 'Magic Johnson', 'Kobe Bryant', 'Luka Doncic', 'Giannis Antetokounmpo'];
+/* "Steals and blocks were counted in 31 of Jerry West's 932 games, too few to rank him." */
+function notCounted(p) {
+  const games = n => `in ${n.toLocaleString('en-US')} of ${esc(p.name)}'s ${p.gp.toLocaleString('en-US')} games`, { steals, rebounds } = p.counted;
+  return `${steals > 0 && steals < p.gp ? ` Steals and blocks were counted ${games(steals)}${p.spg === null ? ', too few to rank him' : ''}.` : ''}${rebounds < p.gp && Number.isFinite(p.source.rpg) ? ` Rebounds were counted ${games(rebounds)}${p.rpg === null ? `. He averaged ${savFmt(p.source.rpg)} in those, too few games to rank him` : ''}.` : ''}`;
+}
 const allTimeNote = () => { const w = (ALL_TIME.raw?.players || []).filter(r => r.c), m = savPlayer(SAV.player), used = SAV.mode === 'explore' ? [] : [m, SAV.mode === 'compare' ? savPlayer(SAV.opponent) : null].filter(p => p?.wiki);
-  return `<div class="block"><details><summary>Who is in here</summary><p>Everyone with at least 400 NBA games whose career reached about 1985 or later, from ESPN, plus ${w.length} earlier greats from their Wikipedia pages. ESPN is missing some players from the 80s. Active players need 80 games to show up and 400 to be ranked.</p><p>The bars are percentiles against that group. Per-36 stats adjust for minutes, not for how fast teams played back then. Steals and blocks weren't counted before 1973-74, and there was no three-point line before 1979-80. Careers marked ABA count those seasons too.</p></details><p class="note">Regular season only. Careers from <a href="https://www.espn.com/nba/stats" target="_blank" rel="noopener noreferrer">ESPN</a> and <a href="https://en.wikipedia.org/wiki/${encodeURIComponent(used[0]?.wiki || 'National_Basketball_Association')}" target="_blank" rel="noopener noreferrer">Wikipedia</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>, numbers rearranged).${used.length > 1 ? ` Also <a href="https://en.wikipedia.org/wiki/${encodeURIComponent(used[1].wiki)}" target="_blank" rel="noopener noreferrer">${esc(used[1].name)}</a>.` : ''}</p></div>`; };
+  return `<div class="block"><details><summary>Who is in here</summary><p>Everyone with at least 400 NBA games whose career reached about 1985 or later, from ESPN, plus ${w.length} more from their Wikipedia pages, mostly players from before 1990 that ESPN leaves out. Active players need 80 games to show up and 400 to be ranked.</p><p>The bars are percentiles against that group. Per-36 stats adjust for minutes, not for how fast teams played back then. Rebounds weren't counted before 1950-51, or steals and blocks before 1973-74, so a player needs 400 games since then to be ranked in them. There was no three-point line before 1979-80.</p><p>Shooting stats need a career's worth of shots: 250 made threes for three-point %, 2,000 made shots for effective field goal %, 5,000 scoring attempts for true shooting and 1,200 made free throws for free throw %. Players from Wikipedia have averages but no shot totals, so they aren't in true shooting or effective field goal %. Artis Gilmore would be in both top 10s, and Cedric Maxwell in true shooting. Careers marked ABA count those seasons too.</p></details><p class="note">Regular season only. Careers from <a href="https://www.espn.com/nba/stats" target="_blank" rel="noopener noreferrer">ESPN</a> and <a href="https://en.wikipedia.org/wiki/${encodeURIComponent(used[0]?.wiki || 'National_Basketball_Association')}" target="_blank" rel="noopener noreferrer">Wikipedia</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>, numbers rearranged).${used.map(notCounted).join('')}${used.length > 1 ? ` Also <a href="https://en.wikipedia.org/wiki/${encodeURIComponent(used[1].wiki)}" target="_blank" rel="noopener noreferrer">${esc(used[1].name)}</a>.` : ''}</p></div>`; };

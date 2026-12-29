@@ -1,7 +1,7 @@
 import fs from 'fs';
 /* First NBA regular-season table on the page: season rows plus the Career row. */
 const COLS=['gp','gs','mpg','fg','three','ft','rpg','apg','spg','bpg','ppg'];
-const strip=c=>c.replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/g,'').replace(/\{\{sort\|[^|]*\|([^}]*)\}\}/g,'$1').replace(/\{\{(?:double-dagger|dagger|nbsp)[^}]*\}\}|[†‡*]/g,'').replace(/^\s*(?:style|bgcolor|class|align|data-sort-value|scope|colspan|width)\s*=[^|]*\|(?!\|)/i,'').replace(/'''?|<[^>]+>/g,'').trim();
+const strip=c=>c.replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/g,'').replace(/\{\{sort\|[^|]*\|([^}]*)\}\}/g,'$1').replace(/\{\{(?:double-dagger|dagger|asterisk|nbsp)[^}]*\}\}|[†‡*]/g,'').replace(/^\s*(?:style|bgcolor|class|align|data-sort-value|scope|colspan|width)\s*=[^|]*\|(?!\|)/i,'').replace(/'''?|<[^>]+>/g,'').trim();
 const num=t=>{const m=t.replace(/,/g,'').match(/^-?\d*\.?\d+$/);return m?Number(m[0]):null};
 export function parse(name){
   const t=fs.readFileSync(`at/wiki/${name}.txt`,'utf8'),lines=t.split('\n');
@@ -17,7 +17,7 @@ export function parse(name){
       if(/career/i.test(head)&&v.gp&&v.ppg!==null){careers.push({...v,label:strip(head.replace(/^.*\|/,''))});continue}
       if(/all-star|playoff/i.test(head)||careers.length)continue;
       const y=head.match(/nbay\|(\d{4})/i)||head.match(/((?:19|20)\d\d)[–-](?:\d\d|\d{4})/);if(!y||v.gp===null||v.ppg===null)continue;
-      seasons.push({year:+y[1]+1,aba:/ABA/.test(head),team:strip((head.match(/season\|([^\]]*)\]\]/g)||[]).at(-1)||''),...v});
+      seasons.push({year:+y[1]+1,aba:/ABA/.test(head),club:[...head.matchAll(/(?:19|20)\d\d[–-]\d\d(?:\d\d)? ([^\]|]+?) season/g)].map(m=>m[1].trim()).filter(x=>!/^(NBA|ABA|BAA|NBL|National Basketball Association|American Basketball Association|Basketball Association of America)$/.test(x)).at(-1)||((head.match(/\[\[[^\]]*\]\]/g)||[]).at(-1)||'').replace(/^\[\[|\|.*|\]\]$/g,''),team:strip((head.match(/season\|([^\]]*)\]\]/g)||[]).at(-1)||''),...v});
     }
     const aba=seasons.some(x=>x.aba),nbaRow=careers.find(c=>/NBA/.test(c.label)&&!/ABA/.test(c.label)),career=nbaRow||careers[0];if(career?.gp<2&&career)career.gp=Math.round(career.gp*1000);
     if(seasons.length>=2&&career&&career.gp>=250){if(nbaRow)for(let i=seasons.length;i--;)if(seasons[i].aba)seasons.splice(i,1);const mixed=aba&&!nbaRow;const b=t.match(/\{\{\s*birth[ -]date(?: and age)?\s*\|([^}]*)\}\}/i)||t.match(/\{\{\s*Birth date[^|]*\|([^}]*)\}\}/i);const d=b&&b[1].split('|').filter(x=>/^\s*\d+\s*$/.test(x)).map(Number);return {name,career,seasons,mixed,dob:d?.length>=3?`${d[1]}/${d[2]}/${d[0]}`:''}}
