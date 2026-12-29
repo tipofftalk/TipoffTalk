@@ -47,11 +47,24 @@ test('a player with no salary is never judged as $0', () => {
   assert.equal(r.verdict, 'unknown'); assert.deepEqual(r.blank, [from.name]);
 });
 
-/* The site's own scripts, in a pretend browser */
-const noop = () => {}, store = new Map();
-const site = vm.createContext({ document: { addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, body: { classList: { contains: () => false } }, fonts: { ready: { then: noop } } }, addEventListener: noop, requestAnimationFrame: noop, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, Intl, URL, console, AbortController, setTimeout, clearTimeout, queueMicrotask: noop, location: { hash: '' }, history: { state: null, replaceState: noop } });
-const run = code => vm.runInContext(code, site);
-run(read('core.js'));
+/* The whole site in a pretend browser. `skip` leaves a script out, as if it never arrived. `feed` answers every request. */
+const SCRIPTS = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]), noop = () => {};
+function openSite({ skip = '', feed = () => { throw new Error('down'); }, store = new Map(), hash = '', now } = {}) {
+  const heard = {}, listen = (name, f) => (heard[name] ||= []).push(f), spots = {};
+  const el = name => (spots[name] ||= { innerHTML: '', style: {}, dataset: {}, attributes: [], children: [], classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, addEventListener: noop, setAttribute: noop, removeAttribute: noop, querySelector: () => null, querySelectorAll: () => [], append: noop, prepend: noop, before: noop, after: noop, focus: noop, close: noop, scrollIntoView: noop });
+  const document = { addEventListener: listen, querySelector: q => (/^#(main|menu|dialog|main-nav|parts-note)$/.test(q) ? el(q) : null), querySelectorAll: () => [], getElementById: () => null, createElement: el, body: el('body'), documentElement: el('html'), activeElement: null, hidden: true, title: '', readyState: 'loading', fonts: { ready: { then: noop }, load: async () => [] } };
+  const RealDate = Date, Clock = now && class extends RealDate { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return RealDate.parse(now); } };
+  const w = { document, addEventListener: listen, requestAnimationFrame: noop, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) }, Intl, URL, console: { ...console, error: noop }, AbortController, setTimeout: (f, ms) => (ms ? 0 : setTimeout(f)), clearTimeout, setInterval: noop, queueMicrotask: noop, innerWidth: 390, innerHeight: 844, scrollY: 0, scrollTo: noop, matchMedia: () => ({ matches: false }), navigator: {}, location: { hash, href: 'https://x/' + hash, replace: noop, origin: 'https://x', pathname: '/' }, history: { state: null, replaceState: noop, pushState: noop }, CSS: { escape: x => x }, fetch: async url => { const d = feed(String(url)); if (d === undefined) throw new Error('down'); return { ok: true, json: async () => plain(d) }; }, ...(Clock && { Date: Clock }) };
+  const ctx = vm.createContext(w); w.globalThis = w;
+  for (const f of SCRIPTS) {
+    if (f !== skip) { vm.runInContext(read(f), ctx, { filename: f }); continue; }
+    for (const h of heard.error || []) h({ target: { tagName: 'SCRIPT', src: 'https://x/' + f, dataset: {} } });
+  }
+  const run = code => vm.runInContext(code, ctx);
+  return { run, page: () => spots['#main']?.innerHTML || '', hear: (name, e) => (heard[name] || []).forEach(f => f(e)), store, spots };
+}
+const press = (site, data) => site.hear('click', { target: { closest: q => (q === 'button' ? { dataset: data, id: '', textContent: '' } : null) }, preventDefault: noop });
+const site = openSite(), run = site.run;
 
 /* 5. The season */
 test('the season year is set in one place and turns over on opening night', () => {
@@ -60,3 +73,33 @@ test('the season year is set in one place and turns over on opening night', () =
   for (const f of ['alltime', 'app', 'desk', 'game', 'graphics', 'player', 'savant', 'team', 'tools', 'minimums']) assert.doesNotMatch(read(f + '.js').replace(/\/\*[\s\S]*?\*\/|\/\/ .*/g, ''), /\b20(2[6-9]|3\d)\b/, f);
 });
 test('contract years follow the salary file, not the calendar', () => { run("LEAGUE = { rules: { season: '2026-27' } }"); assert.equal(run('capYear()'), 2027); run('LEAGUE = null'); });
+
+/* 4. Two open tabs share one phone's saves */
+const game = (id, date, away, home, state = 'pre', score = [0, 0]) => ({ id, date, status: { type: { state, description: state === 'post' ? 'Final' : 'Scheduled', shortDetail: 'Final' }, period: state === 'post' ? 4 : 0 }, competitions: [{ status: { type: { state, description: state === 'post' ? 'Final' : 'Scheduled', shortDetail: 'Final' }, period: state === 'post' ? 4 : 0 }, competitors: [[home, 'home', score[1]], [away, 'away', score[0]]].map(([t, side, n]) => ({ homeAway: side, team: { id: String(t) }, score: String(n), winner: state === 'post' ? n === Math.max(...score) : undefined })) }] });
+test('two tabs keep each other\'s follows, stories, trades and picks', () => {
+  const store = new Map(), a = openSite({ store, now: '2026-12-29T00:00:00Z' }), b = openSite({ store, now: '2026-12-29T00:00:00Z' }), saved = k => JSON.parse(store.get(k));
+  press(a, { fav: 'TOR' }); press(b, { fav: 'LAL' }); assert.deepEqual(saved('tt-favorite-teams'), ['TOR', 'LAL']);
+  for (const [s, id] of [[a, 's1'], [b, 's2']]) { s.run(`state.news = [{ id: '${id}', title: 'Story ${id}', url: '#', date: '2026-12-28' }]`); press(s, { save: id }); }
+  assert.deepEqual(saved('tt-saved-stories').map(x => x.id), ['s2', 's1']);
+  const games = [game('g1', '2026-12-29T01:00Z', 28, 13), game('g2', '2026-12-29T03:00Z', 2, 9)];
+  for (const s of [a, b]) s.run(`state.today = ${JSON.stringify(games)}`);
+  press(a, { game: 'g1', side: 'TOR' }); press(b, { game: 'g2', side: 'BOS' }); assert.deepEqual(Object.keys(saved('tt-picks')), ['g1', 'g2']);
+  // The first tab grades its own game without wiping the other tab's pick.
+  a.run(`gradeWith(${JSON.stringify([game('g1', '2026-12-29T01:00Z', 28, 13, 'post', [101, 99])])})`); assert.equal(saved('tt-picks').g1.won, 'TOR'); assert.equal(saved('tt-picks').g2.pick, 'BOS');
+  store.set('tt-trades', JSON.stringify([{ hash: '#trade/a', name: 'A' }, { hash: '#trade/b', name: 'B' }])); press(a, { forget: '#trade/a' }); press(b, { forget: '#trade/a' }); assert.deepEqual(saved('tt-trades').map(t => t.hash), ['#trade/b']);
+  press(a, { fav: 'TOR' }); b.hear('storage', { key: 'tt-favorite-teams' }); assert.deepEqual(plain(b.run('state.fav')), ['LAL']);
+});
+
+/* 6. Near midnight */
+test('a pick is saved under the date of the game, wherever and whenever it was tapped', () => {
+  const s = openSite({ now: '2026-12-29T04:58:00Z' }); // 11:58 PM Eastern, already tomorrow in Europe
+  s.run(`state.today = ${JSON.stringify([game('late', '2026-12-29T05:05Z', 28, 13), game('early', '2026-12-30T00:30Z', 2, 9)])}`);
+  press(s, { game: 'late', side: 'TOR' }); press(s, { game: 'early', side: 'BOS' });
+  const p = JSON.parse(s.store.get('tt-picks')); assert.equal(p.late.date, '2026-12-29'); assert.equal(p.early.date, '2026-12-29');
+});
+test('the My Picks graphic is dated by its games, even after midnight', () => {
+  const s = openSite({ now: '2026-12-29T06:30:00Z', store: new Map([['tt-picks', JSON.stringify({ g1: { date: '2026-12-28', pick: 'BOS', away: 'BOS', home: 'GS' } })]]) }); // 1:30 AM Eastern
+  s.run(`state.today = ${JSON.stringify([game('g1', '2026-12-29T03:30Z', 2, 9, 'in', [88, 80])])}`);
+  assert.equal(s.run('GRAPHICS.mypicks({}).name'), 'my-picks-2026-12-28');
+  assert.equal(s.run('shortDate(Date.now())'), 'Dec 29');
+});

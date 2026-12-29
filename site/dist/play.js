@@ -1,6 +1,6 @@
 /* Games: guess the player, higher or lower, pick the winners. Everything is saved on this device only. */
-const PLAY = { guess: null, duel: null, picks: Object.fromEntries(Object.entries(load('tt-picks', {})).filter(([, p]) => p && typeof p.pick === 'string' && typeof p.date === 'string')), grading: false };
-const saveLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const goodPicks = all => Object.fromEntries(Object.entries(all).filter(([, p]) => p && typeof p.pick === 'string' && typeof p.date === 'string'));
+const PLAY = { guess: null, duel: null, picks: goodPicks(load('tt-picks', {})), grading: false };
 const PLAY_LINKS = [['play/who', 'Who is that?', 'A mystery player and six guesses. Then get another.'], ['play/picks', 'Call it', 'Pick tonight\'s winners and keep your record.'], ['play/duel', 'Who has more?', 'Two players, one stat. How long can you last?'], ['play/five', 'Did you watch?', 'Five questions on last night.'], ['play/last', 'Your calls', 'How your picks did.']];
 function playPage() {
   if (state.arg === 'who') return whoPage();
@@ -105,13 +105,15 @@ function pickDuel(id) {
   render();
 }
 
-/* Pick the winners. picks[gameId] = { date, pick, away, home, won } */
+/* Pick the winners. picks[gameId] = { date, pick, away, home, won }. The date is the game's own Eastern date, so the result can be found later. */
+const changePicks = edit => { PLAY.picks = changeSaved('tt-picks', PLAY.picks, saved => { const all = goodPicks(saved); edit(all); return all; }); };
 const picksRecord = () => { const done = Object.values(PLAY.picks).filter(p => p.won); return { w: done.filter(p => p.won === p.pick).length, l: done.filter(p => p.won !== p.pick).length }; };
 function gradeWith(games) {
-  let changed = false;
-  for (const g of games || []) { const p = PLAY.picks[g.id]; if (p && !p.won && phase(g) === 'post') { const w = sides(g).find(s => s.won)?.code; if (w) { p.won = w; changed = true; } } }
-  if (changed) saveLocal('tt-picks', PLAY.picks);
-  return changed;
+  const won = {};
+  for (const g of games || []) { const p = PLAY.picks[g.id]; if (p && !p.won && phase(g) === 'post') { const w = sides(g).find(s => s.won)?.code; if (w) won[g.id] = w; } }
+  if (!Object.keys(won).length) return false;
+  changePicks(all => { for (const id in won) if (all[id]) all[id].won = won[id]; });
+  return true;
 }
 async function gradePicks() {
   if (PLAY.grading) return;
@@ -139,7 +141,7 @@ document.addEventListener('click', e => {
   if (!b) return;
   if (d.guess) guessWho(d.guess);
   else if (d.duel) pickDuel(d.duel);
-  else if (d.game) { const g = state.today.find(x => x.id === d.game); if (g && canPick(g)) { const [a, h] = sides(g); if (PLAY.picks[g.id]?.pick === d.side) delete PLAY.picks[g.id]; else PLAY.picks[g.id] = { date: localDate(), pick: d.side, away: a.code, home: h.code }; saveLocal('tt-picks', PLAY.picks); } render(); }
+  else if (d.game) { const g = state.today.find(x => x.id === d.game); if (g && canPick(g)) { const [a, h] = sides(g); const drop = PLAY.picks[g.id]?.pick === d.side; changePicks(all => { if (drop) delete all[g.id]; else all[g.id] = { date: localDate(new Date(g.date)), pick: d.side, away: a.code, home: h.code }; }); } render(); }
   else if (b.id === 'duel-next') { PLAY.duel = newDuel(PLAY.duel.next); render(); scrollTo({ top: 0 }); }
   else if (b.id === 'who-share') shareWho();
   else if (b.id === 'who-next') nextWho();

@@ -36,7 +36,10 @@ async function fetchJSON(url) {
 function safeUrl(u) { try { return /^https?:$/.test(new URL(u).protocol) ? u : '#'; } catch { return '#'; } }
 /* Saved things that got damaged count as empty, so a bad save can never blank the site. */
 function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined || typeof v !== typeof d || Array.isArray(v) !== Array.isArray(d) ? d : v; } catch { return d; } }
-function persist() { try { localStorage.setItem('tt-favorite-teams', JSON.stringify(state.fav)); localStorage.setItem('tt-saved-stories', JSON.stringify(state.savedStories)); } catch {} }
+const saveLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+/* Always edits the newest saved copy, so two open tabs don't undo each other. `mine` is what this tab has, for phones that won't save. */
+function changeSaved(k, mine, edit) { const next = edit(load(k, mine)); saveLocal(k, next); return next; }
+const savedTeams = () => load('tt-favorite-teams', []).filter(teamData), savedStories = () => load('tt-saved-stories', []).filter(a => a?.title);
 
 /* The NBA's day runs on Eastern time. Game times are shown in the visitor's own time zone. */
 const localDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
@@ -51,7 +54,7 @@ const seasonName = y => `${y - 1}-${String(y).slice(-2)}`;
 const SEASON = seasonYear();
 /* Contracts go by the season the salary file is for, which can turn over on a different day. */
 const capYear = () => (LEAGUE ? Number(LEAGUE.rules.season.slice(0, 4)) + 1 : SEASON);
-const shortDate = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const shortDate = d => (typeof d === 'number' ? gameDate(d) : new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })); // a number means now, stamped with the league's date
 const tipTime = d => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 const plainName = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f.'’]/g, '').toLowerCase().replace(/ (jr|sr|ii|iii|iv)$/, '').trim();

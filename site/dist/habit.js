@@ -275,7 +275,7 @@ document.addEventListener('click', e => {
 });
 /* Another tab changed something: use its copy, so neither tab writes over the other. */
 addEventListener('storage', e => {
-  if (e.key === 'tt-picks') PLAY.picks = Object.fromEntries(Object.entries(load('tt-picks', {})).filter(([, p]) => p && typeof p.pick === 'string' && typeof p.date === 'string'));
+  if (e.key === 'tt-picks') PLAY.picks = goodPicks(load('tt-picks', {}));
   else if (e.key === 'tt-who') PLAY.guess = null;
   else if (e.key !== 'tt-habit' && e.key !== null) return;
   if (!HABIT.open) habitDraw();

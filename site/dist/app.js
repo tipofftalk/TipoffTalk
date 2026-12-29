@@ -1,7 +1,7 @@
 /* Pages: home, scores, game, teams, standings, news, saved, search. */
 const state = {
   page: 'home', arg: '', date: gameDay(), games: null, scoreError: false, today: null, todayError: false, news: null, standings: null, standingError: false,
-  conf: 'East', teamQuery: '', fav: load('tt-favorite-teams', []).filter(teamData), savedStories: load('tt-saved-stories', []).filter(a => a?.title), game: {},
+  conf: 'East', teamQuery: '', fav: savedTeams(), savedStories: savedStories(), game: {},
 };
 
 /* Live feeds */
@@ -306,10 +306,12 @@ document.addEventListener('click', e => {
   else if (d.last5) openGraphic('form', { id: d.last5 });
   else if (d.save) {
     const a = [...(state.news || []), ...Object.values(TEAM_PAGES).flatMap(t => t.news || []), ...state.savedStories].find(x => x.id === d.save);
-    state.savedStories = isSaved(d.save) ? state.savedStories.filter(x => x.id !== d.save) : [a, ...state.savedStories].filter(Boolean).slice(0, 100);
-    persist(); if (state.page === 'saved') render(); else $$(`[data-save="${CSS.escape(d.save)}"]`).forEach(x => { x.textContent = isSaved(d.save) ? 'Saved' : 'Save'; });
+    const drop = isSaved(d.save);
+    state.savedStories = changeSaved('tt-saved-stories', state.savedStories, l => [...(drop ? [] : [a]), ...l.filter(x => x?.title && x.id !== d.save)].filter(Boolean).slice(0, 100));
+    if (state.page === 'saved') render(); else $$(`[data-save="${CSS.escape(d.save)}"]`).forEach(x => { x.textContent = isSaved(d.save) ? 'Saved' : 'Save'; });
   } else if (d.fav) {
-    state.fav = state.fav.includes(d.fav) ? state.fav.filter(x => x !== d.fav) : [...state.fav, d.fav]; persist(); if (state.page === 'team') render(); else b.textContent = state.fav.includes(d.fav) ? 'Following' : 'Follow';
+    const drop = state.fav.includes(d.fav);
+    state.fav = changeSaved('tt-favorite-teams', state.fav, l => [...l.filter(x => teamData(x) && x !== d.fav), ...(drop ? [] : [d.fav])]); if (state.page === 'team') render(); else b.textContent = state.fav.includes(d.fav) ? 'Following' : 'Follow';
   } else if (d.day) refreshScores(d.day);
   else if (d.conf) { state.conf = d.conf; render(); }
   else if (d.share !== undefined) shareText(location.href, b.parentElement.querySelector('.shared') || b.parentElement.appendChild(Object.assign(document.createElement('span'), { className: 'shared', role: 'status' })), document.title);
@@ -325,6 +327,13 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => { if (e.target.id === 'gamedate' && e.target.value) refreshScores(e.target.value); });
 document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); search(); } if (e.key === 'Escape' && document.body.classList.contains('menu-open')) $('#menu').click(); });
 addEventListener('hashchange', route);
+/* Another tab followed a team, saved a story or saved a trade: show it here too. habit.js does the same for picks. */
+addEventListener('storage', e => {
+  if (e.key !== null && !['tt-favorite-teams', 'tt-saved-stories', 'tt-trades'].includes(e.key)) return;
+  if (e.key === null) PLAY.picks = {}; // everything was cleared
+  Object.assign(state, { fav: savedTeams(), savedStories: savedStories() });
+  if (e.key === 'tt-trades' ? state.page === 'trade' : ['home', 'team', 'teams', 'saved', 'news'].includes(state.page)) render();
+});
 
 $$('[data-logo]').forEach(i => { i.src = brandLogo(true); });
 /* The bar at the top slides away going down and comes back going up. */
