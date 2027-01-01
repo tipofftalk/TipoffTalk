@@ -242,7 +242,7 @@ function carouselOf(kind, args, spec) {
   return set.length < 2 ? [] : [[kind, args], ...pool.filter(x => x[0] !== kind)].slice(0, 10);
 }
 /* The post is drawn once and kept, so switching to Story and back is quick. */
-const drawOne = async spec => { const post = await (spec.drawn ||= spec.canvas ? spec.canvas() : newCard(spec.paint)), c = asStory() ? checkedStory(post) : post, blob = await new Promise(done => c.toBlob(done, 'image/png')); if (!blob) throw new Error('No picture'); return blob; };
+const drawOne = async spec => { const post = await (spec.drawn ||= spec.canvas ? spec.canvas() : newCard(spec.paint)), c = asStory() ? checkedStory(post) : post, blob = await new Promise(done => withGrain(c).toBlob(done, 'image/png')); if (!blob) throw new Error('No picture'); return blob; };
 async function openCarousel() {
   const run = ++MAKE.run, list = carouselOf(MAKE.kind, MAKE.args, MAKE.spec), slides = [];
   $('#card-view').classList.add('rolling'); $('#card-save').innerHTML = '';

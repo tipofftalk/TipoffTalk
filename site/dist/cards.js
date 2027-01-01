@@ -351,3 +351,28 @@ const flowCard = ({ win, lose, head, score, star, points, end, run, note }) => a
   Array.from({ length: Math.ceil(end / 720 - .01) }, (_, q) => (q < 4 ? [q * 720, (q + 1) * 720, `Q${q + 1}`] : [2880 + (q - 4) * 300, 2880 + (q - 3) * 300, q === 4 ? 'OT' : `${q - 3}OT`])).filter(([a]) => a < end - 1).forEach(([a, b, l], i) => { if (i) k.fill('rgba(255,255,255,.4)', X(a) - 1, 1214, 2, 24); k.small(l, X((a + Math.min(b, end)) / 2), 1238, 32, { align: 'center', color: SOFT }); });
   k.note(note);
 };
+
+/* The last step before saving. A smooth fade gets saved in steps, and Instagram's compression turns those into stripes.
+   A touch of grain, too fine to notice, hides them. White words are left alone so they stay clean. Works on a copy: a Story stretches the clean one. */
+let GRAIN = null;
+const GRAIN_SIZE = 509;
+function grainTile() {
+  if (GRAIN) return GRAIN;
+  const n = GRAIN_SIZE, raw = Float32Array.from({ length: n * n }, () => Math.random() - Math.random()), at = (x, y) => raw[((y + n) % n) * n + (x + n) % n], out = new Float32Array(n * n); let sum = 0;
+  // Blended with its neighbours, because single specks get wiped out when the picture is shrunk
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = 4 * at(x, y) + 2 * (at(x - 1, y) + at(x + 1, y) + at(x, y - 1) + at(x, y + 1)) + at(x - 1, y - 1) + at(x + 1, y - 1) + at(x - 1, y + 1) + at(x + 1, y + 1); out[y * n + x] = v; sum += v * v; }
+  const scale = 2 / Math.sqrt(sum / out.length); return GRAIN = out.map(v => v * scale);
+}
+function grainPixels(d, width, tile = grainTile()) {
+  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+    if (d[i] > 232 && d[i + 1] > 232 && d[i + 2] > 232) continue;
+    const g = tile[(Math.floor(p / width) % GRAIN_SIZE) * GRAIN_SIZE + p % width % GRAIN_SIZE]; d[i] += g; d[i + 1] += g; d[i + 2] += g;
+  }
+  return d;
+}
+function withGrain(canvas) {
+  try {
+    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = canvas.width; c.height = canvas.height; x.drawImage(canvas, 0, 0);
+    const shot = x.getImageData(0, 0, c.width, c.height); grainPixels(shot.data, c.width); x.putImageData(shot, 0, 0); return c;
+  } catch (e) { console.warn('No grain on this one', e); return canvas; } // better a graphic with faint stripes than no graphic
+}
