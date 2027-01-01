@@ -153,7 +153,7 @@ async function remFind(text) {
   let fit = all.filter(against);
   if (!fit.length && !ask.post && men.length === 1 && !rivals.length) return remBiggest(men[0], ask, foes, notes, text);
   if (!fit.length && all.length && (men.length > 1 || ask.year) && foes.length) { fit = all; notes.push(`They didn't play the ${remAnd(foes.map(teamShort))} in the playoffs. Here's who they did play.`); }
-  if (!fit.length) return men.length > 1 && spots.length ? remTogether(men, spots, notes) : { kind: 'lost', why: notes[0] || (rivals.length ? `I can't find a playoff series between ${men[0] ? men[0].name : teamShort(own[0])} and ${rivals[0].name}.` : "I can't find that playoff series.") };
+  if (!fit.length) return men.length > 1 && spots.length ? remTogether(men, spots, notes) : { kind: 'lost', why: notes[0] || (rivals.length ? `I can't find a playoff series between ${men[0] ? men[0].name : teamShort(own[0])} and ${rivals[0].name}.` : "I can't find that playoff series.") + (spots.some(x => x.year > 1994 && x.year < 2002) ? ' ESPN is missing some playoff games from 1995 to 2001, including the 2001 Finals.' : '') };
   if (ask.round) { const r = fit.filter(s => s.round === ask.round); if (r.length) fit = r; else notes.push(`That wasn't the ${REM_ROUNDS[ask.round].replace(/^[A-Z](?![A-Z])/, c => c.toLowerCase())}.`); }
   if (ask.blown) { const r = fit.filter(s => { const w = s.games.slice(0, 4).filter(g => g.won).length; return s.games.length === 7 && ((w === 3 && !remWon(s)) || (w === 1 && remWon(s))); }); if (r.length) fit = r; else notes.push("Nobody came back from 3-1 in this one."); }
   const good = s => (ask.lost ? s.l - s.w : s.w - s.l); fit.sort((a, b) => good(b) - good(a) || b.round - a.round || b.year - a.year);

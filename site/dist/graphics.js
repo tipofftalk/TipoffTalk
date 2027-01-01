@@ -65,8 +65,10 @@ const lookHead = (a, heads, plain) => pickHead(a, lookOf(a) === 'simple' ? [plai
 const GRAPHICS = {
   async form(a) {
     const { id, y, pick } = a, p = cardPlayer({ id, y }), rows = await cardLog(p, y), list = needRows(splitList(rows), 'He has no games this season yet.'), on = list.find(x => x[0] === pick) || list[0], s = sumGames(on[2]), all = sumGames(rows), games = on[2], simple = lookOf(a) === 'simple', plain = simple ? splitTitle(on).replace(/ \(\d+ games?\)$/, '') : splitTitle(on), h = lookHead(a, HEADS.form(p, on, s), plain);
-    const cell = (k, l) => [savFmt(s[k], true), l, Number.isFinite(all[k]) ? `Season ${savFmt(all[k], true)}` : ''];
-    return { name: `${p.name}-${on[1]}`, set: playerSet({ id, y }), options: [['look', lookOf(a), LOOKS], ['pick', on[0], list.map(x => [x[0], x[1]])]], heads: h, paint: playerCard(p, { title: h.head, sub: h.head === plain ? '' : plain, rows: simple ? [bestThree(s)] : [[[savFmt(s.pts), 'points'], [savFmt(s.reb), 'rebounds'], [savFmt(s.ast), 'assists']], [cell('ts', 'true shooting'), cell('fg', 'field goals'), cell('three', 'from three')]], note: `Per game, ${simple && !/^last/.test(on[0]) ? `${games.length} ${games.length === 1 ? 'game' : 'games'}, ` : ''}${windowDates({ from: games.at(-1).date, to: games[0].date })}. ${ESPN_LINE}` }) };
+    const cell = (k, l, pct = true) => [savFmt(s[k], pct), l, Number.isFinite(all[k]) ? `Season ${savFmt(all[k], pct)}` : ''];
+    // A cold month from three isn't a highlight. Show his blocks or steals there.
+    const third = s.three >= 34 && s.tha >= 1.5 ? cell('three', 'from three') : s.blk > s.stl ? cell('blk', 'blocks', false) : cell('stl', 'steals', false);
+    return { name: `${p.name}-${on[1]}`, set: playerSet({ id, y }), options: [['look', lookOf(a), LOOKS], ['pick', on[0], list.map(x => [x[0], x[1]])]], heads: h, paint: playerCard(p, { title: h.head, sub: h.head === plain ? '' : plain, rows: simple ? [bestThree(s)] : [[[savFmt(s.pts), 'points'], [savFmt(s.reb), 'rebounds'], [savFmt(s.ast), 'assists']], [cell('ts', 'true shooting'), cell('fg', 'field goals'), third]], note: `Per game, ${simple && !/^last/.test(on[0]) ? `${games.length} ${games.length === 1 ? 'game' : 'games'}, ` : ''}${windowDates({ from: games.at(-1).date, to: games[0].date })}. ${ESPN_LINE}` }) };
   },
   season(a) {
     const { id, y } = a, p = cardPlayer({ id, y }), second = seasonCells(p), plain = p.all ? `Career, ${p.span}` : `${y ? SAV.season : SAV.currentSeason} season`, h = lookHead(a, HEADS.season(p), plain), simple = lookOf(a) === 'simple';
