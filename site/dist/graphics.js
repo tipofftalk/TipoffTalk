@@ -43,12 +43,21 @@ async function tradeSlides() {
   const star = c => [...r.teams[c].ins].sort((a, b) => (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0) || b.salary - a.salary)[0];
   return { r, yes, star, set: r.verdict === 'fails' ? null : [['trade', {}, 'The trade'], ...told.map(c => ['why', { code: c }, `Why the ${teamNick(c)} do it`]), ['who', {}, 'Who says no?']] };
 }
-/* The simple look: one row, points first, then the two numbers that stand out most, with one shooting number at the most. Only what he's good at. */
+/* The simple look: one row, points first, then the two numbers that stand out most, with one shooting number at the most,
+   and only if he doesn't already have two standout numbers. Only what he's good at. */
 const BEST_COUNTS = [['reb', 8, 'rebounds'], ['ast', 6, 'assists'], ['stl', 1.8, 'steals'], ['blk', 1.6, 'blocks']], BEST_SHOTS = [['three', 37, 'from three', s => s.tha >= 3], ['fg', 50, 'field goals', s => s.fga >= 6], ['ts', 60, 'true shooting', s => s.fga >= 6]];
 function bestThree(s, digits = 1) {
   const count = BEST_COUNTS.filter(([k, good]) => Number.isFinite(s[k]) && (k === 'reb' || k === 'ast' || s[k] >= good)).map(([k, good, l], i) => ({ i, up: s[k] / good, cell: [s[k].toFixed(digits), digits || s[k] !== 1 ? l : l.slice(0, -1)] })).sort((a, b) => b.up - a.up);
   const shot = BEST_SHOTS.filter(([k, good, , enough]) => Number.isFinite(s[k]) && s[k] >= good && enough(s)).map(([k, good, l]) => ({ i: 9, up: s[k] / good, cell: [Math.round(s[k]) + '%', l] })).sort((a, b) => b.up - a.up)[0];
-  return [[s.pts.toFixed(digits), digits || s.pts !== 1 ? 'points' : 'point'], ...(shot ? [count[0], shot] : count.slice(0, 2)).filter(Boolean).sort((a, b) => a.i - b.i).map(c => c.cell)];
+  return [[s.pts.toFixed(digits), digits || s.pts !== 1 ? 'points' : 'point'], ...(shot && !(count[1]?.up >= 1) ? [count[0], shot] : count.slice(0, 2)).filter(Boolean).sort((a, b) => a.i - b.i).map(c => c.cell)];
+}
+/* The same for one night: his points, then the two lines that jump out. */
+function bestNight(p) {
+  const n = v => Number(v) || 0, [made, tries] = String(p.three || '').split('-').map(Number), word = (v, l) => (n(v) === 1 ? l.slice(0, -1) : l);
+  const all = [['reb', 10, 'rebounds'], ['ast', 8, 'assists'], ['stl', 3, 'steals', 3], ['blk', 3, 'blocks', 3]].filter(([k, , , low = 1]) => n(p[k]) >= low).map(([k, good, l], i) => ({ i, up: n(p[k]) / good, cell: [p[k], word(p[k], l)] }));
+  if (made >= 4 && made / tries >= .35) all.push({ i: 9, up: made / 5, cell: [made, 'threes'] });
+  else if (shotGood(p.fg, 5, .5)) all.push({ i: 9, up: .8, cell: [p.fg, 'field goals'] });
+  return [[p.pts, word(p.pts, 'points')], ...all.sort((a, b) => b.up - a.up).slice(0, 2).sort((a, b) => a.i - b.i).map(c => c.cell)];
 }
 const LOOKS = [['simple', 'Simple'], ['full', 'All his stats']], lookOf = a => (a.look === 'full' ? 'full' : 'simple');
 /* The simple look keeps the plain line on top, since the big number is right under it. The other headlines are still there to tap. */
@@ -150,7 +159,7 @@ const GRAPHICS = {
     let why = ''; const { id, who, team } = a, data = await cardGame(id), { comp, g, s, now, box } = gameParts(id, data), players = needRows(box.flatMap(t => t.rows).filter(p => !p.dnp).sort((a, b) => b.pts - a.pts), 'No box score yet. It shows up after tipoff.'), p = players.find(x => x.id === who) || players.find(x => x.team === team) || players[0];
     const me = s.find(x => x.code === p.team), them = s.find(x => x.code !== p.team), done = now === 'post', plain = `${done ? (me.won ? 'W' : 'L') : 'Live'} ${me.score}-${them.score} ${signedPlace(me, them)}`, h = pickHead(a, HEADS.night(p, me, them), plain);
     if (done && SAV.currentData.some(x => x.id === String(p.id))) try { why = whyItMatters(await cardLog({ id: String(p.id), team: p.team }), id); } catch {} // a nice extra, never worth losing the graphic over
-    return { name: `${p.name}-${p.pts}-points`, heads: h, set: gameSet(id, now), options: [['who', p.id, players.map(x => [x.id, lastName(x.name)])]], paint: playerCard(p, { title: h.head, sub: [h.head === plain ? '' : plain, why].filter(Boolean).join('.  '), rows: [nightTop(p), nightCells(p)].filter(r => r.length), note: `${done ? '' : cardLabel({ ...g, date: comp.date }) + '. '}${cardDay(comp.date)}. Box score: ESPN  ·  @tipofftalk` }), video: done && (() => nightReel({ id, who: p.id, head: h.head === plain ? '' : h.head })) };
+    return { name: `${p.name}-${p.pts}-points`, heads: h, set: gameSet(id, now), options: [['look', lookOf(a), LOOKS], ['who', p.id, players.map(x => [x.id, lastName(x.name)])]], paint: playerCard(p, { title: h.head, sub: [h.head === plain ? '' : plain, why].filter(Boolean).join('.  '), rows: lookOf(a) === 'simple' ? [bestNight(p)] : [nightTop(p), nightCells(p)].filter(r => r.length), note: `${done ? '' : cardLabel({ ...g, date: comp.date }) + '. '}${cardDay(comp.date)}. Box score: ESPN  ·  @tipofftalk` }), video: done && (() => nightReel({ id, who: p.id, head: h.head === plain ? '' : h.head })) };
   },
   /* Live streaks, or who is about to pass whom */
   async board(a) {

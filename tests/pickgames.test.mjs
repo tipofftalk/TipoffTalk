@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const read = f => readFileSync(new URL('../site/dist/' + f, import.meta.url), 'utf8'), noop = () => {};
 const ctx = vm.createContext({ console, document: { addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], fonts: { ready: { then: noop } } }, addEventListener: noop, requestAnimationFrame: noop, localStorage: { getItem: () => null, setItem: noop }, location: { hash: '' }, navigator: {}, matchMedia: () => ({ matches: false, addEventListener: noop }), setTimeout, clearTimeout, queueMicrotask, Intl, URL });
-for (const f of ['core.js', 'eras.js', 'minimums.js', 'savant.js', 'alltime.js', 'player.js', 'headlines.js', 'cards.js', 'graphics.js', 'pickgames.js']) vm.runInContext(read(f), ctx);
+for (const f of ['core.js', 'eras.js', 'minimums.js', 'savant.js', 'alltime.js', 'player.js', 'game.js', 'headlines.js', 'cards.js', 'graphics.js', 'pickgames.js']) vm.runInContext(read(f), ctx);
 const run = code => JSON.parse(JSON.stringify(vm.runInContext(code, ctx)));
 const game = (id, date, year, post, opponent, away, pts, reb, ast, more = {}) => ({ id, date, year, post, opponent, away, home: !away, played: true, mins: 40, pts, reb, ast, stl: 0, blk: 0, fgm: 15, fga: 34, thm: 5, tha: 18, ftm: 12, fta: 17, team: 'OKC', ...more });
 ctx.RUSS = [game('1', '2017-04-25', 2017, true, 'HOU', true, 47, 11, 9), game('2', '2018-04-25', 2018, true, 'UTAH', false, 45, 15, 7), game('3', '2018-04-27', 2018, true, 'UTAH', true, 46, 10, 5)];
@@ -27,10 +27,18 @@ test('the simple look shows points and his two best, never a weak shooting numbe
   assert.deepEqual(run("bestThree({ pts: 30, reb: 22, ast: 4, stl: null, blk: null, fg: 51, three: null, ts: 54, fga: 20, tha: NaN })").map(x => x[1]), ['points', 'rebounds', 'field goals']); // Wilt's day
   assert.deepEqual(run("bestThree({ pts: 9, reb: 1, ast: 1, stl: 0, blk: 0, fg: 100, three: 100, ts: 100, fga: 2, tha: 1 }, 0)").map(x => x[1]), ['points', 'rebound', 'assist']); // two shots prove nothing
 });
+test('two standout numbers beat a shooting percentage', () => assert.deepEqual(run("bestThree({ pts: 31.7, reb: 12, ast: 3, stl: 1, blk: 3.8, fg: 52, three: 36, ts: 63, fga: 21, tha: 7 })").map(c => c[1]), ['points', 'rebounds', 'blocks']));
 test('playoff logs never mix with the regular season', async () => {
   const names = ['minutes', 'points', 'totalRebounds', 'assists'], type = (displayName, id, pts) => ({ displayName, categories: [{ events: [{ eventId: id, stats: ['40', pts, '5', '5'] }] }] });
   ctx.LOG = { names, events: {}, seasonTypes: [type('2017-18 Postseason', 'p', '45'), type('2017-18 Regular Season', 'r', '20')] };
   vm.runInContext('fetchJSON = async () => LOG', ctx);
   assert.deepEqual([...await vm.runInContext("fetchLog('1', 2018, 'OKC')", ctx)].map(r => r.pts), [20]); assert.deepEqual([...await vm.runInContext("fetchLog('1', 2018, 'OKC', true)", ctx)].map(r => r.pts), [45]);
   ctx.LOG.seasonTypes.shift(); await assert.rejects(vm.runInContext("fetchLog('1', 2018, 'OKC', true)", ctx), /No season log/);
+});
+test('a big night shows points and the two lines that jump out, never an 0-4', () => {
+  const night = x => run(`bestNight(${JSON.stringify(x)})`);
+  assert.deepEqual(night({ pts: '41', reb: '7', ast: '15', stl: '2', blk: '1', fg: '13-23', three: '0-4', ft: '15-16' }), [['41', 'points'], ['15', 'assists'], ['13-23', 'field goals']]);
+  assert.deepEqual(night({ pts: '38', reb: '3', ast: '4', stl: '0', blk: '0', fg: '12-20', three: '8-13', ft: '6-6' }).map(c => c[1]), ['points', 'assists', 'threes']);
+  assert.deepEqual(night({ pts: '22', reb: '18', ast: '11', stl: '1', blk: '5', fg: '6-19', three: '1-7', ft: '9-10' }).map(c => c[1]), ['points', 'rebounds', 'blocks']);
+  assert.deepEqual(night({ pts: '1', reb: '1', ast: '0', stl: '0', blk: '0', fg: '0-4', three: '0-2', ft: '1-2' }), [['1', 'point'], ['1', 'rebound']]);
 });
