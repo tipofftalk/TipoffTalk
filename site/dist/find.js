@@ -33,6 +33,7 @@ const FIND_PAGES = [
   ['check', 'Stat check', 'stat check, fact check, check a stat, claim checker, is it true'],
   ['alltime', 'All-timers', 'all time, all timers, alltime, all time leaders, all time greats, greatest of all time, goat, legends, retired players, history'],
   ['savant', 'Savant', 'savant, stats, rankings, player rankings, player stats, leaders, leaderboard, percentiles, advanced stats, best players'],
+  ['pickgames', 'Pick his games', 'pick games, biggest games, best games, playoff games, playoffs stats, make a graphic, game graphic'],
   ['versus', 'Compare any two', 'compare, compare players, vs, versus, head to head, comparison, player comparison, same age'],
   ['swaps', 'Whose money matches', 'swaps, whose money matches, salary match, salary matching, trade matches, trade finder'],
   ['moves', 'Latest trades', 'latest trades, recent trades, moves, transactions, signings, signed, trade news, trade tracker'],

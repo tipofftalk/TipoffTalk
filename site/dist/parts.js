@@ -6,7 +6,8 @@ const PARTS = { lost: [] };
   const sorry = what => `<section class="block"><p class="say">${what} didn't load.</p><p class="line"><button data-again>Try again</button></p></section>`;
   /* Pages that would be wrong or empty without a script. They say they didn't load, whatever else still works. */
   const pages = {
-    'profile.js': ['savant'], 'savant.js': ['savant', 'board', 'versus', 'rookies', 'awards', 'check', 'swaps', 'play', 'desk'], 'alltime.js': ['savant', 'board', 'versus'], 'eras.js': ['savant', 'versus'], 'candidates.js': ['savant', 'awards'], 'trade-story.js': ['trade', 'moves'], 'player.js': ['savant', 'awards', 'check', 'versus'], 'form.js': ['savant', 'versus', 'desk'],
+    'pickgames.js': ['pickgames'],
+    'profile.js': ['savant'], 'savant.js': ['pickgames', 'savant', 'board', 'versus', 'rookies', 'awards', 'check', 'swaps', 'play', 'desk'], 'alltime.js': ['savant', 'board', 'versus'], 'eras.js': ['savant', 'versus', 'pickgames'], 'candidates.js': ['savant', 'awards'], 'trade-story.js': ['trade', 'moves'], 'player.js': ['savant', 'awards', 'check', 'versus'], 'form.js': ['savant', 'versus', 'desk'],
     'minimums.js': ['savant', 'board', 'rookies', 'awards', 'check', 'versus'], 'tools.js': ['play', 'board'], 'trade-engine.js': ['trade', 'swaps', 'freeagents'], 'instagram-tags.js': ['check'], 'claims.js': ['check'],
     'team.js': ['trade'], 'game.js': ['desk'], 'story.js': ['desk'], 'headlines.js': ['desk'], 'graphics.js': ['desk'], 'board.js': ['desk'], 'cards.js': ['desk'], 'instagram.js': ['desk'],
   };
@@ -40,6 +41,7 @@ const PARTS = { lost: [] };
     'video.js': () => ({ videoMaker: blank, videoButton: blank }),
     'profile.js': () => ({ SAV_TABS: [] }),
     'find.js': () => ({ search: () => dialog('Search', sorry('Search')) }),
+    'pickgames.js': none,
     'versus.js': () => ({ versusTitle: () => 'Player vs player' }),
   };
   globalThis.partsMissing = page => PARTS.lost.some(f => pages[f]?.includes(page));

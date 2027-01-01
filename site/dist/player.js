@@ -5,7 +5,7 @@ const currentLog = id => { const l = SAV.logs[`${SAV.year}-${id}`]; return l?.st
 /* Averages come from totals across the chosen games. */
 function sumGames(rows) {
   const g = rows.filter(r => r.played), t = k => g.reduce((n, r) => n + (r[k] || 0), 0), n = g.length, tries = t('fga') + .44 * t('fta');
-  return n ? { n, mins: t('mins') / n, pts: t('pts') / n, reb: t('reb') / n, ast: t('ast') / n, stl: t('stl') / n, blk: t('blk') / n, fg: t('fga') ? 100 * t('fgm') / t('fga') : null, three: t('tha') ? 100 * t('thm') / t('tha') : null, ts: tries ? 100 * t('pts') / (2 * tries) : null } : null;
+  return n ? { n, mins: t('mins') / n, pts: t('pts') / n, reb: t('reb') / n, ast: t('ast') / n, stl: t('stl') / n, blk: t('blk') / n, fga: t('fga') / n, tha: t('tha') / n, fg: t('fga') ? 100 * t('fgm') / t('fga') : null, three: t('tha') ? 100 * t('thm') / t('tha') : null, ts: tries ? 100 * t('pts') / (2 * tries) : null } : null;
 }
 function splitList(rows) {
   const g = rows.filter(r => r.played), months = [...new Set(g.map(r => r.date.slice(0, 7)))].sort();
@@ -25,7 +25,7 @@ function splitSection(p) {
   return `<section class="block"><h2 class="mid">Recent form</h2><div class="pick scroll" data-keep="splits" role="group" aria-label="Split">${list.map(([k, l]) => `<button data-split="${k}" aria-pressed="${k === on[0]}">${esc(l)}</button>`).join('')}</div>
 <div class="mega"><b>${savFmt(s.pts)}</b><small>Points<br>a game</small></div><p class="gap">${gap(s.pts, all.pts)}</p>
 <div class="stats">${bigStat(savFmt(s.reb), 'Rebounds')}${bigStat(savFmt(s.ast), 'Assists')}${bigStat(savFmt(s.ts, true), 'True shooting')}${bigStat(savFmt(s.three, true), 'From three')}${bigStat(savFmt(s.mins), 'Minutes')}</div>
-<p class="line">${makeButton('form', { id: p.id, y: SAV.year, pick: on[0] }, /^last/.test(on[0]) ? `Make a ${on[1]} graphic` : `Make a graphic: ${on[1]}`)}</p>
+<p class="line">${makeButton('form', { id: p.id, y: SAV.year, pick: on[0] }, /^last/.test(on[0]) ? `Make a ${on[1]} graphic` : `Make a graphic: ${on[1]}`)}<a href="#pickgames/${esc(p.id)}">Pick his games</a></p>
 <p class="note">${s.n} ${s.n === 1 ? 'game' : 'games'} played. ${last}Games missed aren't counted.${s.n < 5 ? ' That is a small sample.' : ''}</p></section>`;
 }
 
@@ -79,7 +79,7 @@ async function loadCareer(id) {
     const [stats, bio] = await Promise.all([fetchJSON(base + '/stats?region=us&lang=en'), fetchJSON(base + '?region=us&lang=en')]);
     PLAYER.career[id] = { seasons: careerSeasons(stats, bio.athlete?.displayDOB), draft: bio.athlete?.displayDraft || '', career: careerLine(stats) };
   } catch { PLAYER.career[id] = { error: true, seasons: [] }; }
-  if (['savant', 'versus'].includes(state.page)) render();
+  if (['savant', 'versus', 'pickgames'].includes(state.page)) render();
 }
 /* His age for a season, set by one winter date the way basketball stat sites do it. dob is month/day/year. */
 function seasonAge(dob, year) { const m = String(dob || '').match(/^(\d+)\/(\d+)\/(\d{4})$/); if (!m || m[1] > 12) return null; return year - m[3] - (Number(m[1]) > 2 || (Number(m[1]) === 2 && Number(m[2]) > 1) ? 1 : 0); }

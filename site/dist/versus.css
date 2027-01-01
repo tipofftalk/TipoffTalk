@@ -19,3 +19,12 @@
 .vs-ages { font-size: 26px; } .vs-say { margin-top: 20px; }
 @media (min-width: 760px) { .vs-men { max-width: 1360px; margin-inline: auto; } .vs-man { min-height: 560px; padding: 28px; } .vs-man .cutout { height: 380px; margin: 0; width: 100%; } .vs-man em { font-size: 40px; } .vs-man small { font-size: 22px; } }
 .tries a { display: inline-flex; align-items: center; font: 21px/1.25 var(--tipoff-label); text-transform: uppercase; padding: 11px 0; min-height: 44px; } .tries a::before { content: "-"; margin-right: 6px; }
+
+/* Pick his games */
+.gp-set { display: flex; flex-wrap: wrap; gap: 18px; align-items: end; margin-top: 18px; } .gp-set label { font: 18px/1 var(--tipoff-label); text-transform: uppercase; } .gp-set select { display: block; margin-top: 8px; }
+.gps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.gp { display: grid; grid-template-columns: 92px 1fr auto; gap: 14px; align-items: center; width: 100%; min-height: 84px; padding: 10px 12px; background: none; border: 0; border-radius: 0; color: #fff; text-align: left; }
+.gp b { font: 900 62px/.9 var(--tipoff-display); transform: scaleY(1.14); } .gp span { font: 24px/1.1 var(--tipoff-label); text-transform: uppercase; } .gp small { display: block; margin-top: 5px; font: 17px/1.15 var(--tipoff-label); opacity: .85; } .gp em { font: 18px/1.25 var(--tipoff-label); font-style: normal; text-transform: uppercase; text-align: right; }
+.gp[aria-pressed="true"] { background: #fff; color: #000; }
+.gp-bar { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 14px; align-items: center; padding: 14px var(--side); background: #000; }
+@media (max-width: 1079px) { .gp-bar { bottom: calc(60px + env(safe-area-inset-bottom)); } }

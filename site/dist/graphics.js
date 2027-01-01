@@ -43,15 +43,25 @@ async function tradeSlides() {
   const star = c => [...r.teams[c].ins].sort((a, b) => (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0) || b.salary - a.salary)[0];
   return { r, yes, star, set: r.verdict === 'fails' ? null : [['trade', {}, 'The trade'], ...told.map(c => ['why', { code: c }, `Why the ${teamNick(c)} do it`]), ['who', {}, 'Who says no?']] };
 }
+/* The simple look: one row, points first, then the two numbers that stand out most, with one shooting number at the most. Only what he's good at. */
+const BEST_COUNTS = [['reb', 8, 'rebounds'], ['ast', 6, 'assists'], ['stl', 1.8, 'steals'], ['blk', 1.6, 'blocks']], BEST_SHOTS = [['three', 37, 'from three', s => s.tha >= 3], ['fg', 50, 'field goals', s => s.fga >= 6], ['ts', 60, 'true shooting', s => s.fga >= 6]];
+function bestThree(s, digits = 1) {
+  const count = BEST_COUNTS.filter(([k, good]) => Number.isFinite(s[k]) && (k === 'reb' || k === 'ast' || s[k] >= good)).map(([k, good, l], i) => ({ i, up: s[k] / good, cell: [s[k].toFixed(digits), digits || s[k] !== 1 ? l : l.slice(0, -1)] })).sort((a, b) => b.up - a.up);
+  const shot = BEST_SHOTS.filter(([k, good, , enough]) => Number.isFinite(s[k]) && s[k] >= good && enough(s)).map(([k, good, l]) => ({ i: 9, up: s[k] / good, cell: [Math.round(s[k]) + '%', l] })).sort((a, b) => b.up - a.up)[0];
+  return [[s.pts.toFixed(digits), digits || s.pts !== 1 ? 'points' : 'point'], ...(shot ? [count[0], shot] : count.slice(0, 2)).filter(Boolean).sort((a, b) => a.i - b.i).map(c => c.cell)];
+}
+const LOOKS = [['simple', 'Simple'], ['full', 'All his stats']], lookOf = a => (a.look === 'full' ? 'full' : 'simple');
+/* The simple look keeps the plain line on top, since the big number is right under it. The other headlines are still there to tap. */
+const lookHead = (a, heads, plain) => pickHead(a, lookOf(a) === 'simple' ? [plain, ...heads] : heads, plain);
 const GRAPHICS = {
   async form(a) {
-    const { id, y, pick } = a, p = cardPlayer({ id, y }), rows = await cardLog(p, y), list = needRows(splitList(rows), 'He has no games this season yet.'), on = list.find(x => x[0] === pick) || list[0], s = sumGames(on[2]), all = sumGames(rows), games = on[2], h = pickHead(a, HEADS.form(p, on, s), splitTitle(on));
+    const { id, y, pick } = a, p = cardPlayer({ id, y }), rows = await cardLog(p, y), list = needRows(splitList(rows), 'He has no games this season yet.'), on = list.find(x => x[0] === pick) || list[0], s = sumGames(on[2]), all = sumGames(rows), games = on[2], simple = lookOf(a) === 'simple', plain = simple ? splitTitle(on).replace(/ \(\d+ games?\)$/, '') : splitTitle(on), h = lookHead(a, HEADS.form(p, on, s), plain);
     const cell = (k, l) => [savFmt(s[k], true), l, Number.isFinite(all[k]) ? `Season ${savFmt(all[k], true)}` : ''];
-    return { name: `${p.name}-${on[1]}`, set: playerSet({ id, y }), options: [['pick', on[0], list.map(x => [x[0], x[1]])]], heads: h, paint: playerCard(p, { title: h.head, sub: h.head === splitTitle(on) ? '' : splitTitle(on), rows: [[[savFmt(s.pts), 'points'], [savFmt(s.reb), 'rebounds'], [savFmt(s.ast), 'assists']], [cell('ts', 'true shooting'), cell('fg', 'field goals'), cell('three', 'from three')]], note: `Per game, ${windowDates({ from: games.at(-1).date, to: games[0].date })}. ${ESPN_LINE}` }) };
+    return { name: `${p.name}-${on[1]}`, set: playerSet({ id, y }), options: [['look', lookOf(a), LOOKS], ['pick', on[0], list.map(x => [x[0], x[1]])]], heads: h, paint: playerCard(p, { title: h.head, sub: h.head === plain ? '' : plain, rows: simple ? [bestThree(s)] : [[[savFmt(s.pts), 'points'], [savFmt(s.reb), 'rebounds'], [savFmt(s.ast), 'assists']], [cell('ts', 'true shooting'), cell('fg', 'field goals'), cell('three', 'from three')]], note: `Per game, ${simple && !/^last/.test(on[0]) ? `${games.length} ${games.length === 1 ? 'game' : 'games'}, ` : ''}${windowDates({ from: games.at(-1).date, to: games[0].date })}. ${ESPN_LINE}` }) };
   },
   season(a) {
-    const { id, y } = a, p = cardPlayer({ id, y }), second = seasonCells(p), plain = p.all ? `Career, ${p.span}` : `${y ? SAV.season : SAV.currentSeason} season`, h = pickHead(a, HEADS.season(p), plain);
-    return { name: `${p.name}-${p.all ? 'career' : 'season'}`, set: playerSet({ id, y }), heads: h, paint: playerCard(p.all ? eraPlayer(p) : p, { title: h.head, sub: h.head === plain ? '' : plain, rows: [[[savFmt(p.ppg), 'points'], [savFmt(p.rpg), 'rebounds'], [savFmt(p.apg), 'assists']], ...(second.length ? [second] : [])], note: `Per game, ${p.gp.toLocaleString('en-US')} ${p.gp === 1 ? 'game' : 'games'}. ${p.wiki ? 'Stats: Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE}` }) };
+    const { id, y } = a, p = cardPlayer({ id, y }), second = seasonCells(p), plain = p.all ? `Career, ${p.span}` : `${y ? SAV.season : SAV.currentSeason} season`, h = lookHead(a, HEADS.season(p), plain), simple = lookOf(a) === 'simple';
+    return { name: `${p.name}-${p.all ? 'career' : 'season'}`, set: playerSet({ id, y }), options: [['look', lookOf(a), LOOKS]], heads: h, paint: playerCard(p.all ? eraPlayer(p) : p, { title: h.head, sub: h.head === plain ? '' : plain, rows: simple ? [bestThree({ pts: p.ppg, reb: p.rpg, ast: p.apg, stl: p.spg, blk: p.bpg, three: p.threePct, fg: p.fgPct, ts: p.ts, tha: p.threeA / p.gp, fga: p.fga / p.gp })] : [[[savFmt(p.ppg), 'points'], [savFmt(p.rpg), 'rebounds'], [savFmt(p.apg), 'assists']], ...(second.length ? [second] : [])], note: `Per game, ${p.gp.toLocaleString('en-US')} ${p.gp === 1 ? 'game' : 'games'}. ${p.wiki ? 'Stats: Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE}` }) };
   },
   bars(a) {
     const { id, y } = a;

@@ -8,13 +8,13 @@ const HOME_LEAD = null;
 /* The real trade shown on the trade page. `date` is the day it happened, Eastern time. The band reads BREAKING that day only,
    then BIG TRADE, and it goes away after 30 days. Set to null to hide it. */
 const FEATURED_TRADE = {
-  date: 'December 17, 2026',
-  source: 'NBA.com',
-  url: 'https://www.nba.com/players/transactions',
-  photos: [['LAC', 'Aaron Gordon'], ['DEN', 'Rui Hachimura']],
+  date: 'December 29, 2026',
+  source: 'ESPN',
+  url: 'https://www.espn.com/nba/story/_/id/50911368',
+  photos: [['GS', 'Anthony Davis'], ['WSH', 'Draymond Green']],
   gets: {
-    LAC: ['Aaron Gordon', 'Zeke Nnaji', '2031 1st (via CLE, unprotected)', '2032 2nd (via SAC)'],
-    DEN: ['Rui Hachimura', 'Derrick Jones Jr.', 'Kris Dunn'],
+    GS: ['Anthony Davis'],
+    WSH: ['Draymond Green', 'Kristaps Porzingis', 'Moses Moody', '2032 1st (unprotected)'],
   },
 };
 
