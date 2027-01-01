@@ -28,3 +28,18 @@
 .gp[aria-pressed="true"] { background: #fff; color: #000; }
 .gp-bar { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 14px; align-items: center; padding: 14px var(--side); background: #000; }
 @media (max-width: 1079px) { .gp-bar { bottom: calc(60px + env(safe-area-inset-bottom)); } }
+/* Remember when */
+.rem-form { display: grid; gap: 12px; margin-top: 22px; max-width: 900px; }
+.rem-form textarea { width: 100%; padding: 16px; background: #1b1b1b; color: #fff; border: 0; border-radius: 0; font: 24px/1.3 var(--tipoff-body, Inter, sans-serif); resize: none; field-sizing: content; min-height: 94px; }
+.rem-form textarea::placeholder { color: #a5a5a5; }
+.rem-h { margin: 0 0 16px; font: 30px/1.1 var(--tipoff-label); text-transform: uppercase; font-weight: 400; }
+.rem-more { list-style: none; margin: 0; padding: 0; } .rem-more a { display: flex; align-items: center; min-height: 56px; font: 24px/1.15 var(--tipoff-label); text-transform: uppercase; color: #fff; text-decoration: none; } .rem-more a::after { content: '→'; margin-left: auto; padding-left: 16px; }
+.rem-hit { background: linear-gradient(#000, var(--team) 45%, #000); }
+.rem-sub { margin: 10px 0 18px; font: 26px/1.2 var(--tipoff-label); text-transform: uppercase; }
+.rem-nums { display: flex; gap: 30px; list-style: none; margin: 10px 0 24px; padding: 0; } .rem-nums b { display: block; font: 900 clamp(84px, 25vw, 190px)/.95 var(--tipoff-display); transform: scaleY(1.14); transform-origin: bottom; letter-spacing: -.02em; } .rem-nums small { font: 20px/1.2 var(--tipoff-label); text-transform: uppercase; }
+.rem-men { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 8px; }
+.rem-man { display: grid; grid-template-columns: 104px 1fr auto; gap: 14px; align-items: center; min-height: 92px; } .rem-pic { align-self: stretch; display: flex; align-items: end; justify-content: center; overflow: hidden; } .rem-pic img { width: 170%; max-width: none; height: auto; flex: none; }
+.rem-man b { display: block; font: 900 34px/.95 var(--tipoff-display); text-transform: uppercase; transform: scaleY(1.1); } .rem-man div small { display: block; margin-top: 8px; font: 17px/1.3 var(--tipoff-label); text-transform: uppercase; opacity: .9; }
+.rem-man strong { text-align: right; font: 900 64px/.95 var(--tipoff-display); } .rem-man strong small { display: block; font: 16px/1.2 var(--tipoff-label); text-transform: uppercase; } .rem-man.big strong { font-size: 84px; }
+.rem-games { list-style: none; margin: 0; padding: 0; } .rem-games li { display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: center; min-height: 72px; } .rem-games b { font: 900 52px/.95 var(--tipoff-display); } .rem-games span { font: 24px/1.15 var(--tipoff-label); text-transform: uppercase; } .rem-games small { display: block; margin-top: 4px; font: 17px/1.2 var(--tipoff-label); opacity: .85; } .rem-games .lost b { opacity: .6; } .rem-games a { display: flex; align-items: center; min-height: 48px; font: 20px/1 var(--tipoff-label); text-transform: uppercase; color: #fff; }
+.rem-note { padding: 0 var(--side); }
