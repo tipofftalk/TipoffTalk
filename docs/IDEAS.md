@@ -15,3 +15,6 @@
 
 ## House rule: breaking news posts
 Jay's call, December 29, 2026. Keep it simple and fast. The first slide is BREAKING, in all capitals, using the BREAKING template: two photos, the gold BREAKING band, who receives what, and team logos faded behind the names. No made-up headline and no extra slides unless Jay asks.
+
+## House rule: one-off posts use the site's own graphics
+Jay called a hand-drawn Westbrook post "cluttered", "AI" and "nothing like website graphics". Build one-off posts with the site's real card code (`playerCard` and friends in `site/dist/cards.js`), not a new layout. One name, one line, one row of numbers. No extra rows, glows or invented headlines.
