@@ -35,6 +35,11 @@ const FIND_PAGES = [
   ['savant', 'Savant', 'savant, stats, rankings, player rankings, player stats, leaders, leaderboard, percentiles, advanced stats, best players'],
   ['remember', 'Remember when', 'remember when, debate, settle a debate, memory, throwback, nostalgia, history, old games, that game when'],
   ['ever', 'Has anyone ever?', 'has anyone ever, stat line, who else has done, ever done, triple double with, 50 point triple double, 30 20 10, only player ever, first player'],
+  ['rank', 'Make your list', 'make your list, top 10, top 5, top ten, ranking, rank players, my list, goat list'],
+  ['rank/tiers', 'Tier list', 'tier list, tiers, tier maker, s tier'],
+  ['rank/five', 'Starting five', 'starting five, starting 5, all time five, lineup, my five, dream team'],
+  ['rank/sbc', 'Start, bench, cut', 'start bench cut, start bench, bench, cut'],
+  ['blind', 'Blind résumé', 'blind resume, player a or player b, player a vs player b, who would you take, mystery stats'],
   ['rivals', 'Who owns who?', 'who owns who, rivalry, rivalries, head to head, h2h, record against, all time record, daddy, team vs team, matchup history'],
   ['vault', 'The Vault', 'vault, records, most points in a game, biggest games ever, 40 point games, 50 point games, 60 points, most rebounds, most assists, history'],
   ['onthisday', 'On this day', 'on this day, this day in history, today in nba history, birthday, throwback, tbt, flashback'],
@@ -150,6 +155,8 @@ const findPlayers = q => findWho(findText(q), ['player']).filter(e => !e.bench);
 /* What a result opens and how it reads. */
 const playerHref = e => (e.bench ? `#team/${e.bench}/roster` : `#${e.cur ? 'savant' : 'alltime'}/${e.id}`);
 const playerPic = e => { const p = e.cur || e.all; return p ? (p.head ? tilePhoto(p.head, 200) : p.oldTeam ? '' : logo(p.team)) : ''; };
+/* Search results as buttons. Each page gives its own name for the tap. */
+const rankFound = (q, key) => findPlayers(q).slice(0, 7).map(p => `<button class="search-item" data-${key}="${esc(p.id)}">${playerPic(p) ? img(playerPic(p)) : ''}${esc(p.name)}<small>${esc(p.cur ? p.cur.team : p.all.span)}</small></button>`).join('') || '<div class="wait">Nobody by that name.</div>';
 const asResult = e => (e.kind === 'team' ? { href: '#team/' + e.code, pic: logo(e.code), name: e.name, small: '' }
   : e.kind === 'page' ? { href: '#' + e.id, name: e.name, small: '' }
   : { href: playerHref(e), pic: playerPic(e), name: e.name, small: e.bench ? `${teamShort(e.bench)}, no games yet` : e.cur ? e.cur.team : e.all.span });

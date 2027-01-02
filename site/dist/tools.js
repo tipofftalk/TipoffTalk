@@ -1,5 +1,7 @@
 /* Tools: playoff picture, award watch, rookies, free agents, picks, stat check, swaps, injuries, moves. */
 const TOOLS = [
+  ['rank', 'Make your list', 'Top 10, tier list, starting five, or start, bench, cut.'],
+  ['blind', 'Blind résumé', 'Two players, no names. Who are you taking?'],
   ['deadline', 'Trade deadline', 'Who can be traded next, who can\'t, and every deal.'],
   ['ever', 'Has anyone ever?', 'Type a stat line, see everyone who has done it.'],
   ['rivals', 'Who owns who?', 'Any two teams, every game since 1993.'],

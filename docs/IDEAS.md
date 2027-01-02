@@ -47,3 +47,6 @@ Later: 30 team deadline cards.
 
 ## House rule: no score bar on player graphics
 Jay (Jan 2, 2027), about a black bar with the final score and both logos under the numbers: "the bottom looks so shit you ruined it." Player graphics end in team colour, with one small line for the date, score and source. Don't add a band, box or second row down there.
+
+## House rule: trade graphics always have the team logos behind
+Jay (Jan 2, 2027), comparing a website trade with the mock trade they posted: the website's "looks empty in comparison." Every trade graphic has each team's logo nearly filling the box behind the player's head (35% strength) and again behind the names (15%), plus the full-strength logo along the bottom. This is the one place faded logos belong; the town hall vote to cut them covers everything else.

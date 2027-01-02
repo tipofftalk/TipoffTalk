@@ -39,9 +39,9 @@ function runTrade() {
 /* The mock trade look from the Instagram templates: photos, band, team panels, logo bars. */
 function tradePoster({ band, credit, photos, gets }) {
   const codes = Object.keys(gets);
-  return `<div class="poster" style="--n:${codes.length}"><div class="poster-photos">${photos.map(([code, name]) => `<span style="${teamStyle(code)}">${img(logo(code), 'crest')}${cutout({ name })}</span>`).join('')}</div>
+  return `<div class="poster" style="--n:${codes.length}"><div class="poster-photos">${photos.map(([code, name]) => `<span style="${teamStyle(code)}">${img(logo(code), 'wm')}${cutout({ name })}</span>`).join('')}</div>
 <div class="band ${/break/i.test(band) ? 'gold' : ''}"><b>${esc(band)}</b><small>${esc(credit)}</small></div>
-<div class="poster-panels">${codes.map(code => `<div style="${teamStyle(code)}"><h3>${esc(teamNick(code))} get</h3><ul>${gets[code].map(x => `<li>${esc(x).replace(/( \(.*\))/, '<small>$1</small>')}</li>`).join('')}</ul></div>`).join('')}</div>
+<div class="poster-panels">${codes.map(code => `<div style="${teamStyle(code)}">${img(logo(code), 'wm')}<h3>${esc(teamNick(code))} get</h3><ul>${gets[code].map(x => `<li>${esc(x).replace(/( \(.*\))/, '<small>$1</small>')}</li>`).join('')}</ul></div>`).join('')}</div>
 <div class="poster-logos">${codes.map(code => `<span style="${teamStyle(code)}">${img(logo(code))}</span>`).join('')}</div></div>`;
 }
 
@@ -195,6 +195,16 @@ async function copyTradeLink() {
 }
 
 /* The downloadable graphic: 1080 x 1440 design saved at 1500 x 2000, like the Instagram templates. */
+/* Where the artwork sits inside a logo file, so every team's logo comes out the same size and centered. */
+function logoArt(i) {
+  const all = { x: 0, y: 0, w: i.width, h: i.height }; try {
+    const c = document.createElement('canvas'), n = c.width = c.height = 125, q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(i, 0, 0, n, n); const d = q.getImageData(0, 0, n, n).data; let l = n, t = n, r = -1, b = -1;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3] > 40) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+    return r < l ? all : { x: l / n * i.width, y: t / n * i.height, w: (r - l + 1) / n * i.width, h: (b - t + 1) / n * i.height };
+  } catch { return all; }
+}
+/* Jay's trade posts: the team's logo nearly fills the box behind the head, and again, fainter, behind the names. Measured off the post. */
+const TRADE_LOGO = { head: .35, names: .15 };
 async function drawTradeGraphic(result, real) { // real: { band, line } for a trade that happened
   const codes = Object.keys(result.teams), n = codes.length, W = 1080, H = 1440, gap = 8, w = (W - gap * (n - 1)) / n;
   const best = codes.map(c => [...result.teams[c].ins].sort((a, b) => b.salary - a.salary)[0]);
@@ -217,17 +227,17 @@ async function drawTradeGraphic(result, real) { // real: { band, line } for a tr
   const spots = faceSpots(faces, codes.map((c, i) => ({ name: photoH - 120, height: Math.min(photoH - 40, Math.max(560, Math.min(680, w * 1.15))), center: i * (w + gap) + w / 2, wide: w - 4 }))), drop = Math.max(0, ...spots.map(s => (s ? photoH - s.bottom : 0)));
   codes.forEach((code, i) => {
     const left = i * (w + gap), [base, trim] = TEAM_COLORS[code], r = result.teams[code], center = left + w / 2;
-    const mark2 = (size, y, alpha) => { if (logos[i]) { x.globalAlpha = alpha; x.drawImage(logos[i], center - size / 2, y - size / 2, size, size); x.globalAlpha = 1; } };
+    const mark2 = (size, y, alpha) => { if (!logos[i]) return; const a = logoArt(logos[i]), s = size / Math.max(a.w, a.h); x.globalAlpha = alpha; x.drawImage(logos[i], center - (a.x + a.w / 2) * s, y - (a.y + a.h / 2) * s, logos[i].width * s, logos[i].height * s); x.globalAlpha = 1; };
     box(left, 0, w, photoH, () => {
       x.fillStyle = base; x.fillRect(left, 0, w, photoH);
       const f = faces[i];
-      if (f) { const s = spots[i]; x.drawImage(f, s.left, s.top + drop, s.width, s.height); }
-      else mark2(Math.min(380, w - 50), photoH / 2 + (n > 2 ? 40 : 0), 1); // only picks coming back
+      if (f) { const s = spots[i]; mark2(n > 2 ? w * 1.3 : w * 1.04, photoH * .43, TRADE_LOGO.head); x.drawImage(f, s.left, s.top + drop, s.width, s.height); }
+      else mark2(Math.min(360, w - 50), photoH / 2 + (n > 2 ? 40 : 0), 1); // only picks coming back
       if (!f) return; const g = x.createLinearGradient(0, photoH - 190, 0, photoH); g.addColorStop(0, base + '00'); g.addColorStop(1, base); x.fillStyle = g; x.fillRect(left, photoH - 190, w, 190);
     });
     box(left, panelY, w, panelH, () => {
       x.fillStyle = base; x.fillRect(left, panelY, w, panelH);
-      const rows = lists[i]; if (real) mark2(Math.min(w * .86, panelH * .94), panelY + panelH / 2, .2); // his template: the team's logo, faded, behind the names
+      const rows = lists[i]; mark2(n > 2 ? w * 1.2 : w * .98, panelY + panelH / 2, TRADE_LOGO.names);
       const top = panelY + (panelH - rows.reduce((h, r) => h + step(r, size), 0) - 44) / 2; let y0 = top + 44;
       x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.fillStyle = trim; font(30); x.letterSpacing = '3px'; x.fillText(`${teamNick(code).toUpperCase()} GET`, left + pad, top + 26, w - pad * 2); x.letterSpacing = '0px';
       rows.forEach(row => {
@@ -237,7 +247,7 @@ async function drawTradeGraphic(result, real) { // real: { band, line } for a tr
         font(note(size, c)); x.fillStyle = 'rgba(255,255,255,.82)'; if (long(c)) { const lines = wrap(c, size), q = note(size, c); lines.forEach((t, j) => x.fillText(t, left + pad + size * .3, y + q * (1 + j * 1.08) + 2)); } else x.fillText(c.toUpperCase(), left + pad + m, y);
       });
     });
-    box(left, H - logoH, w, logoH, () => { x.fillStyle = base; x.fillRect(left, H - logoH, w, logoH); mark2(Math.min(w * 1.02, 520), H - logoH / 2, 1); });
+    box(left, H - logoH, w, logoH, () => { x.fillStyle = base; x.fillRect(left, H - logoH, w, logoH); mark2(Math.min(w * .97, 520), H - logoH / 2, 1); });
   });
   x.fillStyle = '#050505'; x.fillRect(0, bandY, W, bandH);
   x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = 'italic 900 100px "Tipoff Stamp"'; if (/^break/i.test(real?.band || '')) x.fillStyle = '#ffc61a'; x.fillText(real ? real.band.toUpperCase() : 'MOCK TRADE*', W / 2, bandY + 98);

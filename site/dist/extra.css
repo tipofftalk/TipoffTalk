@@ -211,7 +211,6 @@ footer { margin-top: 64px; padding-top: 28px; padding-bottom: 48px; } footer img
 /* A team logo on a page: whole, full strength, clear of the player */
 .crest { position: absolute; z-index: -1; left: var(--side); top: 100px; width: 74px; height: 74px; object-fit: contain; } .slide.no-photo .copy { padding-top: 200px; }
 img.by { width: 44px; height: 44px; object-fit: contain; flex-shrink: 0; } :is(.send, .why) header .by { width: 58px; height: 58px; } :is(.send, .why) header { justify-content: flex-start; gap: 12px; } :is(.send, .why) header > :last-child { margin-left: auto; }
-.poster-photos .crest { top: 10px; left: 10px; width: 48px; height: 48px; z-index: 1; }
 .slide.star > .cutout { filter: drop-shadow(0 0 60px rgba(255, 255, 255, .22)); }
 /* Five buttons at the bottom of a phone. Search stays at the top. */
 #tabs { position: fixed; inset: auto 0 0; z-index: 19; display: grid; grid-template-columns: repeat(5, 1fr); background: #000; border-top: 4px solid #fff; padding-bottom: env(safe-area-inset-bottom); }

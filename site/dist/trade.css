@@ -9,6 +9,9 @@
 .poster-photos, .poster-panels, .poster-logos { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 7px; }
 .poster-photos span { position: relative; isolation: isolate; overflow: hidden; height: 74vw; background: var(--team); }
 .poster-photos .cutout { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); height: 88%; max-width: none; }
+/* The team's logo behind the head, and fainter behind the names, like Jay's trade posts */
+.poster .wm { position: absolute; z-index: -1; left: 50%; top: 43%; width: 128%; height: auto; aspect-ratio: 1; max-width: none; transform: translate(-50%, -50%); opacity: .35; object-fit: contain; } .poster-panels .wm { top: 50%; width: 120%; opacity: .15; }
+.poster .wm[src$="/hou.png"] { filter: brightness(0) invert(1); }
 .poster-panels > div { position: relative; isolation: isolate; overflow: hidden; background: var(--team); padding: 18px 12px; display: flex; flex-direction: column; justify-content: center; min-height: 190px; }
 .poster-panels h3 { font: 15px/1 var(--tipoff-label); letter-spacing: .1em; text-transform: uppercase; color: var(--trim); margin-bottom: 9px; }
 .poster-panels li { font: clamp(20px, 5.4vw, 46px)/1.1 var(--tipoff-label); text-transform: uppercase; text-shadow: 2px 3px 0 rgba(0, 0, 0, .35); padding-left: .3em; text-indent: -.3em; }

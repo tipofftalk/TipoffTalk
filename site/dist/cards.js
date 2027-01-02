@@ -27,7 +27,8 @@ const cardLabel = g => { const l = gameLabel(g); return phase(g) === 'pre' && l 
 /* Splits a long line in two at the space or slash nearest the middle. */
 function twoLines(text) { const at = [...text.matchAll(/[ /]/g)].map(m => m.index + 1); if (!at.length) return [text]; const cut = at.reduce((a, b) => (Math.abs(b - text.length / 2) < Math.abs(a - text.length / 2) ? b : a)); return [text.slice(0, cut).trim(), text.slice(cut).trim()]; }
 const shade = (hex, keep) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * keep).toString(16).padStart(2, '0')).join('');
-const cardColors = code => TEAM_COLORS[code] || ['#1c1c1c', '#ffffff', '#ffffff'];
+const SIDE_COLORS = { '?a': ['#d0112b', '#ffffff', '#ffffff'], '?b': ['#3a3f47', '#ffffff', '#ffffff'] }; // two players with their names off
+const cardColors = code => TEAM_COLORS[code] || SIDE_COLORS[code] || ['#1c1c1c', '#ffffff', '#ffffff'];
 /* "Shai Gilgeous-Alexander" is ["Shai", "Gilgeous-Alexander"] */
 const nameLines = name => { const at = name.indexOf(' '); return at < 0 ? [name] : [name.slice(0, at), name.slice(at + 1)]; };
 
@@ -70,6 +71,8 @@ function cardKit(x) {
       x.drawImage(c, center - w / 2, bottom - h, w, h);
     },
     /* Team colour that gets deeper toward the bottom. */
+    /* A team's logo, faded, for the trade designs only. */
+    behind(i, center, middle, size, alpha) { if (!i) return; const a = logoArt(i), s = size / Math.max(a.w, a.h); x.save(); x.globalAlpha = alpha; x.drawImage(i, center - (a.x + a.w / 2) * s, middle - (a.y + a.h / 2) * s, i.width * s, i.height * s); x.restore(); },
     ground(code, left = 0, w = W, from = 560, keep = .3) { const base = cardColors(code)[0], g = x.createLinearGradient(0, from, 0, H); g.addColorStop(0, base); g.addColorStop(1, shade(base, keep)); x.fillStyle = g; x.fillRect(left, 0, w, H);
       const mid = left + w / 2, light = x.createRadialGradient(mid, 380, 40, mid, 380, w * .72); light.addColorStop(0, 'rgba(255,255,255,.16)'); light.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = light; x.fillRect(left, 0, w, H); },
     /* A row of numbers in equal columns, all one size. cells: [[value, label, second label]]. `y` is the bottom of the row. Returns its top. */
@@ -226,13 +229,15 @@ const shotsCard = ({ team, name, sub, shots, cells, note }) => async k => {
 };
 
 /* Two players, or two teams, side by side. rows: [[label, left, right, leftWins, rightWins]] */
+/* Just his outline, for a graphic that doesn't say who he is. */
+function outline(i) { if (!i) return null; const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#050505'; x.fillRect(0, 0, c.width, c.height); facesSeen.set(c, { src: '', face: facePlace(i) }); return c; }
 const versusCard = (a, b, title, rows, note) => async k => {
-  const { MID, BOTTOM, MIN } = CARD, art = await Promise.all([a, b].map(p => Promise.all([p.crest ? null : facePhoto(p), p.oldTeam ? null : markOf(p.team)])));
+  const { MID, BOTTOM, MIN } = CARD, art = await Promise.all([a, b].map(p => Promise.all([p.crest ? null : p.blind ? facePhoto({ ...p, team: p.realTeam }).then(outline) : facePhoto(p), p.oldTeam || p.blind ? null : markOf(p.team)])));
   const names = [a, b].map(p => (p.crest ? [p.name] : nameLines(p.name))), size = k.fit(names.flat(), HALF, 112), step = size * (TALL_CAP + .12), W = 536, bottom = [a, b].some(p => p.sub) ? 640 : 690;
   const over = bottom - step * (Math.max(...names.map(n => n.length)) - 1) - size * TALL_CAP, spots = faceSpots(art.map(a => a[0]), [LEFT, RIGHT].map(center => ({ name: Math.min(540, over), height: 468, center })));
   [a, b].forEach((p, i) => {
     const left = i * 544, mid = i ? RIGHT : LEFT, base = cardColors(p.team)[0];
-    k.clip(left, 0, W, 1440, () => { k.ground(p.team, left, W, 420, .22); if (p.crest) k.logo(art[i][1], mid, 330, 400); else if (art[i][0]) k.put(art[i][0], spots[i]); else { const big = p.nick || (p.look?.year ? seasonName(p.look.year) : ''); k.tall(big, mid, 400, k.fit(big, HALF, 230), { align: 'center', color: cardColors(p.team)[1] }); } });
+    k.clip(left, 0, W, 1440, () => { k.ground(p.team, left, W, 420, .22); if (p.crest) k.logo(art[i][1], mid, 330, 400); else if (art[i][0]) k.put(art[i][0], spots[i]); else { const big = p.blind ? '?' : p.nick || (p.look?.year ? seasonName(p.look.year) : ''); k.tall(big, mid, 400, k.fit(big, HALF, 230), { align: 'center', color: cardColors(p.team)[1] }); } });
     names[i].forEach((l, j) => k.tall(l, mid, bottom - step * (names[i].length - 1 - j), size, { align: 'center', shadow: base }));
     if (p.sub) k.small(p.sub, mid, 692, 32, { align: 'center', color: SOFT, max: HALF });
   });
@@ -263,14 +268,14 @@ const askCard = ({ sides: men, title, hint, note }) => Object.assign(async k => 
   const { MID, W } = CARD, n = men.length, w = (W - 8 * (n - 1)) / n, tall = Math.min(560, w * 1.12), art = await Promise.all(men.map(m => Promise.all([m.star ? facePhoto(m.star) : null, markOf(m.team)]))), spots = faceSpots(art.map(a => a[0]), men.map((m, i) => ({ name: 744 - tall * .315, height: tall, center: i * (w + 8) + w / 2 })));
   men.forEach((m, i) => {
     const left = i * (w + 8), mid = left + w / 2, [base, trim] = cardColors(m.team);
-    k.clip(left, 0, w, 1440, () => { k.ground(m.team, left, w, 420, .3); k.put(art[i][0], spots[i]); });
+    k.clip(left, 0, w, 1440, () => { k.ground(m.team, left, w, 420, .3); if (art[i][0]) k.behind(art[i][1], mid, 320, n > 2 ? w * 1.3 : w * 1.04, TRADE_LOGO.head); k.put(art[i][0], spots[i]); k.behind(art[i][1], mid, 1096, n > 2 ? w * 1.2 : w * .98, TRADE_LOGO.names); });
     k.tall(teamNick(m.team), mid, 1040, k.fit(men.map(q => teamNick(q.team)), w - 60, 130), { align: 'center' }); k.small('get', mid, 1088, 32, { align: 'center', color: trim });
     const room = FOOT - 24 - 1100; let s = 50, l; const fits = () => l.length * s * 1.2 <= room;
     for (; s >= 28; s -= 1) { l = m.gets.flatMap(g => k.lines(g, w - 70, s)); if (fits()) break; }
     // A long haul runs on as one sentence, and past that it says how many more
     if (!fits()) for (let some = m.gets.length; some > 0; some -= 1) { s = CARD.MIN; l = k.lines(m.gets.slice(0, some).join(', ') + (some < m.gets.length ? ` and ${m.gets.length - some} more` : ''), w - 60, s); if (fits()) break; }
     l.forEach((t, j) => k.small(t, mid, 1100 + s * 1.2 * (j + 1), s, { align: 'center', max: w - 50 }));
-    if (art[i][0]) { if (n > 2) k.logo(art[i][1], mid, 720 - tall - 70, 150); else k.logo(art[i][1], i ? left + 90 : left + w - 90, 112, 124); } else k.logo(art[i][1], mid, 420, Math.min(360, w - 60));
+    if (!art[i][0]) k.logo(art[i][1], mid, 420, Math.min(360, w - 60));
   });
   k.fill('#050505', 0, 712, W, 208); k.tall(title, MID, 892, 200, { align: 'center', max: 940 });
   k.fill('#050505', 0, FOOT, W, 1440 - FOOT); k.note(note);

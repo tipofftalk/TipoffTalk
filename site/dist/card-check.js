@@ -56,7 +56,7 @@ function faceIn(i, [left, top, w, h]) {
 }
 
 /* What's wrong with a finished graphic. Returns [{ type, says }], empty when it's fine.
-   wide: trade designs run their columns to the edge, like Jay's own posts. */
+   wide: trade designs run their columns to the edge, like Jay's own posts, and keep the team's logo faded behind heads and names. */
 function checkCard(seen, wide) {
   const { W, H, BOTTOM, MIN } = CARD, L = wide ? 20 : CARD.L, R = wide ? W - 20 : CARD.R, out = [], say = (type, says) => { if (!out.some(p => p.says === says)) out.push({ type, says }); };
   const cell = (a, x, y) => (x < a.l || y < a.t || x >= a.l + a.w || y >= a.t + a.h ? 0 : a.at[(y - a.t) * a.w + x - a.l]), quote = s => `"${s.trim()}"`, pct = n => Math.round(n * 100) + '%';
@@ -69,7 +69,7 @@ function checkCard(seen, wide) {
     const later = seen.slice(i + 1).filter(b => b.area.w && meets(o.area, b.area));
     if (o.what === 'logo') {
       const name = `The ${o.name || 'team'} logo`, top = Math.max(0, ...o.area.at), hits = later.map(b => [under(o.area, top * .4, [b.area], 45), b]).filter(h => h[0] > .002).sort((a, b) => b[0] - a[0]);
-      if (hits.length) say('logo', `${name}${o.faded ? ' in the background' : ''} is ${pct(Math.max(.01, under(o.area, top * .4, hits.map(h => h[1].area), 45)))} covered, mostly by ${cover[hits[0][1].what](hits[0][1])}.`);
+      if (hits.length && !(wide && o.faded)) say('logo', `${name}${o.faded ? ' in the background' : ''} is ${pct(Math.max(.01, under(o.area, top * .4, hits.map(h => h[1].area), 45)))} covered, mostly by ${cover[hits[0][1].what](hits[0][1])}.`);
       const gone = o.all ? 1 - o.area.at.reduce((n, v) => n + v, 0) / o.all : 0; if (gone > .02 && !o.faded) say('cut', `${name} has ${pct(gone)} cut off.`);
       if (Math.abs(o.stretch - 1) > .03) say('stretched', `${name} is stretched.`);
     }
