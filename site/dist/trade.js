@@ -195,6 +195,8 @@ async function copyTradeLink() {
 }
 
 /* The downloadable graphic: 1080 x 1440 design saved at 1500 x 2000, like the Instagram templates. */
+/* Out with an injury. The same list has players who are away, suspended or resting, and they aren't hurt. */
+const isHurt = h => h?.kind === 'out' && !/not injury|suspen|personal|rest\b/i.test(h.part || '');
 /* Where the artwork sits inside a logo file, so every team's logo comes out the same size and centered. */
 function logoArt(i) {
   const all = { x: 0, y: 0, w: i.width, h: i.height }; try {
@@ -214,7 +216,7 @@ async function drawTradeGraphic(result, real) { // real: { band, line } for a tr
   const x = canvas.getContext('2d'); x.scale(1500 / W, 2000 / H); x.imageSmoothingQuality = 'high';
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
   const box = (left, top, width, height, paint) => { x.save(); x.beginPath(); x.rect(left, top, width, height); x.clip(); paint(); x.restore(); };
-  const lists = codes.map(code => { const r = result.teams[code]; return [...r.ins.map(p => [n > 2 && p.name.length > 15 ? p.name.replace(/^(\S)\S* /, '$1. ') : p.name, p.twoWay ? '(two-way)' : `(${millions(p.salary)}${hurtOf(p.name)?.kind === 'out' ? ', hurt' : ''})`]), ...r.picksIn.map(p => { const [, name, note = ''] = pickLabel('', p).match(/^(.*?)(?: (\(.*\)))?$/); return [name, note]; }), ...r.swapsIn.map(p => [`${p.year} 1st swap`, `(with ${teamShort(p.with)})`]), ...(r.plain || []).map(t => [t, ''])].map(row => (real ? [row[0], ''] : row)); });
+  const lists = codes.map(code => { const r = result.teams[code]; return [...r.ins.map(p => [n > 2 && p.name.length > 15 ? p.name.replace(/^(\S)\S* /, '$1. ') : p.name, p.twoWay ? '(two-way)' : `(${millions(p.salary)}${isHurt(hurtOf(p.name)) ? ', hurt' : ''})`]), ...r.picksIn.map(p => { const [, name, note = ''] = pickLabel('', p).match(/^(.*?)(?: (\(.*\)))?$/); return [name, note]; }), ...r.swapsIn.map(p => [`${p.year} 1st swap`, `(with ${teamShort(p.with)})`]), ...(r.plain || []).map(t => [t, ''])].map(row => (real ? [row[0], ''] : row)); });
   /* One text size for every team. A long pick note goes on its own lines. A long list of names takes some height from the photos instead of shrinking away. */
   const pad = n > 2 ? 20 : 34, bandH = 156, logoH = 176, long = c => c.length > (n > 2 ? 0 : 14), note = (s, c) => Math.max(26, s * (long(c) ? .5 : .62)), font = s => { x.font = `${s}px "Tipoff Label"`; };
   const wrap = (c, s) => { font(note(s, c)); const out = ['']; for (const word of c.toUpperCase().replace(/\//g, '/\u200b').split(/[ \u200b]/)) { const line = out.at(-1), next = line + (line && !line.endsWith('/') ? ' ' : '') + word; if (line && x.measureText(next).width > w - pad * 2 - s * .3) out.push(word); else out[out.length - 1] = next; } return out; };

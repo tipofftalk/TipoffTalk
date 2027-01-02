@@ -31,3 +31,7 @@ test('a tier list always fits, from one player to twenty-five', () => {
   for (const counts of [[1], [5, 5, 5, 5, 5], [25], [1, 9, 9, 5, 1], [1, 1, 1, 1, 1]]) { const g = T.tierGrid(counts, 914, 914), rows = counts.reduce((n, c) => n + Math.ceil(c / g.per), 0); assert.ok(g.per * (g.w + 6) - 6 <= 915 && rows * (g.h + 6) - 6 <= 915 && g.w > 90, JSON.stringify([counts, g])); }
 });
 test('trade graphics keep the faded team logos', () => { const s = read('trade.js'); assert.match(s, /TRADE_LOGO\.head\)/); assert.match(s, /TRADE_LOGO\.names\)/); assert.match(read('cards.js'), /TRADE_LOGO\.head/); });
+test('a player who is away from his team is not called hurt', () => {
+  const isHurt = vm.runInNewContext(read('trade.js').match(/const isHurt = (.*);/)[1]);
+  assert.equal(isHurt({ kind: 'out', part: 'Not Injury Related' }), false); assert.equal(isHurt({ kind: 'out', part: 'Suspension' }), false); assert.equal(isHurt({ kind: 'out', part: 'Knee' }), true); assert.equal(isHurt({ kind: 'maybe', part: 'Knee' }), false); assert.equal(isHurt(undefined), false);
+});
