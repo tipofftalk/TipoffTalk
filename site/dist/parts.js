@@ -8,7 +8,7 @@ const PARTS = { lost: [] };
   const pages = {
     'pickgames.js': ['pickgames', 'remember', 'vault', 'onthisday', 'rivals', 'ever'], 'remember.js': ['remember', 'vault', 'onthisday', 'rivals', 'ever'], 'levelup.js': ['levelup'], 'vault.js': ['vault', 'onthisday', 'rivals', 'ever'], 'rivals.js': ['rivals'], 'ever.js': ['ever'],
     'profile.js': ['savant'], 'savant.js': ['ever', 'vault', 'onthisday', 'levelup', 'remember', 'pickgames', 'savant', 'board', 'versus', 'rookies', 'awards', 'check', 'swaps', 'play', 'desk'], 'alltime.js': ['ever', 'remember', 'savant', 'board', 'versus'], 'eras.js': ['ever', 'rivals', 'vault', 'onthisday', 'remember', 'savant', 'versus', 'pickgames'], 'candidates.js': ['savant', 'awards'], 'trade-story.js': ['trade', 'moves'], 'player.js': ['remember', 'savant', 'awards', 'check', 'versus'], 'form.js': ['savant', 'versus', 'desk'],
-    'minimums.js': ['savant', 'board', 'rookies', 'awards', 'check', 'versus'], 'tools.js': ['play', 'board', 'levelup'], 'trade-engine.js': ['trade', 'swaps', 'freeagents'], 'instagram-tags.js': ['check'], 'claims.js': ['check'],
+    'minimums.js': ['savant', 'board', 'rookies', 'awards', 'check', 'versus'], 'deadline.js': ['deadline'], 'playoffs.js': ['playoffs'], 'tools.js': ['play', 'board', 'levelup', 'deadline'], 'trade-engine.js': ['trade', 'deadline', 'swaps', 'freeagents'], 'instagram-tags.js': ['check'], 'claims.js': ['check'],
     'team.js': ['trade'], 'game.js': ['desk'], 'story.js': ['desk'], 'headlines.js': ['desk'], 'graphics.js': ['desk'], 'board.js': ['desk'], 'cards.js': ['desk'], 'instagram.js': ['desk'],
   };
   /* The small things other pages borrow from a script, so they can carry on without it. Nothing here makes up a fact. */
@@ -41,7 +41,7 @@ const PARTS = { lost: [] };
     'video.js': () => ({ videoMaker: blank, videoButton: blank }),
     'profile.js': () => ({ SAV_TABS: [] }),
     'find.js': () => ({ search: () => dialog('Search', sorry('Search')) }),
-    'pickgames.js': none, 'remember.js': none, 'levelup.js': none, 'rivals.js': () => ({ rivalLine: blank }), 'ever.js': () => ({ everLink: blank }), 'vault.js': () => ({ dayHome: blank, droppedPage: () => sorry('This game') }),
+    'night.js': () => ({ nightBlock: blank, missingBlock: blank, followUs: blank }), 'trade-fix.js': () => ({ fixTrade: () => [] }), 'playoffs.js': () => ({ playoffsOn: () => false, playoffGames: () => [], playoffsHome: blank, seriesBlock: blank, seriesLine: () => '' }), 'deadline.js': () => ({ deadlineLine: blank }), 'pickgames.js': none, 'remember.js': none, 'moments.js': () => ({ momentFor: () => null, momentsToday: () => [] }), 'levelup.js': none, 'rivals.js': () => ({ rivalLine: blank }), 'ever.js': () => ({ everLink: blank }), 'vault.js': () => ({ dayHome: blank, droppedPage: () => sorry('This game') }),
     'versus.js': () => ({ versusTitle: () => 'Player vs player' }),
   };
   globalThis.partsMissing = page => PARTS.lost.some(f => pages[f]?.includes(page));

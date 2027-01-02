@@ -82,7 +82,8 @@ const SEASON = seasonYear();
 /* Contracts go by the season the salary file is for, which can turn over on a different day. */
 const capYear = () => (LEAGUE ? Number(LEAGUE.rules.season.slice(0, 4)) + 1 : SEASON);
 const shortDate = d => (typeof d === 'number' ? gameDate(d) : new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })); // a number means now, stamped with the league's date
-const tipTime = d => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+/* The fan's own clock. Where that would land on another day than the game's date (Europe, mostly), Eastern time, and it says so. */
+const tipTime = d => { const t = new Date(d), o = { hour: 'numeric', minute: '2-digit' }; return new Intl.DateTimeFormat('en-CA').format(t) === localDate(t) ? t.toLocaleTimeString('en-US', o) : t.toLocaleTimeString('en-US', { ...o, timeZone: 'America/New_York' }) + ' ET'; };
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 const plainName = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f.'’]/g, '').toLowerCase().replace(/ (jr|sr|ii|iii|iv)$/, '').trim();
 /* ESPN and the cap sheets spell a few names differently. This makes them match. */

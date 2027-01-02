@@ -107,15 +107,16 @@ async function newCard(paint) {
 }
 
 /* One player: name, a line about it, then one or two rows of numbers. The first row is the big one. */
-const playerCard = (p, { word, title, sub, rows, note }) => async k => {
-  const { MID, ROOM } = CARD, [base, trim] = cardColors(p.team), [face, badge] = await Promise.all([facePhoto(p), p.oldTeam ? null : markOf(p.team)]);
+/* strip: [{ code, score }, { code, score }] puts the final score in its own band at the bottom, the winner first. */
+const playerCard = (p, { word, title, sub, rows, note, strip }) => async k => {
+  const { MID, ROOM } = CARD, BOTTOM = strip ? 1096 : CARD.BOTTOM, [base, trim] = cardColors(p.team), [face, badge] = await Promise.all([facePhoto(p), p.oldTeam ? null : markOf(p.team)]);
   k.ground(p.team);
-  let y = CARD.BOTTOM; const spots = [];
+  let y = BOTTOM; const spots = [];
   // Work out the heights first, so the photo can sit right behind the name.
   const heights = rows.map((r, i) => { const size = i === 0 ? (rows.length > 1 ? 172 : 230) : 112, sub = r.some(c => c[2]); return k.fit(r.map(c => c[0]), ROOM / r.length - gutter(r), size) * TALL_CAP + 18 + 34 * SMALL_CAP + (sub ? 34 * SMALL_CAP + 15 : 0); });
   // The photo sits so his chin lands just above the name, and it's gone by the bottom of the name.
   const text = word || p.name, one = k.fit(text, ROOM, 190) >= 124 || !text.includes(' '), high = one ? k.fit(text, ROOM, 190) * TALL_CAP : k.fit(nameLines(text), ROOM, 150) * (TALL_CAP * 2 + .13);
-  const nameTop = CARD.BOTTOM - heights.reduce((n, h) => n + h + 44, 0) - (sub ? 50 : 0) - k.fit(title, ROOM, 80) * TALL_CAP - 26 - high, spot = faceSpot(face, { name: nameTop, height: 760, center: MID, roof: 30 });
+  const nameTop = BOTTOM - heights.reduce((n, h) => n + h + 44, 0) - (sub ? 50 : 0) - k.fit(title, ROOM, 80) * TALL_CAP - 26 - high, spot = faceSpot(face, { name: nameTop, height: 760, center: MID, roof: 30, clear: badge ? 386 : 0 });
   if (face) { spot.to = Math.min(.97, (nameTop + high - spot.top) / spot.height); spot.from = Math.min(spot.from, spot.to - .14); }
   const room = nameTop - 60, big = Math.min(460, room - 50); if (face) { k.put(face, spot); k.badge(badge); } else k.logo(badge, MID, 50 + room / 2, big);
   for (let i = rows.length - 1; i >= 0; i--) { spots.unshift(y); y = k.row(rows[i], y, i === 0 ? (rows.length > 1 ? 172 : 230) : 112, { trim }) - 44; }
@@ -124,6 +125,10 @@ const playerCard = (p, { word, title, sub, rows, note }) => async k => {
   // No photo and no logo, like an old ABA team: the name fills the space.
   if (!face && !badge) { const words = nameLines(text), s = k.fit(words, ROOM, Math.min(330, (line.top - 26 - 230) / words.length / .92)); words.forEach((w, i) => k.tall(w, MID, line.top - 26 - s * .92 * (words.length - 1 - i), s, { align: 'center' })); }
   else k.name(text, MID, line.top - 26, { shadow: base });
+  if (strip) {
+    const marks = await Promise.all(strip.map(s => markOf(s.code))); k.fill('#050505', 0, 1136, CARD.W, CARD.H - 1136);
+    k.tall(strip[0].score, 424, 1236, 112, { align: 'right' }); k.tall('-', MID, 1232, 90, { align: 'center', color: SOFT }); k.tall(strip[1].score, 656, 1236, 112, { color: 'rgba(255,255,255,.6)' }); k.logo(marks[0], 170, 1196, 116); k.logo(marks[1], 910, 1196, 116);
+  }
   k.note(note);
 };
 
@@ -152,15 +157,15 @@ const trendCard = (p, { head, line, read, season, key, n, note }) => async k => 
 /* Percentile bars. bars: [{ name, pct, value }] */
 const barsCard = (p, { title, cells, bars, note }) => async k => {
   const { L, R, BOTTOM, MIN } = CARD, [base, trim] = cardColors(p.team), [face, badge] = await Promise.all([facePhoto(p), p.oldTeam ? null : markOf(p.team)]), x = k.x;
-  k.ground(p.team); k.face(face, badge, { name: 392, height: 480, center: 800, clear: 606 }, [835, 285, 290]);
-  const lines = nameLines(p.name), size = k.fit(lines, 500, 126), step = size * (TALL_CAP + .12); lines.forEach((l, i) => k.tall(l, L, 426 - step * (lines.length - 1 - i), size, { shadow: base }));
-  k.small(title, L, 484, 34, { color: trim, max: 640, }); k.row(cells, 676, 118, { trim, label: 32 });
-  const top = 770, h = Math.min(84, (BOTTOM - top) / bars.length), text = 44, left = 372, width = 470;
+  k.ground(p.team); k.face(face, badge, { name: 540, height: 640, center: 790, clear: 606 }, [820, 360, 340]);
+  const lines = nameLines(p.name), size = k.fit(lines, 540, 150), step = size * (TALL_CAP + .12); lines.forEach((l, i) => k.tall(l, L, 560 - step * (lines.length - 1 - i), size, { shadow: base }));
+  k.small(title, L, 620, 36, { color: trim, max: CARD.ROOM });
+  const top = 720, h = (BOTTOM + 14 - top) / bars.length, text = Math.min(50, h * .45), num = Math.min(118, h * .86), left = 396, width = 370;
   k.small('Better than', R, top - 14, 30, { align: 'right', color: SOFT });
   bars.forEach((b, i) => {
-    const y = top + h * i, mid = y + h / 2, bar = h * .6, up = mid + text * SMALL_CAP / 2;
+    const y = top + h * i, mid = y + h / 2, bar = h * .5, up = mid + text * SMALL_CAP / 2;
     k.small(b.name, L, up, text, { max: left - L - 18 }); k.fill('rgba(255,255,255,.16)', left, mid - bar / 2, width, bar); k.fill(trim, left, mid - bar / 2, width * b.pct / 100, bar);
-    k.tall(b.pct + '%', R, mid + 56 * TALL_CAP / 2, 56, { align: 'right' });
+    k.tall(b.pct + '%', R, mid + num * TALL_CAP / 2, num, { align: 'right' });
   });
   k.note(note);
 };
@@ -184,6 +189,29 @@ const seasonsCard = (p, { big, words, title, cols, digits = 1, note }) => async 
 };
 
 /* A shot chart. shots: [{ x, y, made }], feet, hoop at (25, 0) */
+/* One man's leap: his photo, the giant number, then the next few. rows: [[name, value]] */
+const leapCard = (p, { title, sub, big, words, rows, note }) => async k => {
+  const { L, R, BOTTOM } = CARD, [base, trim] = cardColors(p.team), [face, badge] = await Promise.all([facePhoto(p), markOf(p.team)]);
+  k.ground(p.team); k.face(face, badge, { name: 620, height: 760, center: 776, clear: 560 }, [800, 400, 380]);
+  const lines = twoLines(title), s = k.fit(lines, 470, 150), step = s * (TALL_CAP + .12); lines.forEach((l, i) => k.tall(l, L, 440 - step * (lines.length - 1 - i), s, { shadow: base })); k.small(sub, L, 492, 34, { color: trim, max: 470 });
+  k.tall(p.name, L, 700, 128, { max: CARD.ROOM, shadow: base }); const n = k.tall(big, L - 6, 968, 300, { max: 620, color: trim, shadow: base }); words.forEach((w, i) => k.small(w, L + n.width + 26, 968 - (words.length - 1 - i) * 46, 40, { max: R - L - n.width - 26 }));
+  const top = 1000, h = (BOTTOM + 4 - top) / Math.max(rows.length, 1); k.fill('rgba(0,0,0,.34)', 0, top, CARD.W, CARD.H - top);
+  rows.forEach(([name, value], i) => { const mid = top + h * (i + .5); k.small(name, L, mid + 44 * SMALL_CAP / 2, 44, { max: 640 }); k.tall(value, R, mid + 64 * TALL_CAP / 2, 64, { align: 'right' }); });
+  k.note(note);
+};
+/* Two teams and one sentence, as big as it goes. rows: three at most, [label, left, right]. */
+const factCard = (a, b, { head, sub, rows, note }) => Object.assign(async k => {
+  const { MID, W, H, BOTTOM } = CARD, art = await Promise.all([a, b].map(markOf));
+  [a, b].forEach((c, i) => k.clip(i * 544, 0, 536, 500, () => { k.ground(c, i * 544, 536, 0, .5); k.logo(art[i], i ? RIGHT - 20 : LEFT + 20, 292, 330); }));
+  k.fill('#050505', 536, 0, 8, 500); k.fill('#050505', 0, 500, W, H - 500);
+  const words = head.toUpperCase().split(' '); let best = [head], size = 0;
+  for (const n of [1, 2, 3]) { const cuts = n === 1 ? [[words.length]] : n === 2 ? words.slice(1).map((_, i) => [i + 1, words.length]) : words.slice(1).flatMap((_, i) => words.slice(i + 2).map((_, j) => [i + 1, i + 2 + j, words.length])); for (const c of cuts) { const l = c.map((e, i) => words.slice(i ? c[i - 1] : 0, e).join(' ')), s = k.fit(l, CARD.ROOM, Math.min(330, (rows.length ? 400 : 620) / l.length / .93)); if (s > size) { size = s; best = l; } } }
+  const step = size * .93, tall = step * (best.length - 1) + size * TALL_CAP, room = rows.length ? 400 : 620, y = 552 + (room - tall) / 2 + size * TALL_CAP; best.forEach((l, i) => k.tall(l, MID, y + step * i, size, { align: 'center', max: CARD.ROOM }));
+  if (sub) k.small(sub, MID, 1006, 34, { align: 'center', color: SOFT, max: CARD.ROOM });
+  const top = 1022, h = (BOTTOM + 14 - top) / Math.max(rows.length, 1); rows.forEach(([label, l, r], i) => { const mid = top + h * (i + .5), up = mid + 66 * TALL_CAP / 2; k.tall(l, 250, up, 66, { align: 'center', color: +l < +r ? 'rgba(255,255,255,.55)' : '#fff' }); k.tall(r, 830, up, 66, { align: 'center', color: +r < +l ? 'rgba(255,255,255,.55)' : '#fff' }); k.small(label, MID, mid + 36 * SMALL_CAP / 2, 36, { align: 'center', max: 380 }); });
+  k.note(note);
+}, { wide: true });
+
 const shotsCard = ({ team, name, sub, shots, cells, note }) => async k => {
   const { L, R, W, BOTTOM } = CARD, [, trim] = cardColors(team), badge = await markOf(team), x = k.x;
   k.ground(team, 0, W, 300, .25); k.badge(badge);

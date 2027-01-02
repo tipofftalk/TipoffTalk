@@ -26,3 +26,21 @@ New games since the last re-run come in by themselves through `/api/recent` (`se
 
 ## House rule: a player's stats need the player on the slide
 Jay said a list of Westbrook games with only opponent logos reads like a schedule to a casual fan. Any slide about one player shows his photo big at the top, labels every number (pts, reb, ast), and keeps opponents as small text, not logos.
+
+## Town hall 2 votes (Jan 1, 2027)
+Jay voted. Build these, in about this order. Tick them off here as they ship.
+- [x] Follow button: after the daily quiz score and on Home. No pop-ups.
+- [ ] Photos match the year. Jay: "Always use the year of picture for what it is, example if using a 2013 Carmelo Anthony highlight use a 2013 pic." Same season first, then the nearest year in the same jersey. Only when neither exists: a photo we do have, in black and white.
+- [x] Last night's biggest: top five scorers on yesterday's scores, one graphic, plus a set of Stories.
+- [x] Trade deadline page: days left, who can be traded next, exceptions running out, every deal as it lands. Before February 11.
+- [ ] Trades after the deadline: build one for the summer. Before February 12.
+- [x] "Make it work" button on a failed trade.
+- [x] Fold "Whose money matches" into the trade machine as "Who could we get for him?"
+- [x] If the playoffs started today (Jay's note): updates daily until the playoffs. Then playoff mode: series scores, real bracket, playoff games on team pages.
+- [x] Bigger story on four graphics: who owns who, leveled up, percentiles, big nights.
+- [x] Famous moments in Remember when (about 60).
+- [x] Quiz Stories: a fan's score, and a daily "Who scored more?" for Jay.
+- [ ] Videos for old games, and an 8 to 1 countdown.
+- [x] Who's missing tonight.
+- [x] Leave the ABA out of All-timers.
+Later: 30 team deadline cards.

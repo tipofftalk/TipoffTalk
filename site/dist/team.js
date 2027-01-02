@@ -72,13 +72,13 @@ function teamPage() {
   const roster = (LEAGUE?.teams[code].players || []).map(p => ({ ...p, stats: SAV.currentData.find(x => playerKey(x.name) === playerKey(p.name)) }));
   const out = p => hurtOf(p.name)?.kind === 'out', byPoints = roster.filter(p => p.stats?.gp >= 5).sort((a, b) => b.stats.ppg - a.stats.ppg), faces = byPoints.filter(p => !out(p)), able = byPoints.filter(p => p.stats.gp >= 10 && p.stats.mpg >= 15), star = able.find(p => !out(p)) || able[0];
   const own = TEAM_PHOTOS[code], sponsor = TEAM_SPONSORS[code] || SPOTS[code];
-  const games = (page.games || []).map(liveCopy), done = games.filter(g => phase(g) === 'post'), next = games.find(g => phase(g) !== 'post');
+  const games = [...(page.games || []), ...playoffGames(code)].map(liveCopy), done = games.filter(g => phase(g) === 'post'), next = games.find(g => phase(g) !== 'post');
   const me = g => sides(g).find(x => x.code === code), them = g => sides(g).find(x => x.code !== code);
   const signed = v => (Number(v) > 0 ? '+' : '') + String(v).replace('+', '');
   return `<section class="slide team-hero ${own ? '' : 'trio'}" style="${teamStyle(code)}">${own ? img(own.src, 'photo') : img(logo(code), 'crest') + `<div class="three">${[1, 0, 2].map(i => faces[i]).filter(Boolean).map(p => cutout({ ...p, head: p.stats.head })).join('')}</div>`}<i class="rise"></i>
 <div class="copy">${headline(esc(nick), { lines: nick.includes(' ') ? 2 : 1, max: 290, tag: 'h1', cls: 'shadow' })}<p class="line"><span>${s ? `${esc(s.overall)}, ${ordinal(Number(s.playoffSeed))} in the ${t[2]}` : esc(t[1])}</span><button data-fav="${code}">${state.fav.includes(code) ? 'Following' : 'Follow'}</button></p>${own?.credit ? `<small class="credit">${esc(own.credit)}</small>` : ''}</div></section>
 <div style="${teamStyle(code)}"><nav class="pick views tabs-big" aria-label="${esc(nick)}" data-keep="team-tabs">${TEAM_TABS.map(([v, l]) => `<a href="#team/${code}${v ? '/' + v : ''}" ${v === (state.tab || '') ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
-${part(() => (Object.hasOwn(TEAM_VIEWS, state.tab) ? TEAM_VIEWS[state.tab] : TEAM_VIEWS.now)({ code, t, page, s, nick, roster, star, top: able[0], sponsor, done, next, me, them, games, signed }))}
+${state.tab ? '' : part(() => seriesBlock(code))}${part(() => (Object.hasOwn(TEAM_VIEWS, state.tab) ? TEAM_VIEWS[state.tab] : TEAM_VIEWS.now)({ code, t, page, s, nick, roster, star, top: able[0], sponsor, done, next, me, them, games, signed }))}
 ${state.tab ? spotBand(code, sponsor) : ''}
 </div>`;
 }

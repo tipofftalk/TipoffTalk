@@ -1,12 +1,12 @@
 /* Tools: playoff picture, award watch, rookies, free agents, picks, stat check, swaps, injuries, moves. */
 const TOOLS = [
+  ['deadline', 'Trade deadline', 'Who can be traded next, who can\'t, and every deal.'],
   ['ever', 'Has anyone ever?', 'Type a stat line, see everyone who has done it.'],
   ['rivals', 'Who owns who?', 'Any two teams, every game since 1993.'],
   ['vault', 'The Vault', 'Every 40-point night since 1993, and who has the most.'],
   ['onthisday', 'On this day', 'The biggest nights on any date. Try your birthday.'],
   ['levelup', 'Leveled up', "Who's scoring more than he was, month by month."],
   ['alltime', 'All-timers', 'Jordan, Magic, Wilt and 1,300 more. Rank them, or put anyone head to head.'],
-  ['swaps', 'Whose money matches', 'Pick a player. See every contract the rules would let him be swapped for.'],
   ['check', 'Stat check', 'Paste a claim. Find out if it is true.'],
   ['awards', '65-game watch', 'How many games each star can still miss.'],
   ['rookies', 'Rookie race', 'Every rookie, sorted by any stat.'],
@@ -86,20 +86,6 @@ function bracket(conf) {
   const by = Object.values(state.standings || {}).filter(r => teamData(r.code)[2] === conf).sort((a, b) => a.playoffSeed - b.playoffSeed);
   return by.length === 15 ? by : null;
 }
-function playoffsPage() {
-  const b = bracket(state.conf), pick = `<div class="pick" role="group" aria-label="Conference">${['East', 'West'].map(c => `<button data-conf="${c}" aria-pressed="${c === state.conf}">${c}</button>`).join('')}</div>`;
-  const views = standingsViews('playoffs');
-  if (!b) return pageTop(`The ${state.conf}`, pick + views + `<p class="wait">${state.standingError ? "ESPN's standings feed isn't answering." : 'Loading standings'}</p>`);
-  const half = r => `<a class="half" href="#team/${r.code}" style="${teamStyle(r.code)}">${img(logo(r.code), 'mark')}<b>${esc(teamShort(r.code))}</b><small>${ordinal(Number(r.playoffSeed))}, ${esc(r.overall)}</small></a>`;
-  const blank = (code, text) => `<span class="half" style="--team:#1a1a1a;--trim:#fff"><b>${text}</b><small>From the play-in</small></span>`;
-  const match = (x, y, when) => `<div class="versus">${x}${y}<span class="when">${when}</span></div>`;
-  const back = r => (r.gamesBehind === '-' ? 0 : Number(r.gamesBehind)), diff = (x, y) => { const d = back(b[y]) - back(b[x]); return d ? `${d} ${d === 1 ? 'game' : 'games'} apart` : 'Tied'; };
-  return `${pageTop(`The ${state.conf}`, pick + views)}<div class="games">${match(half(b[0]), blank('', '8th'), 'Round one')}${match(half(b[1]), blank('', '7th'), 'Round one')}${match(half(b[2]), half(b[5]), 'Round one')}${match(half(b[3]), half(b[4]), 'Round one')}</div>
-<section class="block"><h2 class="mid">The play-in</h2><p class="say">The 7-8 winner is the 7 seed. The loser gets one more shot at the 8 seed, against the 9-10 winner.</p></section><div class="games">${match(half(b[6]), half(b[7]), diff(6, 7))}${match(half(b[8]), half(b[9]), diff(8, 9))}</div>
-<section class="block"><h2 class="mid">The cut lines</h2><div class="stats">${bigStat(Math.max(0, back(b[6]) - back(b[5])), `Games between 6th (${teamShort(b[5].code)}) and 7th (${teamShort(b[6].code)})`)}${bigStat(Math.max(0, back(b[10]) - back(b[9])), `Games between 10th (${teamShort(b[9].code)}) and 11th (${teamShort(b[10].code)})`)}</div>
-<p class="line">${makeButton('standings', { conf: state.conf })}</p><p class="note">Seeds from ESPN, which breaks ties for us.</p></section>`;
-}
-
 /* Free agents */
 function freeRows() {
   const all = Object.entries(LEAGUE.teams).flatMap(([code, t]) => t.players.filter(p => !p.twoWay && p.salary).map(p => ({ ...p, code })));
@@ -136,15 +122,15 @@ function swapSearch(name) {
   return { p, works: order(works), maybe: order(maybe) };
 }
 function swapsPage() {
-  if (!LEAGUE || !SAV.currentData.length) return pageTop('Whose money matches', leagueDown ? leagueWait() : statsWait('Loading players and salaries'));
+  if (!LEAGUE || !SAV.currentData.length) return pageTop('Who could we get for him?', leagueDown ? leagueWait() : statsWait('Loading players and salaries'), 2);
   const mine = SAV.currentData.find(p => p.id === state.arg), find = `<div class="sav-searchbar"><input class="find" type="search" id="swap-search" autocomplete="off" placeholder="Find a player" aria-label="Find a player"><div id="swap-results" class="sav-suggestions" hidden></div></div>`;
-  if (!mine) return pageTop('Whose money matches', `<p class="say">Pick a player. We check every one-for-one and two-for-one in the league against the trade rules.</p>${find}`, 2);
+  if (!mine) return pageTop('Who could we get for him?', `<p class="say">Pick a player. We check every one-for-one and two-for-one in the league against the trade rules.</p>${find}`, 2);
   const found = swapSearch(mine.name);
-  if (!found) return pageTop('Whose money matches', `<p class="say">We don't have a contract for ${esc(mine.name)}.</p>${find}`);
-  if (!(found.p.salary > 0)) return pageTop('Whose money matches', `<p class="say">${esc(noSalaryLine([mine.name]))}</p>${find}`);
+  if (!found) return pageTop('Who could we get for him?', `<p class="say">We don't have a contract for ${esc(mine.name)}.</p>${find}`, 2);
+  if (!(found.p.salary > 0)) return pageTop('Who could we get for him?', `<p class="say">${esc(noSalaryLine([mine.name]))}</p>${find}`, 2);
   const { p } = found, locked = p.until > localDate(), n = found.works.length + found.maybe.length;
   const row = (s, note) => { const best = [...s.back].sort((a, b) => b.salary - a.salary)[0], st = statsOf(best.name), id = x => String(x.id).replaceAll('-', '~'); return manRow({ code: s.to, name: s.back.map(q => q.name).join(' + '), p: { ...best, head: st?.head }, value: millions(s.back.reduce((k, q) => k + q.salary, 0)), small: `${teamShort(s.to)}, ${s.back.some(q => statsOf(q.name)) ? savFmt(s.points) + ' points' : 'no stats yet'}${note}`, href: `#trade/${p.team}-${s.to}/${[`${id(p)}.${p.team}.${s.to}`, ...s.back.map(q => `${id(q)}.${s.to}.${p.team}`)].join('_')}` }); };
-  return `<section class="slide star" style="${teamStyle(p.team)}">${img(logo(p.team), 'crest')}${cutout(mine)}<i class="rise"></i><div class="copy"><p class="kicker">Whose money matches</p>${headline(esc(mine.name), { lines: 2, max: 170, tag: 'h1' })}<div class="mega"><b>${n}</b><small>${TOOL.two ? 'two-for-ones' : 'contracts'}<br>the rules allow</small></div><p class="line"><span>${millions(p.salary)} this season</span></p></div></section>
+  return `<section class="slide star" style="${teamStyle(p.team)}">${img(logo(p.team), 'crest')}${cutout(mine)}<i class="rise"></i><div class="copy"><p class="kicker">Who could we get for him?</p>${headline(esc(mine.name), { lines: 2, max: 170, tag: 'h1' })}<div class="mega"><b>${n}</b><small>${TOOL.two ? 'two-for-ones' : 'contracts'}<br>the rules allow</small></div><p class="line"><span>${millions(p.salary)} this season</span></p></div></section>
 <section class="block"><p class="say"><b>Legal doesn't mean they'd say yes.</b> This only checks salaries and trade rules. Closest salary first.</p>${find}<div class="pick" role="group" aria-label="Trade size"><button data-two="" aria-pressed="${!TOOL.two}">One for one</button><button data-two="1" aria-pressed="${TOOL.two}">Two for one</button></div>${locked ? `<p class="say">${esc(mine.name)} can't be traded until ${esc(TRADE_DAY(p.until))}.</p>` : n ? '' : `<p class="say">Nothing works ${TOOL.two ? 'two for one' : 'straight up'}. ${TOOL.two ? '' : 'Try two for one, or '}${TOOL.two ? 'Build' : 'build'} a bigger deal in the <a href="#trade/${p.team}"><u>trade machine</u></a>.</p>`}</section>
 <ol class="ranks">${found.works.slice(0, 40).map(s => row(s, '')).join('')}${found.maybe.slice(0, 15).map(s => row(s, '. Has a condition')).join('')}</ol>
 <p class="note block">${found.works.length > 40 || found.maybe.length > 15 ? 'Showing the top results. ' : ''}${TOOL.two ? 'Two-for-ones skip players under $4M. ' : ''}Tap one to open it in the trade machine.</p>${jjCredit()}`;
@@ -204,7 +190,7 @@ const hurtList = (list, league) => `<ul class="hurt">${list.map(r => { const s =
 function injuriesPage() {
   const rows = hurtOn();
   if (!rows.length) return pageTop("Who's out", `<p class="wait">${TOOL.hurtError ? "ESPN's injury report isn't answering." : 'Loading the injury report'}</p>`);
-  return `${pageTop("Who's out", `<div class="stats">${bigStat(rows.filter(r => r.kind === 'out').length, 'Out')}${bigStat(rows.filter(r => r.kind !== 'out').length, 'Day-to-day')}</div><p class="line">${makeButton('hurt')}</p>`)}<section class="block">${hurtList(rows.filter(r => r.kind === 'out').slice(0, 20), true)}</section><section class="block"><h2 class="mid">Day-to-day</h2>${hurtList(rows.filter(r => r.kind !== 'out').slice(0, 15), true)}<p class="note">From ESPN's injury report. The date is when each note was written, so an old "two more weeks" may nearly be up. Biggest scorers first. Every team page has its full list.</p>${TOOL.hurtError ? staleNote(TOOL.injuriesAt) : ''}</section>`;
+  return `${pageTop("Who's out", `<div class="stats">${bigStat(rows.filter(r => r.kind === 'out').length, 'Out')}${bigStat(rows.filter(r => r.kind !== 'out').length, 'Day-to-day')}</div><p class="line">${makeButton('hurt')}</p>`)}${part(missingBlock)}<section class="block">${hurtList(rows.filter(r => r.kind === 'out').slice(0, 20), true)}</section><section class="block"><h2 class="mid">Day-to-day</h2>${hurtList(rows.filter(r => r.kind !== 'out').slice(0, 15), true)}<p class="note">From ESPN's injury report. The date is when each note was written, so an old "two more weeks" may nearly be up. Biggest scorers first. Every team page has its full list.</p>${TOOL.hurtError ? staleNote(TOOL.injuriesAt) : ''}</section>`;
 }
 
 /* Trades and signings that matter. Both teams announce the same trade, so each deal is shown once. */
@@ -225,9 +211,9 @@ const deals = () => oneEach(TOOL.moves || [], [...new Set([...Object.values(LEAG
 const movesSpan = (now = Date.now()) => [now - 75 * 864e5, now + 864e5].map(t => localDate(new Date(t)).replaceAll('-', '')).join('-');
 async function loadMoves() {
   try { TOOL.moves = tidyMoves((await fetchJSON(`${api}/transactions?limit=100&dates=${movesSpan()}`, FEED_OK.moves)).transactions); TOOL.movesError = false; } catch { TOOL.movesError = true; }
-  if (['moves', 'team'].includes(state.page)) render();
+  if (['moves', 'team', 'deadline'].includes(state.page)) render();
 }
-const moveLine = x => `<li style="${teamStyle(x.code)}">${img(logo(x.code), 'mark')}<p>${esc(plainMove(x.text, x.code))}</p><small>${esc(new Date(x.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}</small></li>`;
+const moveLine = (x, extra = '') => `<li style="${teamStyle(x.code)}">${img(logo(x.code), 'mark')}<p>${esc(plainMove(x.text, x.code))}</p><small>${esc(new Date(x.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}</small>${extra}</li>`;
 function movesPage() {
   const all = deals(), part = (title, l) => (l.length ? `<section class="block"><h2 class="mid">${title}</h2><ul class="moves">${l.map(moveLine).join('')}</ul></section>` : '');
   return `${pageTop('Latest trades', TOOL.moves ? '' : `<p class="wait">${TOOL.movesError ? "ESPN's transaction feed isn't answering." : 'Loading moves'}</p>`, 2)}${part('Trades', all.filter(x => x.deal).slice(0, 10))}${part('Signings and firings', all.filter(x => !x.deal).slice(0, 10))}<p class="note block">Completed moves only, from ESPN. No rumours. Two-way deals, 10-day contracts and waivers are left out.</p>`;

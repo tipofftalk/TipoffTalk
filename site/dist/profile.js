@@ -6,7 +6,7 @@ const playerTab = p => (playerTabs(p).some(t => t[0] === SAV.tab) ? SAV.tab : p.
 
 function playerTop(p) {
   const deal = !p.all && SAV.year === SEASON && leaguePlayer(p.name)?.salary, games = `${p.gp.toLocaleString('en-US')} ${p.gp === 1 ? 'game' : 'games'}`;
-  const facts = p.all ? [p.nick, p.span, games + (p.aba ? ', ABA included' : '')] : [teamShort(p.team), SAV.year === SEASON ? games : `${games} in ${seasonName(SAV.year)}`, deal ? `${millions(deal)} this season` : ''];
+  const facts = p.all ? [p.nick, p.span, games] : [teamShort(p.team), SAV.year === SEASON ? games : `${games} in ${seasonName(SAV.year)}`, deal ? `${millions(deal)} this season` : ''];
   return `<section class="pl-top" style="${teamStyle(p.colors || p.team)}">${cutout(p)}<i class="rise"></i><div class="copy">${p.oldTeam ? '' : `<a class="pl-crest" href="#team/${esc(p.team)}" aria-label="${esc(teamShort(p.team))}">${img(logo(p.team), 'crest-in')}</a>`}
 ${headline(esc(p.name), { lines: 2, max: 150, tag: 'h1' })}<p class="kicker">${facts.filter(Boolean).map(esc).join('. ')}</p>${SAV.year === SEASON ? hurtTag(p.name, true) : ''}
 <div class="pl-nums"><div class="mega"><b>${savFmt(p.ppg)}</b><small>Points</small></div><div class="stats">${bigStat(savFmt(p.rpg), 'Rebounds')}${bigStat(savFmt(p.apg), 'Assists')}</div></div></div></section>

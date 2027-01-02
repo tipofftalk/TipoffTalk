@@ -15,8 +15,8 @@
 .poster-panels li::before { content: "-"; }
 .poster-panels li small { font-size: .62em; }
 .poster-logos { margin-top: 0; border-top: 7px solid #fff; }
-.poster-logos span { background: var(--team); height: 84px; overflow: hidden; display: grid; place-items: center; }
-.poster-logos img { width: 210px; max-width: none; }
+.poster-logos span { position: relative; background: var(--team); height: 84px; overflow: hidden; }
+.poster-logos img { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 210px; height: 210px; object-fit: contain; max-width: none; }
 .trade-story { padding-top: 72px; }
 
 .sends { display: grid; gap: 7px; background: #fff; padding-bottom: 7px; }
@@ -89,7 +89,7 @@
   .poster-photos span { height: min(46vw, 620px); }
   .poster-panels > div { padding: 34px 40px; min-height: 300px; }
   .poster-panels h3 { font-size: 24px; }
-  .poster-logos span { height: 150px; } .poster-logos img { width: 380px; }
+  .poster-logos span { height: 150px; } .poster-logos img { width: 380px; height: 380px; }
   .sends { grid-template-columns: repeat(min(var(--n), 2), 1fr); }
   .send { min-height: 320px; }
   .whys { grid-template-columns: repeat(min(var(--n), 2), 1fr); background: #fff; }

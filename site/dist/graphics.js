@@ -57,8 +57,11 @@ function bestNight(p) {
   const all = [['reb', 10, 'rebounds'], ['ast', 8, 'assists'], ['stl', 3, 'steals', 3], ['blk', 3, 'blocks', 3]].filter(([k, , , low = 1]) => n(p[k]) >= low).map(([k, good, l], i) => ({ i, up: n(p[k]) / good, cell: [p[k], word(p[k], l)] }));
   if (made >= 4 && made / tries >= .35) all.push({ i: 9, up: made / 5, cell: [made, 'threes'] });
   else if (shotGood(p.fg, 5, .5)) all.push({ i: 9, up: .8, cell: [p.fg, 'field goals'] });
-  return [[p.pts, word(p.pts, 'points')], ...all.sort((a, b) => b.up - a.up).slice(0, 2).sort((a, b) => a.i - b.i).map(c => c.cell)];
+  const strong = all.filter(c => c.up >= .4), show = strong.length ? strong : all.sort((a, b) => b.up - a.up).slice(0, 1); // "1 assist" never goes on a big night
+  return [[p.pts, word(p.pts, 'points')], ...show.sort((a, b) => b.up - a.up).slice(0, 2).sort((a, b) => a.i - b.i).map(c => c.cell)];
 }
+/* Whose night to lead with: points first, with something for the rest of his line and for winning. */
+const leadNight = (p, s) => Number(p.pts) + Number(p.reb) * .4 + Number(p.ast) * .6 + (s.find(x => x.code === p.team)?.won ? 5 : 0);
 const LOOKS = [['simple', 'Simple'], ['full', 'All his stats']], lookOf = a => (a.look === 'full' ? 'full' : 'simple');
 /* The simple look keeps the plain line on top, since the big number is right under it. The other headlines are still there to tap. */
 const lookHead = (a, heads, plain) => pickHead(a, lookOf(a) === 'simple' ? [plain, ...heads] : heads, plain);
@@ -79,8 +82,9 @@ const GRAPHICS = {
     if ((y ?? NOW_YEAR) !== SAV.year) throw miss('Open his player page for this one.');
     const p = cardPlayer({ id, y }), bars = CARD_BARS.map(([key, name]) => ({ name, r: savPercent(p, SAV_METRICS.find(m => m.key === key)) })).filter(b => b.r).map(({ name, r }) => ({ name, pct: r.pct }));
     if (bars.length < 3) throw miss(p.all ? 'He needs 400 games to be ranked.' : "He hasn't played enough to be ranked yet.");
-    const plain = `Compared to ${SAV.peer === 'position' ? 'his position' : p.all ? 'the all-timers' : 'the league'}, ${p.all ? 'career' : SAV.season}`, h = pickHead(a, HEADS.bars(bars), plain);
-    return { name: `${p.name}-percentiles`, set: playerSet({ id, y }), heads: h, paint: barsCard(p, { title: h.head, cells: [[savFmt(p.ppg), 'points'], [savFmt(p.rpg), 'rebounds'], [savFmt(p.apg), 'assists']], bars, note: `Last 4 bars: per 36 minutes. ${p.wiki ? 'Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE}` }) };
+    const many = bars.length; bars.sort((x, y) => y.pct - x.pct); bars.length = Math.min(4, many);
+    const plain = `Better than this much of ${SAV.peer === 'position' ? 'his position' : p.all ? 'the all-timers' : 'the league'}, ${p.all ? 'career' : SAV.season}`, h = pickHead(a, HEADS.bars(bars), plain);
+    return { name: `${p.name}-percentiles`, set: playerSet({ id, y }), heads: h, paint: barsCard(p, { title: h.head, bars, note: `His best four of ${many}, ${p.all ? 'career' : SAV.season}. ${p.wiki ? 'Wikipedia (CC BY-SA)  ·  @tipofftalk' : ESPN_LINE}` }) };
   },
   async trend(a) {
     const { id, y, key = 'ts', n } = a, p = cardPlayer({ id, y }), rows = await cardLog(p, y), played = formRows(rows).length, windows = [5, 10, 15].filter(w => played >= w + 2), size = windows.includes(Number(n)) ? Number(n) : windows[0];
@@ -158,10 +162,10 @@ const GRAPHICS = {
     return { name: `${s[0].code}-${s[1].code}-${day}`, set: gameSet(id, now), heads: h, paint: gameCard({ band: h.head, decider: pre ? (stars.length ? `Out: ${stars.map(r => lastName(r.name)).join(', ')}` : '') : now === 'post' ? decidingStat(data, s) : '', teams: s.map(team), note: pre ? `Points a game this season. ${ESPN_LINE}` : `${h.head === plain ? '' : plain + '. '}Box score: ESPN  ·  @tipofftalk` }) };
   },
   async receipt(a) {
-    let why = ''; const { id, who, team } = a, data = await cardGame(id), { comp, g, s, now, box } = gameParts(id, data), players = needRows(box.flatMap(t => t.rows).filter(p => !p.dnp).sort((a, b) => b.pts - a.pts), 'No box score yet. It shows up after tipoff.'), p = players.find(x => x.id === who) || players.find(x => x.team === team) || players[0];
-    const me = s.find(x => x.code === p.team), them = s.find(x => x.code !== p.team), done = now === 'post', plain = `${done ? (me.won ? 'W' : 'L') : 'Live'} ${me.score}-${them.score} ${signedPlace(me, them)}`, h = pickHead(a, HEADS.night(p, me, them), plain);
+    let why = ''; const { id, who, team } = a, data = await cardGame(id), { comp, g, s, now, box } = gameParts(id, data), players = needRows(box.flatMap(t => t.rows).filter(p => !p.dnp).sort((a, b) => leadNight(b, s) - leadNight(a, s)), 'No box score yet. It shows up after tipoff.'), p = players.find(x => x.id === who) || players.find(x => x.team === team) || players[0];
+    const me = s.find(x => x.code === p.team), them = s.find(x => x.code !== p.team), done = now === 'post', plain = done ? `${me.won ? 'Beat' : 'Lost to'} the ${teamNick(them.code)}` : `Live ${me.score}-${them.score} ${signedPlace(me, them)}`, h = pickHead(a, HEADS.night(p, me, them), plain);
     if (done && SAV.currentData.some(x => x.id === String(p.id))) try { why = whyItMatters(await cardLog({ id: String(p.id), team: p.team }), id); } catch {} // a nice extra, never worth losing the graphic over
-    return { name: `${p.name}-${p.pts}-points`, heads: h, set: gameSet(id, now), options: [['look', lookOf(a), LOOKS], ['who', p.id, players.map(x => [x.id, lastName(x.name)])]], paint: playerCard(p, { title: h.head, sub: [h.head === plain ? '' : plain, why].filter(Boolean).join('.  '), rows: lookOf(a) === 'simple' ? [bestNight(p)] : [nightTop(p), nightCells(p)].filter(r => r.length), note: `${done ? '' : cardLabel({ ...g, date: comp.date }) + '. '}${cardDay(comp.date)}. Box score: ESPN  ·  @tipofftalk` }), video: done && (() => nightReel({ id, who: p.id, head: h.head === plain ? '' : h.head })) };
+    return { name: `${p.name}-${p.pts}-points`, heads: h, set: gameSet(id, now), options: [['look', lookOf(a), LOOKS], ['who', p.id, players.map(x => [x.id, lastName(x.name)])]], paint: playerCard(p, { title: h.head, sub: [done || h.head === plain ? '' : plain, why].filter(Boolean).join('.  '), strip: done && [me, them].sort((x, y) => y.won - x.won).map(t => ({ code: t.code, score: String(t.score) })), rows: lookOf(a) === 'simple' ? [bestNight(p)] : [nightTop(p), nightCells(p)].filter(r => r.length), note: `${done ? '' : cardLabel({ ...g, date: comp.date }) + '. '}${cardDay(comp.date)}. Box score: ESPN  ·  @tipofftalk` }), video: done && (() => nightReel({ id, who: p.id, head: h.head === plain ? '' : h.head })) };
   },
   /* Live streaks, or who is about to pass whom */
   async board(a) {

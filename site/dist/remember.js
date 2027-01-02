@@ -124,7 +124,16 @@ async function remMen(list) { await Promise.all(list.map(p => loadCareer(p.id)))
 const remYears = p => (PLAYER.career[p.id]?.seasons || []).flatMap(s => (s.teams?.length ? s.teams.map(t => t[0]) : [s.team]).filter(c => TEAM_COLORS[c]).map(team => ({ team, year: s.year })));
 const remPage = (words, label) => ({ q: words, label });
 
+/* A moment with a name: one game, his line from it, and why people remember it. */
+async function remMoment(m) {
+  const say = `${m.title}. ${m.line}`, year = seasonOfDay(Number(m.date.replaceAll('-', ''))); if (!m.game) return { kind: 'lost', why: `${say} That was ${gamesDay(m.date, true)}, and ESPN doesn't have the game.` };
+  const row = m.player && (await remGame(m.game))?.teams.flatMap(t => t.rows).find(r => r.id === m.player), e = findIndex().players.find(p => p.id === m.player && !p.bench), p = e?.cur || e?.all || { id: m.player, name: m.who, nba: REM_NBA[m.player], team: m.team };
+  if (!row) return { kind: 'lost', why: `${say} ${teamShort(m.won ? m.team : m.foe)} won ${m.score} on ${gamesDay(m.date, true)}. ESPN has no player numbers for it.` };
+  const game = { ...row, id: m.game, date: m.date, team: m.team, opponent: m.foe, home: m.home, away: !m.home, result: m.won ? 'W' : 'L', score: m.score, year, post: m.post, n: m.n };
+  return { kind: 'game', moment: m, p: { name: m.who, cur: p }, stat: 'pts', game, more: [], notes: [], others: m.post ? [remPage(`${m.who} vs ${teamShort(m.foe)} ${year} playoffs`, 'See the whole series')] : [] };
+}
 async function remFind(text) {
+  const named = momentFor(text); if (named) return remMoment(named);
   const ask = remRead(text), notes = [], mine = ask.who.filter(x => !x.foe).map(x => x.p), rivals = ask.who.filter(x => x.foe).map(x => x.p);
   let own = ask.teams.filter(x => !x.foe).map(x => x.code), foes = ask.teams.filter(x => x.foe).map(x => x.code);
   if (!mine.length && !own.length && foes.length) own = [foes.shift()];
@@ -231,7 +240,7 @@ function remAnswer(r, q) {
   const notes = (r.notes || []).map(n => `<p class="say">${esc(n)}</p>`).join(''), more = r.others?.length ? `<section class="block tight"><h2 class="rem-h">${r.kind === 'game' ? 'Keep going' : 'Not that one?'}</h2><ul class="rem-more">${r.others.map(o => `<li><a href="${esc(remHash(o.q))}">${esc(o.label)}</a></li>`).join('')}</ul></section>` : '', make = makeButton('remember', { q }, 'Make a graphic');
   if (r.kind === 'game') {
     const g = r.game, list = r.more.length ? `<section class="block tight"><h2 class="rem-h">${r.more.some(x => x[r.stat] === g[r.stat]) ? 'Did it again' : 'His next biggest'}</h2><ul class="rem-games">${r.more.map(x => `<li><b>${esc(x[r.stat])}</b><span>${esc(`${x.away ? 'at' : 'vs'} ${remLook(x.opponent, x.year)}`)}<small>${esc(remWhen(x))}, ${x.result === 'W' ? 'won' : 'lost'} ${esc(x.score)}</small></span></li>`).join('')}</ul></section>` : '', p = eraPlayer(r.p.cur || r.p.all, { team: g.team, year: g.year });
-    return `<section class="block rem-hit" style="${teamStyle(p.team)}">${headline(esc(remGameTitle(r)), { lines: 3, max: 190 })}<p class="rem-sub">${esc(r.p.name)}. ${esc(remWhen(g))}. ${g.result === 'W' ? 'Won' : 'Lost'} ${esc(g.score)}.</p><ul class="rem-nums">${remNight(g).map(([v, l]) => `<li><b>${esc(v)}</b><small>${esc(l)}</small></li>`).join('')}</ul>${notes}${make}</section>${list}${more}`;
+    return `<section class="block rem-hit" style="${teamStyle(p.team)}">${headline(esc(r.moment?.title || remGameTitle(r)), { lines: 3, max: 190 })}${r.moment ? `<p class="say">${esc(r.moment.line)}</p>` : ''}<p class="rem-sub">${esc(r.p.name)}. ${esc(remWhen(g))}. ${g.result === 'W' ? 'Won' : 'Lost'} ${esc(g.score)}.</p><ul class="rem-nums">${remNight(g).map(([v, l]) => `<li><b>${esc(v)}</b><small>${esc(l)}</small></li>`).join('')}</ul>${notes}${make}</section>${list}${more}`;
   }
   const series = r.kind === 'series', title = series ? remTitle(r) : `${remAnd(r.men.map(m => m.name.split(' ').slice(1).join(' ') || m.name))}`;
   const head = `<section class="block rem-hit" style="${teamStyle(eraLook(r.team, r.year).colors)}">${headline(esc(title), { lines: 3, max: 190 })}<p class="rem-sub">${esc(series ? remPlace(r) : `${r.year - 1}-${String(r.year).slice(-2)} ${remLook(r.team, r.year)}`)}</p>${notes}`;
@@ -245,7 +254,7 @@ function rememberPage() {
   const q = remWords(), ready = (SAV.currentData.length || SAV.status === 'error') && (ALL_TIME.players || ALL_TIME.failed), r = q && ready && (REM.asks[remKey(q)] || (queueMicrotask(() => remAsk(q)), { wait: true }));
   const box = `<form class="rem-form" id="rem-form"><textarea id="rem-q" rows="2" maxlength="160" autocomplete="off" enterkeyhint="go" placeholder="When AD and Jrue went crazy against Portland" aria-label="What do you remember?">${esc(q)}</textarea><button class="make">Find it</button></form>`;
   const top = `<section class="block first">${headline('Remember when', { lines: q ? 1 : 2, max: q ? 70 : 220, tag: 'h1' })}${q ? '' : '<p class="say">Type it how you\'d say it. We find the real games and tell you who was right.</p>'}${box}</section>`;
-  const tries = `<section class="block tight"><h2 class="rem-h">Try one</h2><ul class="rem-more">${REM_TRY.map(t => `<li><a href="${esc(remHash(t))}">${esc(t)}</a></li>`).join('')}</ul></section>`;
+  const tries = `<section class="block tight"><h2 class="rem-h">Try one</h2><ul class="rem-more">${[...REM_TRY, ...momentsToday()].map(t => `<li><a href="${esc(remHash(t))}">${esc(t)}</a></li>`).join('')}</ul></section>`;
   if (!q) return top + tries;
   if (!r || r.wait) return `${top}<section class="block tight"><p class="wait">Finding it. Long careers take a few seconds.</p></section>`;
   if (r.kind === 'down') return `${top}<section class="block tight"><p class="say">ESPN's feed isn't answering.</p><p class="line"><button id="rem-again">Try again</button></p></section>`;
@@ -254,7 +263,7 @@ function rememberPage() {
 }
 if (typeof GRAPHICS !== 'undefined') GRAPHICS.remember = async a => {
   const r = await (REM.asks[remKey(a.q)]?.kind ? REM.asks[remKey(a.q)] : remAsk(a.q).job); if (!r || !['game', 'series', 'season'].includes(r.kind) || (r.kind === 'series' && !r.have)) throw miss('Nothing to draw yet.');
-  if (r.kind === 'game') { const g = r.game, h = pickHead(a, [], remGameTitle(r)); return { name: `${r.p.name}-${g.date}`, heads: h, paint: playerCard(eraPlayer(r.p.cur || r.p.all, { team: g.team, year: g.year }), { title: h.head, rows: [remNight(g)], note: `${remWhen(g)}. ${ESPN_LINE}` }) }; }
+  if (r.kind === 'game') { const g = r.game, h = pickHead(a, r.moment ? [r.moment.title] : [], remGameTitle(r)); return { name: `${r.p.name}-${g.date}`, heads: h, paint: playerCard(eraPlayer(r.p.cur || r.p.all, { team: g.team, year: g.year }), { title: h.head, sub: r.moment ? `${g.result === 'W' ? 'Beat' : 'Lost to'} the ${remLook(g.opponent, g.year)} ${g.score}` : '', rows: [remNight(g)], note: `${remWhen(g)}. ${ESPN_LINE}` }) }; }
   const series = r.kind === 'series', men = r.men.slice(0, 4), when = series ? remPlace(r) : `${r.year - 1}-${String(r.year).slice(-2)} season`, h = pickHead(a, [], series ? remTitle(r) : `${remLook(r.team, r.year)} together`);
   if (men.length === 1) return { name: `${men[0].name}-${r.year}`, heads: h, paint: playerCard(remMan(men[0]), { title: h.head, rows: [bestThree(men[0].s)], note: `${when}, per game. ${ESPN_LINE}` }) };
   return { name: `${remLook(r.team, r.year)}-${r.year}`, heads: h, paint: listCard({ title: h.head, sub: when, rows: men.map(m => { const p = remMan(m); return { code: p.team, name: m.name, value: `${remOne(m.s.pts)} pts`, small: `${remOne(m.s.reb)} reb, ${remOne(m.s.ast)} ast`, p: { ...p, head: p.photo } }; }), note: `Per game. ${ESPN_LINE}` }) };

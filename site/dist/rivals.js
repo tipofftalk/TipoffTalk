@@ -81,12 +81,12 @@ if (typeof GRAPHICS !== 'undefined') {
   const open = async code => { await Promise.all([loadRival(code), loadVault()]); if (!RIVAL.files[code]) throw new Error("Their games didn't load. Try again."); };
   const span = 'Since the 1993-94 season';
   GRAPHICS.rivals = async a => {
-    await open(a.a); const r = rivalry(a.a, a.b), call = rivalCall(a.a, a.b, r.all, r.ten), run = r.run.n > 2 ? `${teamNick(r.run.won ? a.a : a.b)} have won ${r.run.n} straight` : '', h = pickHead(a, [call, run].filter(Boolean), call), side = c => ({ crest: true, name: teamNick(c), team: c });
-    const rows = rivalRows(a.a, a.b, r).slice(0, 6).map(([l, x, y]) => [l, String(x), String(y), +x > +y, +y > +x]);
-    return { name: `${a.a}-vs-${a.b}`, heads: h, paint: versusCard(side(a.a), side(a.b), h.head, rows, `${span}, ${r.half ? 'missing some 2001 playoff games' : 'playoffs included'}. ${ESPN_LINE}`) };
+    await open(a.a); const r = rivalry(a.a, a.b), call = rivalCall(a.a, a.b, r.all, r.ten), run = r.run.n > 2 ? `${teamNick(r.run.won ? a.a : a.b)} have won ${r.run.n} straight` : '', h = pickHead(a, [call, run].filter(Boolean), call);
+    const list = rivalRows(a.a, a.b, r).map(([l, x, y]) => [l, String(x), String(y)]), rows = ['Wins', 'Playoff wins', 'Last 10', 'Biggest win by'].map(w => list.find(x => x[0] === w)).filter(Boolean).slice(0, 3);
+    return { name: `${a.a}-vs-${a.b}`, heads: h, paint: factCard(a.a, a.b, { head: h.head, rows, note: `${span}, ${r.half ? 'missing some 2001 playoff games' : 'playoffs included'}. ${ESPN_LINE}` }) };
   };
   GRAPHICS.owns = async a => {
-    await open(a.code); const all = rivalTable(a.code), ahead = all.filter(x => x.share < .5), list = (ahead.length > 2 ? ahead : all).slice(0, 8), h = pickHead(a, [], `Who owns the ${teamNick(a.code)}?`);
+    await open(a.code); const all = rivalTable(a.code), ahead = all.filter(x => x.share < .5), list = (ahead.length > 3 ? ahead : all).slice(0, 8), h = pickHead(a, [], `Who owns the ${teamNick(a.code)}?`);
     return { name: `who-owns-${a.code}`, heads: h, roll: [['owns', a], ...list.slice(0, 5).map(x => ['rivals', { a: a.code, b: x.foe }])], paint: listCard({ title: h.head, sub: span, rows: list.map(x => ({ code: x.foe, name: teamNick(x.foe), value: `${x.all[1]}-${x.all[0]}` })), note: `Their record against the ${teamNick(a.code)}. ${ESPN_LINE}` }) };
   };
   GRAPHICS.cooks = async a => {

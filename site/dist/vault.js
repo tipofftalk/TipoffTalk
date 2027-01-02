@@ -126,9 +126,11 @@ function pickDropped(id) {
 
 if (typeof GRAPHICS !== 'undefined') {
   const open = async () => { await loadVault(); if (!VAULT.rows) throw Object.assign(new Error("The Vault didn't load. Try again."), { friendly: true }); };
+  /* The final score, as long as both teams still have the name they had that year. */
+  const vaultStrip = r => { const [x, y] = String(r.score).split('-'), hi = String(Math.max(x, y)), lo = String(Math.min(x, y)), two = [{ code: r.team, score: r.won ? hi : lo }, { code: r.opponent, score: r.won ? lo : hi }]; return /^\d+-\d+/.test(r.score) && two.every(t => teamData(t.code) && eraLook(t.code, r.year).nick === teamShort(t.code)) ? two.sort((a, b) => b.score - a.score) : null; };
   GRAPHICS.night = async a => {
     await open(); const r = needRows(VAULT.rows.filter(x => x.id === a.id && x.who === a.who), "That night isn't in the Vault.")[0], key = mainStat(r), plain = `${r[key]} ${VAULT_STATS[key][1]} ${nightFoe(r)}`, then = `On this day in ${r.date.slice(0, 4)}`, h = pickHead(a, a.day ? [then] : [plain, then], plain);
-    return { name: `${r.name}-${r.date}`, heads: h, paint: playerCard(vaultMan(r), { title: h.head, rows: [vaultCells(r, key)], note: `${gamesDay(r.date, true)}${nightRound(r) ? `, ${nightRound(r)}` : ''}${h.head === then ? ` ${nightFoe(r)}` : ''}. ${ESPN_LINE}` }) };
+    return { name: `${r.name}-${r.date}`, heads: h, paint: playerCard(vaultMan(r), { title: h.head, strip: vaultStrip(r), rows: [vaultCells(r, key)], note: `${gamesDay(r.date, true)}${nightRound(r) ? `, ${nightRound(r)}` : ''}${h.head === then ? ` ${nightFoe(r)}` : ''}. ${ESPN_LINE}` }) };
   };
   GRAPHICS.onthisday = async a => {
     await open(); const day = dayOf(a.day), list = needRows(dayNights(day), `No 40-point nights on ${dayWords(day)}.`), rows = list.slice(0, 6), h = pickHead(a, [], `On this day`);

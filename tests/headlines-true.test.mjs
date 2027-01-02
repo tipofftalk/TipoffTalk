@@ -8,7 +8,7 @@ const read = f => readFileSync(new URL('../site/dist/' + f, import.meta.url), 'u
 /* swaps: [file, from, to] breaks the site on purpose, to prove these checks notice. */
 function site(swaps = []) {
   const ctx = vm.createContext({ document: { addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], fonts: { ready: { then: noop } } }, addEventListener: noop, requestAnimationFrame: noop, queueMicrotask: noop, localStorage: { getItem: () => null, setItem: noop }, Intl, URL, Date, console, state: { page: '', standings: {} }, location: {}, render: noop });
-  for (const f of ['core.js', 'faces.js', 'eras.js', 'minimums.js', 'featured.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'trade.js', 'cards.js', 'game.js', 'player.js', 'form.js', 'headlines.js', 'candidates.js', 'claims.js', 'tools.js', 'team.js', 'play.js', 'graphics.js']) {
+  for (const f of ['core.js', 'faces.js', 'eras.js', 'minimums.js', 'featured.js', 'instagram-tags.js', 'savant.js', 'alltime.js', 'trade-engine.js', 'trade.js', 'cards.js', 'game.js', 'player.js', 'form.js', 'headlines.js', 'candidates.js', 'claims.js', 'tools.js', 'team.js', 'play.js', 'graphics.js', 'night.js']) {
     let code = read(f);
     for (const [file, from, to] of swaps) if (file === f) { assert.ok(code.includes(from), `the code to break is gone: ${from}`); code = code.replace(from, to); }
     // The drawings hand back what they were asked to draw, so the tests can read it.

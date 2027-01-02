@@ -63,7 +63,7 @@ if (typeof GRAPHICS !== 'undefined') GRAPHICS.levelup = async a => {
     name: `${view === 'best' ? 'best' : 'leveled-up'}-${when}`, heads: h,
     options: [['view', view, [['up', 'Leveled up'], ['best', 'Best overall']]], ['when', when, levelWindows(view).map(w => [w, w === 'last10' ? 'Last 10' : levelMonth(w)])], ['n', many, [['5', '5 players'], ['9', '9 players'], ['19', '19 players']]]],
     roll: [['levelup', { ...a, when, view }], ...slides.map(x => ['form', { id: x.p.id, y: SEASON, pick: when, look: 'full', plain: true }])],
-    paint: listCard({ title: h.head, sub: view === 'best' ? 'Points, rebounds and assists a game' : `${levelWhen(when)}. Points a game, up from before`, rows: rows.slice(0, 8).map(x => ({ code: x.p.team, name: x.p.name, p: x.p, value: levelValue(x, view), small: levelSmall(x, view) })), note: `6 games or more. Stats: ESPN, ${shortDate(Date.parse(LEVEL.data.asOf))}  ·  @tipofftalk` }),
+    paint: view === 'up' ? leapCard(rows[0].p, { title: h.head, sub: levelWhen(when), big: '+' + rows[0].up.toFixed(1), words: ['points', 'a game'], rows: rows.slice(1, 5).map(x => [x.p.name, '+' + x.up.toFixed(1)]), note: `${levelSmall(rows[0], view)}. ESPN, ${shortDate(Date.parse(LEVEL.data.asOf))}  ·  @tipofftalk` }) : listCard({ title: h.head, sub: view === 'best' ? 'Points, rebounds and assists a game' : `${levelWhen(when)}. Points a game, up from before`, rows: rows.slice(0, 8).map(x => ({ code: x.p.team, name: x.p.name, p: x.p, value: levelValue(x, view), small: levelSmall(x, view) })), note: `6 games or more. Stats: ESPN, ${shortDate(Date.parse(LEVEL.data.asOf))}  ·  @tipofftalk` }),
   };
 };
 document.addEventListener('click', e => { if (e.target.closest('#level-retry')) { LEVEL.at = 0; LEVEL.down = false; render(); } });

@@ -108,7 +108,7 @@ function fivePage() {
   const n = fiveScore(f), what = { points: 'Points', rebounds: 'Rebounds', assists: 'Assists', won: 'Final', season: 'Points a game' };
   return `<section class="block first" style="${since(HABIT.popAt)}"><p class="kicker">Did you watch?</p>${headline(`${n} of 5`, { lines: 1, max: 240, tag: 'h1', cls: 'slam' })}
 <ol class="five-list">${f.qs.map((q, i) => { const [hi, lo] = q.a.v > q.b.v ? [q.a, q.b] : [q.b, q.a], ok = fiveRight(q, f.a[i]), one = p => esc(q.k === 'won' ? p.name : lastName(p.name)) + ' ' + (q.k === 'season' ? p.v.toFixed(1) : p.v), words = `<b>${one(hi)}, ${one(lo)}</b><small>${what[q.k]}</small>`; return `<li><i class="${ok ? 'yes' : 'no'}">${ok ? 'Yes' : 'No'}</i>${hi.game ? `<a href="#game/${esc(hi.game)}">${words}</a>` : `<span>${words}</span>`}</li>`; }).join('')}</ol>
-<p class="line"><button class="make" id="five-share">Share your score</button></p><p id="five-said" class="shared" role="status"></p></section>${habitAfter('five')}`;
+<p class="line">${makeButton('fivescore', {}, 'Story of your score')}<button class="plain" id="five-share">Share as text</button></p><p id="five-said" class="shared" role="status"></p></section>${followUs('Five new questions every morning. The posts are on Instagram.')}${habitAfter('five')}`;
 }
 function fiveAnswer(side) {
   const f = fiveToday(); if (!f || HABIT.open || f.a.length >= 5) return;
