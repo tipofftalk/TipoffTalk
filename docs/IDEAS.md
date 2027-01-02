@@ -50,3 +50,11 @@ Jay (Jan 2, 2027), about a black bar with the final score and both logos under t
 
 ## House rule: trade graphics always have the team logos behind
 Jay (Jan 2, 2027), comparing a website trade with the mock trade they posted: the website's "looks empty in comparison." Every trade graphic has each team's logo nearly filling the box behind the player's head (35% strength) and again behind the names (15%), plus the full-strength logo along the bottom. This is the one place faded logos belong; the town hall vote to cut them covers everything else.
+
+## House rule: advanced stats get fact checked before Jay sees them
+A "carrying or carried" chart first used on minus off and had Paul George carrying more than Jayson Tatum. The numbers were right, but they gave him credit for his teammates.
+- Say what a stat really measures. On/off is not "carrying".
+- If a result looks wrong to a fan, split it up (who was on the floor with whom) before drawing it.
+- Three separate checks: recount from raw games, challenge the method and sample size, then context and wording.
+- Mark players who are too close to call. Leave out the NBA Cup final, which doesn't count in season stats.
+- Don't judge defenders on an offence-only number.
