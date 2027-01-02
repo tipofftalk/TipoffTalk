@@ -27,6 +27,13 @@ test('numbers, seasons and words that are also names', () => {
 test('somebody else with the same first name is nobody, and 3-1 is a comeback, not a score', () => {
   assert.deepEqual(ask('kobe stepping over ty lue').who, ['Kobe Bryant']); assert.deepEqual(ask('ty 40 points').who, ['Ty Jerome']); assert.deepEqual(ask('dam lillard 50').who, ['Damian Lillard']); const b = ask('warriors blew a 3-1 lead'); assert.deepEqual([b.blown, b.lost, b.num, b.post], [true, true, 0, true]);
 });
+test('a big scorer you forgot goes in with the men you named', async () => {
+  const line = (id, pts) => ({ id, name: 'P' + id, played: true, mins: 30, pts, reb: 5, ast: 5, stl: 1, blk: 1, fga: 10, fgm: 5, tha: 2, thm: 1, fta: 0 });
+  ctx.BOX = { counted: false, teams: [{ id: run("String(teamData('NO')[3])"), rows: [line('1', 33), line('3', 28), line('4', 11), line('20', 18), line('21', 9)] }, { id: run("String(teamData('POR')[3])"), rows: [line('30', 25)] }] };
+  vm.runInContext('REM.boxes[9] = Promise.resolve(BOX)', ctx);
+  const men = async ids => { ctx.IDS = ids.map(id => ({ id, name: 'P' + id })); const r = await vm.runInContext("remSeries({ team: 'NO', foe: 'POR', year: 2018, games: [{ id: '9' }] }, IDS, [])", ctx); return [...r.men.map(m => m.id)]; };
+  assert.deepEqual(await men(['1', '3', '4']), ['1', '3', '20', '4']); assert.deepEqual(await men(['1', '3']), ['1', '3'], 'nobody they forgot did more'); assert.deepEqual(await men(['4']), ['4'], 'one name is a question about him');
+});
 const side = (id, pts) => ({ team: { id }, score: String(pts) }), names = ['MIN', 'PTS', 'FG', '3PT', 'FT', 'REB', 'AST', 'STL', 'BLK'], row = (id, stats) => ({ athlete: { id, displayName: 'P' + id }, stats });
 const play = (ids, text, more = {}) => ({ participants: ids.map(id => ({ athlete: { id } })), text, type: { text: '' }, ...more });
 ctx.GAME = { header: { competitions: [{ competitors: [side('3', 6), side('22', 2)] }] }, boxscore: { players: [['3', ['a', 'b', 'd']], ['22', ['c']]].map(([id, l]) => ({ team: { id }, statistics: [{ names, athletes: l.map(x => row(x, ['--', '0', '0-0', '0-0', '0-0', '0', '0', '0', '0'])) }] })) },

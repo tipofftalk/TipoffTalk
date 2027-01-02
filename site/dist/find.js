@@ -34,6 +34,7 @@ const FIND_PAGES = [
   ['alltime', 'All-timers', 'all time, all timers, alltime, all time leaders, all time greats, greatest of all time, goat, legends, retired players, history'],
   ['savant', 'Savant', 'savant, stats, rankings, player rankings, player stats, leaders, leaderboard, percentiles, advanced stats, best players'],
   ['remember', 'Remember when', 'remember when, debate, settle a debate, memory, throwback, nostalgia, history, old games, that game when'],
+  ['levelup', 'Leveled up', 'level up, leveled up, risers, most improved, breakout, best of the month, player of the month, december, november, january, carousel'],
   ['pickgames', 'Pick his games', 'pick games, biggest games, best games, playoff games, playoffs stats, make a graphic, game graphic'],
   ['versus', 'Compare any two', 'compare, compare players, vs, versus, head to head, comparison, player comparison, same age'],
   ['swaps', 'Whose money matches', 'swaps, whose money matches, salary match, salary matching, trade matches, trade finder'],

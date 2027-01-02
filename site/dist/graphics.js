@@ -64,7 +64,7 @@ const LOOKS = [['simple', 'Simple'], ['full', 'All his stats']], lookOf = a => (
 const lookHead = (a, heads, plain) => pickHead(a, lookOf(a) === 'simple' ? [plain, ...heads] : heads, plain);
 const GRAPHICS = {
   async form(a) {
-    const { id, y, pick } = a, p = cardPlayer({ id, y }), rows = await cardLog(p, y), list = needRows(splitList(rows), 'He has no games this season yet.'), on = list.find(x => x[0] === pick) || list[0], s = sumGames(on[2]), all = sumGames(rows), games = on[2], simple = lookOf(a) === 'simple', plain = simple ? splitTitle(on).replace(/ \(\d+ games?\)$/, '') : splitTitle(on), h = lookHead(a, HEADS.form(p, on, s), plain);
+    const { id, y, pick } = a, p = cardPlayer({ id, y }), rows = await cardLog(p, y), list = needRows(splitList(rows), 'He has no games this season yet.'), on = list.find(x => x[0] === pick) || list[0], s = sumGames(on[2]), all = sumGames(rows), games = on[2], simple = lookOf(a) === 'simple', plain = simple ? splitTitle(on).replace(/ \(\d+ games?\)$/, '') : splitTitle(on), h = a.plain ? { head: plain, heads: [plain] } : lookHead(a, HEADS.form(p, on, s), plain);
     const cell = (k, l, pct = true) => [savFmt(s[k], pct), l, Number.isFinite(all[k]) ? `Season ${savFmt(all[k], pct)}` : ''];
     // A cold month from three isn't a highlight. Show his blocks or steals there.
     const third = s.three >= 34 && s.tha >= 1.5 ? cell('three', 'from three') : s.blk > s.stl ? cell('blk', 'blocks', false) : cell('stl', 'steals', false);

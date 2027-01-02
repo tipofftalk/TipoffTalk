@@ -103,9 +103,12 @@ async function remSeries(s, who, want) {
   const boxes = await Promise.all(s.games.map(g => remGame(g.id))), have = boxes.filter(Boolean), tid = code => String(teamData(code)[3]);
   const avg = code => { const by = {}; for (const b of have) for (const r of b.teams.find(t => t.id === tid(code))?.rows || []) (by[r.id] ||= { id: r.id, name: r.name, rows: [] }).rows.push(r); return Object.values(by).map(x => ({ id: x.id, name: x.name, code, year: s.year, s: sumGames(x.rows) })).sort((a, b) => b.s.pts * b.s.n - a.s.pts * a.s.n); };
   const us = avg(s.team), them = avg(s.foe), out = [], men = who.map(p => us.find(x => x.id === p.id) || (out.push(p), null)).filter(Boolean);
+  // Name two or more teammates and forget a bigger scorer than one of them, and he goes in too.
+  const forgot = men.length > 1 && men.length < 4 ? us.filter(x => !men.includes(x) && x.s.pts >= 12 && x.s.n * 2 > have.length && men.some(m => m.s.pts < x.s.pts)).slice(0, 4 - men.length) : [];
+  men.push(...forgot);
   const foes = (want || []).map(p => them.find(x => x.id === p.id)).filter(Boolean);
   const counted = have.some(b => b.counted), shown = { men: men.length ? men.sort((a, b) => b.s.pts - a.s.pts) : us.slice(0, 3), rest: us.filter(x => !men.includes(x)).slice(0, 3), foes: foes.length ? foes : them.slice(0, 2) };
-  return { kind: 'series', ...s, ...shown, asked: men.length, out: have.length ? out : [], have: have.length, counted };
+  return { kind: 'series', ...s, ...shown, asked: men.length, forgot, out: have.length ? out : [], have: have.length, counted };
 }
 const remWon = s => s.w > s.l, remSaid = s => (remDone(s) ? `${remWon(s) ? 'won' : 'lost'} ${Math.max(s.w, s.l)}-${Math.min(s.w, s.l)}` : 'some games missing');
 /* First rounds were best of five until 2003. Without the right number of wins, a game is missing or the series isn't over. */
@@ -161,6 +164,7 @@ async function remFind(text) {
   const flip = !men.length && !remWon(fit[0]) && !ask.lost && (await remRun(fit[0].foe, fit[0].year)).find(x => x.foe === fit[0].team), pick = flip ? { ...flip, who: fit[0].who } : fit[0], r = await remSeries(pick, men, rivals), there = men.filter(p => pick.who.has(p.id));
   for (const p of men) if (!there.includes(p)) notes.push(`${p.name} wasn't on that team.`);
   for (const p of r.out) if (there.includes(p)) notes.push(`${p.name} was on the team but didn't play in this series.`);
+  if (r.forgot.length) notes.push(`You left out ${remAnd(r.forgot.map(m => m.name))}. ${r.forgot.length > 1 ? 'They belong' : 'He belongs'} in this one.`);
   if (!remDone(r) && r.year < SEASON) notes.push("ESPN is missing games from this series, so these numbers aren't all of it.");
   if (r.have && r.have < r.games.length) notes.push(`ESPN has player numbers for ${r.have} of the ${r.games.length} games.`);
   const names = men.length ? remAnd(there.map(p => p.name)) : '';
@@ -204,7 +208,9 @@ const remKey = q => findText(q).slice(0, 160);
 function remAsk(q) { const k = remKey(q); return (REM.asks[k] ||= { wait: true, job: remFind(q).then(r => (REM.asks[k] = r), () => (REM.asks[k] = { kind: 'down' })).then(r => { if (state.page === 'remember' && remKey(remWords()) === k) render(); return r; }) }); }
 const remWords = () => { try { return decodeURIComponent(state.arg || ''); } catch { return state.arg || ''; } };
 const remHash = q => '#remember/' + encodeURIComponent(q.trim());
-const remMan = m => { const e = findIndex().players.find(p => p.id === m.id && !p.bench); return eraPlayer(e?.cur || e?.all || { id: m.id, name: m.name, head: `https://a.espncdn.com/i/headshots/nba/players/full/${m.id}.png`, team: m.code }, { team: m.code, year: m.year }); };
+/* NBA.com numbers for role players who aren't in our all-timers file, so they get a photo in the right jersey. ESPN number first. */
+const REM_NBA = { 6459: 202703 }; // Nikola Mirotic
+const remMan = m => { const e = findIndex().players.find(p => p.id === m.id && !p.bench); return eraPlayer(e?.cur || e?.all || { id: m.id, nba: REM_NBA[m.id], name: m.name, head: `https://a.espncdn.com/i/headshots/nba/players/full/${m.id}.png`, team: m.code }, { team: m.code, year: m.year }); };
 /* One game gets the big-night treatment: 11 threes says more than 4 rebounds. */
 const remNight = g => bestNight({ ...g, three: `${g.thm}-${g.tha}`, fg: `${g.fgm}-${g.fga}` });
 const remOne = n => Number(n).toFixed(1);
