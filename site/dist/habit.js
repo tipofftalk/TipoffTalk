@@ -252,7 +252,8 @@ function habitHub() {
   const rows = [['play/five', 'Did you watch?', d.five !== undefined ? `${d.five} of 5` : f?.a.length ? `${f.a.length} of 5 answered` : 'Five questions on last night.'],
     ['play/who', 'Who is that?', d.who === undefined ? 'A mystery player and six guesses.' : d.who === 0 ? 'Gave up. Play another any time.' : d.who === 7 ? 'He got away. Play another any time.' : `Got it in ${d.who}. Play another any time.`],
     ['play/picks', 'Call it', [mine ? `${mine} called tonight` : 'Pick tonight\'s winners', r.w + r.l ? `${r.w}-${r.l} all time` : ''].filter(Boolean).join('. ') + '.'],
-    ['play/duel', 'Who has more?', load('tt-duel-best', 0) ? `Your best is ${load('tt-duel-best', 0)} in a row.` : 'Two players, one stat. How long can you last?']];
+    ['play/duel', 'Who has more?', load('tt-duel-best', 0) ? `Your best is ${load('tt-duel-best', 0)} in a row.` : 'Two players, one stat. How long can you last?'],
+    ['play/dropped', 'Who dropped it?', load('tt-dropped-best', 0) ? `Your best is ${load('tt-dropped-best', 0)} in a row.` : 'A 50-point night with the name taken off. Who was it?']];
   return `<div class="hub">${habitNext('h1')}</div><section class="block">${habitLeft().length ? runBlock() : ''}</section><section class="block">${toolLinks(rows)}${n ? `<p class="line"><a href="#play/last">${esc(nightName(n.day))}: ${callsNew() ? 'your calls are in' : `you went ${n.w}-${n.l}`}</a></p>` : ''}<p class="note">Your scores stay on this phone or computer. No accounts, no money, just bragging rights.</p></section>`;
 }
 const HABIT_PAGES = { five: fivePage, last: callsPage };

@@ -47,6 +47,9 @@ async function deskPosts() {
   const due = boardChases().find(c => c.games === 1 && !['out'].includes(hurtOf(c.p.name)?.kind) && next.some(g => sides(g).some(s => s.code === c.p.team)));
   if (due) out.push({ why: 'Could happen tonight', kind: 'board', args: { view: 'chases' }, caption: `${due.p.name} needs ${due.need} ${due.need === 1 ? due.word.replace(/s$/, '') : due.word} ${chaseLine(due)}.\n\nHe has ${due.total.toLocaleString('en-US')}.` });
 
+  // Something from the past, for the days last night was quiet.
+  try { await loadVault(); const r = dayNights(gameDay().slice(5))[0]; if (r) { const k = mainStat(r); out.push({ why: 'On this day', kind: 'night', args: { id: r.id, who: r.who, day: true }, caption: `On this day in ${r.date.slice(0, 4)}, ${r.name} had ${r[k]} ${VAULT_STATS[k][1]} ${nightFoe(r)}.\n\nWhere were you for this one?` }); } } catch {}
+
   // 5. A second game story, when last night had two good ones.
   if (told[1]?.tell.strength >= 60) { const r = told[1]; out.push({ why: 'Another one from last night', kind: 'flow', args: { id: r.g.id }, caption: `${r.tell.head.join(' ')}\n\n${r.tell.line}` }); }
   return { day: night.day, posts: out };

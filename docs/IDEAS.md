@@ -18,3 +18,7 @@ Jay's call, December 29, 2026. Keep it simple and fast. The first slide is BREAK
 
 ## House rule: one-off posts use the site's own graphics
 Jay called a hand-drawn Westbrook post "cluttered", "AI" and "nothing like website graphics". Build one-off posts with the site's real card code (`playerCard` and friends in `site/dist/cards.js`), not a new layout. One name, one line, one row of numbers. No extra rows, glows or invented headlines.
+
+## The Vault: keeping it up to date
+`site/dist/data/vault.json` holds every 40-point, 22-rebound or 18-assist game since November 1993. New nights need a re-run, in this order, using one folder for all four:
+`node scripts/vault/pull.mjs FOLDER`, `boxes.mjs FOLDER`, `holes.mjs FOLDER`, `build.mjs FOLDER`. Run the first two until they say all done. `npm test` then checks it against real career totals.

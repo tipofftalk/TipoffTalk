@@ -256,7 +256,7 @@ const askCard = ({ sides: men, title, hint, note }) => Object.assign(async k => 
 /* A list: top 10s, standings, injuries, salaries. rows: [{ n, code, name, value, small, p }]
    Three rows or fewer get big rows with the value under the name, so a short list still fills the page. */
 const listCard = ({ title, sub, rows, note }) => async k => {
-  const { R, BOTTOM } = CARD, art = await Promise.all(rows.map(async r => [await markOf(r.code), r.p?.all ? await loadPhoto(tilePhoto(r.p.head)) : r.p ? await firstPhoto(facePics({ name: r.name, ...r.p }, { tile: true })) : null]));
+  const { R, BOTTOM } = CARD, art = await Promise.all(rows.map(async r => [await markOf(r.mark || r.code), r.p?.look ? await loadPhoto(r.p.photo) : r.p?.all ? await loadPhoto(tilePhoto(r.p.head)) : r.p ? await firstPhoto(facePics({ name: r.name, ...r.p }, { tile: true })) : null]));
   const few = rows.length < 4, top0 = 336, h = few ? [0, 520, 410, 302][rows.length] : (BOTTOM + 6 - top0) / rows.length > 174 ? Math.min(230, (BOTTOM + 6 - top0) / rows.length) : (BOTTOM + 6 - top0) / rows.length, gap = 6, box = h - gap, top = top0 + (few ? (BOTTOM + 6 - top0 - h * rows.length) / 2 : 0);
   const numbered = rows.some(r => r.n !== undefined), two = rows.some(r => r.small), face = Math.min(h, 230) * .72, pic = few ? 40 + h * .42 : numbered ? 268 : Math.max(158, face * .9), left = few ? pic + h * .42 + 24 : pic + face + 22;
   k.header(title, sub);

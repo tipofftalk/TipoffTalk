@@ -1,5 +1,7 @@
 /* Tools: playoff picture, award watch, rookies, free agents, picks, stat check, swaps, injuries, moves. */
 const TOOLS = [
+  ['vault', 'The Vault', 'Every 40-point night since 1993, and who has the most.'],
+  ['onthisday', 'On this day', 'The biggest nights on any date. Try your birthday.'],
   ['levelup', 'Leveled up', "Who's scoring more than he was, month by month."],
   ['alltime', 'All-timers', 'Jordan, Magic, Wilt and 1,300 more. Rank them, or put anyone head to head.'],
   ['swaps', 'Whose money matches', 'Pick a player. See every contract the rules would let him be swapped for.'],

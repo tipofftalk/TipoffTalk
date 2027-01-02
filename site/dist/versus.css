@@ -43,3 +43,13 @@
 .rem-man strong { text-align: right; font: 900 64px/.95 var(--tipoff-display); } .rem-man strong small { display: block; font: 16px/1.2 var(--tipoff-label); text-transform: uppercase; } .rem-man.big strong { font-size: 84px; }
 .rem-games { list-style: none; margin: 0; padding: 0; } .rem-games li { display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: center; min-height: 72px; } .rem-games b { font: 900 52px/.95 var(--tipoff-display); } .rem-games span { font: 24px/1.15 var(--tipoff-label); text-transform: uppercase; } .rem-games small { display: block; margin-top: 4px; font: 17px/1.2 var(--tipoff-label); opacity: .85; } .rem-games .lost b { opacity: .6; } .rem-games a { display: flex; align-items: center; min-height: 48px; font: 20px/1 var(--tipoff-label); text-transform: uppercase; color: #fff; }
 .rem-note { padding: 0 var(--side); }
+/* The Vault and On this day: the whole row is the button. */
+.night { position: relative; } .night > button { position: absolute; inset: 0; width: 100%; background: none; } .night > button:focus-visible { outline: 3px solid #fff; outline-offset: -3px; } .night .rem-pic { min-height: 104px; }
+.night strong { font-size: 76px; padding-right: var(--side); } .day a { min-height: 48px; min-width: 60px; display: flex; align-items: center; color: #b5b5b5; text-decoration: none; }
+.drop-four { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; } .drop-four button { width: 100%; min-height: 76px; padding: 12px 18px; text-align: left; font: 900 40px/1 var(--tipoff-display); text-transform: uppercase; color: #fff; background: #1c1c1c; } .drop-four small { display: block; margin-top: 6px; font: 17px/1.2 var(--tipoff-label); }
+.drop-four .right { background: #0b7a34; } .drop-four .wrong { background: #b3261e; } .drop-four .out { opacity: .45; }
+@media (min-width: 900px) { .drop-four { grid-template-columns: 1fr 1fr; } }
+.level-pick .pick a { flex: none; white-space: nowrap; } .night .rem-pic .club { width: 78%; align-self: center; } .night .rem-pic i { align-self: center; font: 19px/1 var(--tipoff-label); text-transform: uppercase; }
+.slide > .cutout.club { height: calc(var(--photo) * .55); top: calc(var(--photo) * .16); } .level-pick + .rem-men, .block + .rem-men { margin-top: 22px; }
+.drop-top { padding-bottom: 0; } .drop-top .rem-nums { margin-bottom: 14px; } .drop-top .rem-nums b { font-size: clamp(76px, 22vw, 150px); } .drop-top .rem-sub { margin-bottom: 0; } .drop-top + .block { padding-top: 18px; margin-top: 0; }
+@media (max-width: 899px) { .drop-four button { min-height: 62px; font-size: 32px; } }

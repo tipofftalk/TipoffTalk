@@ -1,10 +1,11 @@
 /* Games: guess the player, higher or lower, pick the winners. Everything is saved on this device only. */
 const goodPicks = all => Object.fromEntries(Object.entries(all).filter(([, p]) => p && typeof p.pick === 'string' && typeof p.date === 'string'));
 const PLAY = { guess: null, duel: null, picks: goodPicks(load('tt-picks', {})), grading: false };
-const PLAY_LINKS = [['play/who', 'Who is that?', 'A mystery player and six guesses. Then get another.'], ['play/picks', 'Call it', 'Pick tonight\'s winners and keep your record.'], ['play/duel', 'Who has more?', 'Two players, one stat. How long can you last?'], ['play/five', 'Did you watch?', 'Five questions on last night.'], ['play/last', 'Your calls', 'How your picks did.']];
+const PLAY_LINKS = [['play/who', 'Who is that?', 'A mystery player and six guesses. Then get another.'], ['play/picks', 'Call it', 'Pick tonight\'s winners and keep your record.'], ['play/duel', 'Who has more?', 'Two players, one stat. How long can you last?'], ['play/dropped', 'Who dropped it?', 'A 50-point night with the name taken off.'], ['play/five', 'Did you watch?', 'Five questions on last night.'], ['play/last', 'Your calls', 'How your picks did.']];
 function playPage() {
   if (state.arg === 'who') return whoPage();
   if (state.arg === 'duel') return duelPage();
+  if (state.arg === 'dropped') return droppedPage();
   if (state.arg === 'picks') return picksGame();
   if (Object.hasOwn(HABIT_PAGES, state.arg)) return HABIT_PAGES[state.arg]();
   return habitHub();
