@@ -70,6 +70,8 @@ async function remRun(team, year) {
     return list;
   })());
 }
+/* ESPN's old team codes, as the teams they are now. */
+const REM_NOW = { NJ: 'BKN', NJN: 'BKN', SEA: 'OKC', VAN: 'MEM', CHH: 'CHA', NOK: 'NO', NOH: 'NO' };
 const remDay = d => new Date(new Date(d) - 5 * 36e5).toISOString().slice(0, 10); // US date, not London's
 
 /* Some of ESPN's old box scores are all zeros. Its play by play still has every shot, so count them from there. */
@@ -185,20 +187,23 @@ function remTogether(men, spots, notes) {
 /* One player: his biggest game, or the one you're describing. */
 async function remBiggest(p, ask, foes, notes, text) {
   const seasons = PLAYER.career[p.id].seasons, near = ask.year ? seasons.filter(s => s.year === ask.year || (!ask.post && s.year === ask.year + 1)) : seasons, list = near.length ? near : seasons; if (!near.length) notes.push(`He didn't play in ${ask.year}.`);
-  const gaps = [], jobs = list.flatMap(s => [...(ask.post ? [] : [[s, false]]), [s, true]]), rows = [];
-  let at = 0, dead = 0; const work = async () => { while (at < jobs.length) { const [s, post] = jobs[at++]; try { const l = await fetchLog(p.id, s.year, s.team, post); if (!post && l.filter(r => r.played).length < s.gamesPlayed * .8) gaps.push(s); rows.push(...l.filter(r => r.played).map(r => ({ ...r, team: TEAM_COLORS[r.team] ? r.team : s.team, year: s.year, post }))); } catch (e) { if (!/No season log/.test(e.message)) dead++; else if (!post) gaps.push(s); } } };
+  const gaps = [], early = [], jobs = list.flatMap(s => [...(ask.post ? [] : [[s, false]]), [s, true]]), rows = [];
+  let at = 0, dead = 0; const work = async () => { while (at < jobs.length) { const [s, post] = jobs[at++]; try { const l = await fetchLog(p.id, s.year, s.team, post); if (!post && l.filter(r => r.played).length < s.gamesPlayed * .8) gaps.push(s); rows.push(...l.filter(r => r.played).map(r => ({ ...r, team: TEAM_COLORS[r.team] ? r.team : s.team, opponent: REM_NOW[r.opponent] || r.opponent, year: s.year, post }))); } catch (e) { if (s.year < 1994 && e.message === 'Feed changed shape') { if (!early.includes(s)) early.push(s); } else if (!/No season log/.test(e.message)) dead++; else if (!post) gaps.push(s); } } };
   await Promise.all(Array.from({ length: 8 }, work)); if (dead) throw new Error('Feed unavailable');
   // ESPN's game logs skip some seasons. The playoff box scores are often still there.
-  const missing = list.filter(s => !rows.some(r => r.year === s.year && r.post) && (ask.post || gaps.includes(s))).slice(-8);
+  const missing = list.filter(s => !early.includes(s) && !rows.some(r => r.year === s.year && r.post) && (ask.post || gaps.includes(s))).slice(-8);
   for (const l of await Promise.all(missing.map(s => remRun(s.team, s.year).then(async run => (await Promise.all(run.flatMap(x => x.games.map(g => remGame(g.id).then(b => { const r = b?.teams.flatMap(t => t.rows).find(r => r.id === p.id); return r && { ...r, id: g.id, date: g.date, opponent: x.foe, away: !g.home, home: g.home, result: g.won ? 'W' : 'L', score: `${Math.max(g.us, g.them)}-${Math.min(g.us, g.them)}`, team: s.team, year: s.year, post: true }; }))))).filter(Boolean)).catch(() => [])))) rows.push(...l);
-  const order = {}; for (const r of rows.filter(r => r.post).sort((a, b) => a.date.localeCompare(b.date))) r.n = (order[`${r.year}-${r.opponent}`] = (order[`${r.year}-${r.opponent}`] || 0) + 1);
+  let holey = false; // a playoff series we looked at that ESPN has games missing from
+  const number = async l => { await Promise.all(l.filter(r => r.post && r.n === undefined).map(async r => { const s = (await remRun(r.team, r.year).catch(() => [])).find(x => x.foe === r.opponent), g = s?.games.find(x => x.id === r.id || x.date === r.date); if (r.year < SEASON && (!s || !remDone(s))) holey = true; r.n = s && g && (remDone(s) || r.year === SEASON) ? g.n : 0; })); };
   let fit = rows.filter(r => r.date); if (ask.year && !ask.post) { const day = fit.filter(r => r.year === ask.year || r.date.startsWith(ask.year)); fit = day.length ? day : fit; }
   const keep = (f, say) => { const l = fit.filter(f); if (l.length) fit = l; else notes.push(say); };
   if (foes.length) keep(r => foes.includes(r.opponent), `I can't find a game against the ${remAnd(foes.map(teamShort))}.`);
-  if (ask.game) keep(r => r.n === ask.game && r.post, `I can't find a Game ${ask.game} for him.`);
+  if (ask.game) { await number(fit); keep(r => r.n === ask.game && r.post, holey ? `ESPN is missing games from this series, so we can't tell which one was Game ${ask.game}.` : `I can't find a Game ${ask.game} for him.`); }
   if (ask.all) keep(r => [r.pts, r.reb, r.ast].filter(v => v >= 10).length > 2, 'No triple-doubles in these games.');
   const label = REM_STATS.find(s => s[0] === ask.stat)[2], top = [...fit].sort((a, b) => b[ask.stat] - a[ask.stat] || b.pts - a.pts);
-  let list2 = top; if (ask.num) { const same = top.filter(r => r[ask.stat] === ask.num); if (same.length) list2 = same; else { const d = r => Math.abs(r[ask.stat] - ask.num); list2 = [...top].sort((a, b) => d(a) - d(b) || b[ask.stat] - a[ask.stat]); if (list2.length) notes.push(`I can't find a game with exactly ${ask.num} ${label}. This is the closest.`); } }
+  await number(top.filter(r => !ask.num || Math.abs(r[ask.stat] - ask.num) < 12).slice(0, 12));
+  let list2 = top; if (ask.num) { const same = top.filter(r => r[ask.stat] === ask.num); if (same.length) list2 = same; else { const d = r => Math.abs(r[ask.stat] - ask.num); list2 = [...top].sort((a, b) => d(a) - d(b) || b[ask.stat] - a[ask.stat]); if (list2.length) notes.push(holey || early.length ? `ESPN doesn't have his ${ask.num}-${label.replace(/s$/, '')} game. This is a different one.` : `I can't find a game with exactly ${ask.num} ${label}. This is the closest.`); } }
+  await number(list2.slice(0, 8)); if (early.length) notes.push(`ESPN's games start in the 1993-94 season, so anything he did before that isn't here.`);
   if (!list2.length) return { kind: 'lost', why: `ESPN has no game by game numbers for ${p.name} there.` };
   const holes = [...new Set(gaps.filter(s => !ask.post).map(s => s.label))].sort(); if (holes.length) notes.push(`ESPN is missing regular season games from ${holes.length > 3 ? `${holes.length} of his seasons` : remAnd(holes)}, so it could be one of those.`);
   return { kind: 'game', p, stat: ask.stat, game: list2[0], more: list2.slice(1, 8), notes, others: list2[0].post ? [remPage(`${p.name} vs ${teamShort(list2[0].opponent)} ${list2[0].year} playoffs`, 'See the whole series')] : [] };
@@ -233,7 +238,7 @@ function remAnswer(r, q) {
   if (series && !r.have) return `${head}<p class="say">ESPN has the scores but no player numbers for this one.</p></section>${remScores(r)}${more}`;
   return `${head}<ul class="rem-men">${r.men.map(m => remRow(m, true)).join('')}</ul>${make}</section>${series ? `${remScores(r)}${r.rest.length && r.asked ? `<section class="block tight"><h2 class="rem-h">Who else showed up</h2><ul class="rem-men">${r.rest.map(m => remRow(m)).join('')}</ul></section>` : ''}<section class="block tight"><h2 class="rem-h">On the other side</h2><ul class="rem-men">${r.foes.map(m => remRow(m)).join('')}</ul></section>` : ''}${more}${r.counted ? `<p class="note rem-note">ESPN's box scores for this series are blank, so we counted these from its play by play. The points add up to every final score. Rebounds can be off by one a game.</p>` : ''}`;
 }
-const remScores = r => `<section class="block tight"><h2 class="rem-h">Game by game</h2><ul class="rem-games">${r.games.map(g => `<li class="${g.won ? '' : 'lost'}"><b>${g.won ? 'W' : 'L'}</b><span>${g.us}-${g.them}<small>Game ${g.n}, ${gamesDay(g.date)}, ${g.home ? 'home' : 'away'}</small></span>${r.counted ? '' : `<a href="#game/${esc(g.id)}">Open</a>`}</li>`).join('')}</ul></section>`;
+const remScores = r => `<section class="block tight"><h2 class="rem-h">Game by game</h2><ul class="rem-games">${r.games.map(g => `<li class="${g.won ? '' : 'lost'}"><b>${g.won ? 'W' : 'L'}</b><span>${g.us}-${g.them}<small>${remDone(r) || r.year === SEASON ? `Game ${g.n}, ` : ''}${gamesDay(g.date)}, ${g.home ? 'home' : 'away'}</small></span>${r.counted ? '' : `<a href="#game/${esc(g.id)}">Open</a>`}</li>`).join('')}</ul></section>`;
 
 function rememberPage() {
   if (!ALL_TIME.players && !ALL_TIME.failed) queueMicrotask(loadAllTime);

@@ -33,7 +33,7 @@ async function deskPosts() {
   if (nights[0]) { const x = nights[0]; out.push({ why: 'Best night by a player', kind: 'receipt', args: { id: x.r.g.id, who: x.p.id }, caption: `${x.p.name}: ${line(x.p)} in a ${x.me.won ? 'win over' : 'loss to'} the ${teamShort(x.them.code)}.\n\nWhere does this rank for you this season?` }); }
 
   // 3. Someone whose last five games really are better than the rest of his season.
-  const seen = new Set([nights[0]?.p.id]), men = nights.map(x => SAV.currentData.find(p => p.id === String(x.p.id))).filter(p => p && p.gp >= 12 && p.mpg >= 20 && !seen.has(p.id) && seen.add(p.id)).slice(0, 14), hot = [];
+  const shown = new Set([nights[0]?.p.name, told[0]?.box.find(t => t.code === told[0].s.find(x => x.won)?.code)?.rows.filter(p => !p.dnp).sort((x, y) => y.pts - x.pts)[0]?.name].filter(Boolean)), seen = new Set([nights[0]?.p.id]), men = nights.map(x => SAV.currentData.find(p => p.id === String(x.p.id))).filter(p => p && p.gp >= 12 && p.mpg >= 20 && !shown.has(p.name) && !seen.has(p.id) && seen.add(p.id)).slice(0, 14), hot = [];
   await Promise.all(men.map(async p => { try { const rows = await fetchLog(p.id, SEASON, p.team); for (const key of ['ts', 'pts', 'three']) { const r = trendRead(rows, key, 5); if (r.word === 'Trending up' && (key === 'ts' || key === 'three' ? r.now >= (key === 'ts' ? 60 : 38) : r.now >= 18)) hot.push({ p, key, r, size: r.d / TRENDS[key][3] }); } } catch {} }));
   const up = hot.sort((a, b) => b.size - a.size)[0];
   if (up) out.push({ why: 'Trending up', kind: 'trend', args: { id: up.p.id, y: SEASON, key: up.key, n: 5 }, caption: `${up.p.name}, ${TRENDS[up.key][1]}: ${signedDiff(up.r.now, up.r.before, TRENDS[up.key][2])} over his last 5.\n\nReal, or a hot week?` });

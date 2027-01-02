@@ -115,7 +115,10 @@ const millions = n => '$' + (n / 1e6).toFixed(1) + 'M';
 const payText = p => (p.salary > 0 ? millions(p.salary) : 'No salary listed');
 const noSalaryLine = names => (names.length > 1 ? `We don't have salaries for ${names.join(' and ')} right now.` : `We don't have ${names[0]}'s salary right now.`);
 
+/* ESPN's logos are 500 wide. Small ones only need a small file, which is most of a page's weight on a slow phone. */
+const smallLogo = (url, cls) => (/\/i\/teamlogos\/nba\/500/.test(url) && !/crest|club|cutout/.test(cls) ? `${url.replace('https://a.espncdn.com/i/', 'https://a.espncdn.com/combiner/i?img=/i/')}&w=${/mark/.test(cls) ? 300 : 160}&h=${/mark/.test(cls) ? 300 : 160}` : url);
 function img(url, cls = '', alt = '', fallback = '') {
+  url = smallLogo(String(url), cls);
   return `<img class="${cls}" src="${esc(url)}" alt="${esc(alt)}" loading="lazy" decoding="async" data-fallback="${esc(fallback)}">`;
 }
 /* A photo that fails to load is swapped for the next address in its fallback, or hidden. */
@@ -144,10 +147,14 @@ async function refreshLeague() {
       if (!goodLeague(d)) continue;
       LEAGUE = d;
       leagueByName = new Map(Object.entries(d.teams).flatMap(([code, t]) => t.players.map(p => [playerKey(p.name), { ...p, team: code }])));
-      leagueDown = false; return;
+      leagueDown = false; movePlayers(); return;
     } catch {}
   }
   leagueDown = !LEAGUE;
+}
+/* ESPN keeps a traded player on his old team until he plays for the new one. The salary list moves him the same day. */
+function movePlayers() {
+  for (const p of typeof SAV === 'undefined' ? [] : SAV.currentData) { const now = leaguePlayer(p.name)?.team; if (now && now !== p.team) { p.was ||= p.team; p.team = now; } }
 }
 const leaguePlayer = name => leagueByName.get(playerKey(name));
 const bigPhoto = id => `/api/headshot?id=${id}`;

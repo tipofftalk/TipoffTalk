@@ -5,7 +5,8 @@
      { player: '1629060', from: 'DEN', to: 'TOR' }, { pick: 'TOR-2028-1-2', from: 'TOR', to: 'DEN' } ] })
    gives { verdict: 'works' | 'fails' | 'check', teams: { TOR: {...} } }. */
 
-const TRADE_DOLLARS = n => (n < 0 ? '-$' : '$') + (Math.abs(n) / 1e6).toFixed(Math.abs(n) < 1e6 ? 2 : 1) + 'M';
+/* Under a million reads better in full: $30,000, not $0.03M. */
+const TRADE_DOLLARS = n => (n < 0 ? '-$' : '$') + (Math.abs(n) < 999500 ? (Math.abs(n) < 1000 ? Math.round(Math.abs(n)) : Math.round(Math.abs(n) / 1000) * 1000).toLocaleString('en-US') : (Math.abs(n) / 1e6).toFixed(1) + 'M');
 const TRADE_DAY = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 function tradeShiftDate(date, { days = 0, months = 0 }) {
@@ -340,7 +341,7 @@ function checkTrade(league, trade) {
       } else if (!outSalary) {
         say(r.code, 'fail', `They're taking on ${money(counts)} without sending salary back, and they don't have the cap space or an exception big enough.`, 'CBA VII, 6(j)');
       } else if (over) {
-        say(r.code, 'fail', `They'd finish above the first apron (${money(rules.apron1)}), so they can't take back more than they send. They send ${money(outCounts)} and get ${money(counts)}.`, 'CBA VII, 2(e) row E', [money(counts - outCounts), 'more than they send out']);
+        say(r.code, 'fail', `They'd finish above the first apron (${money(rules.apron1)}), so they can't take back more than they send. ${money(outCounts) === money(counts) ? `They'd get ${money(counts - outCounts)} more than they send.` : `They send ${money(outCounts)} and get ${money(counts)}.`}`, 'CBA VII, 2(e) row E', [money(counts - outCounts), 'more than they send out']);
       } else {
         const limit = matchingLimit(outCounts, rules, { expanded: true });
         say(r.code, 'fail', counts > limit ? `Salaries don't match. For ${money(outCounts)} going out they can take back up to ${money(limit)}, and this is ${money(counts)}.` : `Salaries don't match. The players coming in don't fit any legal split of the ${money(outCounts)} going out.`, 'CBA VII, 6(j)(1)', counts > limit ? [money(counts - limit), 'too much coming back'] : null);

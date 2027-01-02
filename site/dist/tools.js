@@ -1,5 +1,6 @@
 /* Tools: playoff picture, award watch, rookies, free agents, picks, stat check, swaps, injuries, moves. */
 const TOOLS = [
+  ['ever', 'Has anyone ever?', 'Type a stat line, see everyone who has done it.'],
   ['rivals', 'Who owns who?', 'Any two teams, every game since 1993.'],
   ['vault', 'The Vault', 'Every 40-point night since 1993, and who has the most.'],
   ['onthisday', 'On this day', 'The biggest nights on any date. Try your birthday.'],
@@ -20,7 +21,7 @@ const statsOf = name => SAV.currentData.find(x => playerKey(x.name) === playerKe
 /* A ranked row with a player's photo. */
 /* While the player stats load, or when they can't. */
 const statsWait = text => (SAV.status === 'error' || (LEAGUE === null && SAV.currentData.length && Date.now() - PAGE_START > 30000) ? '<p class="say">Stats are down. ESPN\'s feed isn\'t answering.</p><p class="line"><button id="sav-retry">Try again</button></p>' : `<p class="wait">${esc(text)}</p>`), PAGE_START = Date.now();
-const manRow = ({ n, code, name, p, value, small, href, tag }) => `<li style="${teamStyle(code)}"><${href ? `a href="${href}"` : 'div'} class="rank-man">${n ? `<i>${n}</i>` : ''}${p ? cutout({ code, ...p }, { tile: true, w: 260 }) : `<img class="cutout" src="${esc(logo(code))}" alt="" loading="lazy" style="object-fit:contain">`}<b class="${/\S{10}/.test(name) ? 'long' : ''}">${esc(name)}<small>${p && !p.all ? hurtTag(name) : ''}${esc(small)}</small></b><span>${esc(value)}${tag ? `<small>${esc(tag)}</small>` : ''}</span></${href ? 'a' : 'div'}></li>`;
+const manRow = ({ n, code, name, p, value, small, href, tag, calm }) => `<li style="${teamStyle(code)}"><${href ? `a href="${href}"` : 'div'} class="rank-man">${n ? `<i>${n}</i>` : ''}${p ? cutout({ code, ...p }, { tile: true, w: 260 }) : `<img class="cutout" src="${esc(logo(code))}" alt="" loading="lazy" style="object-fit:contain">`}<b class="${/\S{10}/.test(name) ? 'long' : ''}">${esc(name)}<small>${p && !p.all && !calm ? hurtTag(name) : ''}${esc(small)}</small></b><span>${esc(value)}${tag ? `<small>${esc(tag)}</small>` : ''}</span></${href ? 'a' : 'div'}></li>`;
 /* Small links to related pages, at the bottom of a page. */
 const moreLinks = ids => `<section class="block"><p class="line more">${TOOLS.filter(t => ids.includes(t[0])).map(([id, t]) => `<a href="#${id}">${esc(t)}</a>`).join('')}</p></section>`;
 const toolLinks = list => `<ul class="tool-list">${list.map(([id, t, d], i) => `<li style="${teamStyle(['TOR', 'LAL', 'BOS', 'DEN', 'OKC', 'MIA', 'PHX', 'CHI', 'NY'][i % 9])}"><a href="#${id}"><h2 class="mid">${esc(t)}</h2><p>${esc(d)}</p></a></li>`).join('')}</ul>`;
@@ -220,8 +221,10 @@ function oneEach(list, names) {
   return kept;
 }
 const deals = () => oneEach(TOOL.moves || [], [...new Set([...Object.values(LEAGUE?.teams || {}).flatMap(t => t.players), ...SAV.currentData].map(p => plainName(p.name)))]);
+/* ESPN files these by calendar year, so without dates the page is empty every January. */
+const movesSpan = (now = Date.now()) => [now - 75 * 864e5, now + 864e5].map(t => localDate(new Date(t)).replaceAll('-', '')).join('-');
 async function loadMoves() {
-  try { TOOL.moves = tidyMoves((await fetchJSON(`${api}/transactions?limit=100`, FEED_OK.moves)).transactions); TOOL.movesError = false; } catch { TOOL.movesError = true; }
+  try { TOOL.moves = tidyMoves((await fetchJSON(`${api}/transactions?limit=100&dates=${movesSpan()}`, FEED_OK.moves)).transactions); TOOL.movesError = false; } catch { TOOL.movesError = true; }
   if (['moves', 'team'].includes(state.page)) render();
 }
 const moveLine = x => `<li style="${teamStyle(x.code)}">${img(logo(x.code), 'mark')}<p>${esc(plainMove(x.text, x.code))}</p><small>${esc(new Date(x.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}</small></li>`;

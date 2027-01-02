@@ -76,7 +76,7 @@ async function shareText(text, el, title) {
 function shareWho() {
   const g = PLAY.guess, all = playMen(), a = all.find(p => p.id === g.answer), box = ok => (ok ? '🟩' : '⬛');
   const lines = g.tries.map(id => all.find(p => p.id === id)).filter(Boolean).map(p => [p.team === a.team, teamData(p.team)?.[2] === teamData(a.team)[2], posGroup(p) === posGroup(a), p.age === a.age, p.ppg.toFixed(0) === a.ppg.toFixed(0)].map(box).join(''));
-  shareText(`TipoffTalk Who is that? ${g.round > 1 ? `Player ${g.round}` : shortDate(Date.now())} ${g.tries.includes(a.id) ? g.tries.length : 'X'}/6\n${lines.join('\n')}`, $('#who-say'));
+  shareText(`TipoffTalk Who is that? ${g.round > 1 ? `Player ${g.round}` : shortDate(Date.now())} ${g.tries.includes(a.id) ? g.tries.length : 'X'}/6\n${lines.join('\n')}\ntipofftalk.com/#play/who`, $('#who-say'));
 }
 
 /* Higher or lower */

@@ -42,7 +42,7 @@ test('the closing question states a fact and never calls a loser', () => {
 test('unfinished trades get nothing', () => { const { why, ask } = go([move('SAC', 'MIL', 'Domantas Sabonis')], about(stats)); assert.deepEqual(why, {}); assert.equal(ask, null); });
 
 for (const [code, wire, want] of [
-  ['DEN', 'Acquired G Kriss Dunn and Fs Rui Hachimura and Derrick Jones Jr. from the L.A. Clippers in exchange for Fs Aaron Gordon and Zeke Nnaji and draft consideration.', "The Nuggets got Kriss Dunn, Rui Hachimura and Derrick Jones Jr. from the Clippers. They sent Aaron Gordon and Zeke Nnaji, plus something in the draft that ESPN doesn't spell out."],
+  ['DEN', 'Acquired G Kris Dunn and Fs Rui Hachimura and Derrick Jones Jr. from the L.A. Clippers in exchange for Fs Aaron Gordon and Zeke Nnaji and draft consideration.', "The Nuggets got Kris Dunn, Rui Hachimura and Derrick Jones Jr. from the Clippers. They sent Aaron Gordon and Zeke Nnaji, plus something in the draft that ESPN doesn't spell out."],
   ['UTAH', 'Acquired SG Josh Green and cash considerations from Minnesota Timberwolves for Fs John Konchar and Cody Williams.', 'The Jazz got Josh Green and cash from the Timberwolves. They sent John Konchar and Cody Williams.'],
   ['SAC', 'Traded G Nique Clifford to the Oklahoma City Thunder.', 'The Kings sent Nique Clifford to the Thunder.'],
   ['IND', 'Signed G Blake Wesley to a rest-of-season contract.', 'The Pacers signed Blake Wesley for the rest of the season.'],

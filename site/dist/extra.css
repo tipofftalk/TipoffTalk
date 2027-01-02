@@ -44,7 +44,7 @@
 /* Ranked players */
 .ranks .rank-man { display: grid; grid-template-columns: 44px 84px 1fr auto; gap: 0 10px; align-items: end; padding: 0 12px 0 0; margin: 0 calc(var(--side) * -1) 5px; padding-inline: var(--side); background: linear-gradient(to right, var(--team), color-mix(in srgb, var(--team) 72%, #000)); min-height: 84px; overflow: hidden; }
 .ranks .rank-man:not(:has(> i)) { grid-template-columns: 84px 1fr auto; }
-.rank-man > i { align-self: center; color: var(--trim); } .rank-man .cutout { width: 84px; height: auto; align-self: end; }
+.rank-man > i { align-self: center; color: #fff; } .rank-man .cutout { width: 84px; height: auto; align-self: end; }
 .ranks .rank-man b { align-self: center; font-size: 30px; line-height: .88; overflow-wrap: anywhere; } .ranks .rank-man small { display: block; font: 14px/1.2 var(--tipoff-label); color: rgba(255, 255, 255, .82); text-transform: uppercase; margin-top: 5px; }
 .ranks .rank-man > span { align-self: center; text-align: right; font-size: 42px; }
 .block + .ranks:has(.rank-man) { margin-top: 24px; }
@@ -335,3 +335,22 @@ img[src*="/hou.png"]:not(.dim *) { filter: brightness(0) invert(1); }
 @media (min-width: 760px) { .pl-top { min-height: 560px; } .pl-top > .cutout { right: max(0px, calc(50vw - 700px)); bottom: 0; height: 500px; } .pl-top > .rise { background: linear-gradient(to top, var(--team), transparent 45%); } .pl-top .crest-in { width: 92px; height: 92px; } .pl-nums { gap: 48px; } .pl-nums .stats { gap: 36px; } .pl-nums .mega small, .pl-nums .stat small { font-size: 20px; } .pl-do { max-width: 1360px; margin-inline: auto; } .pick.pl-tabs { justify-content: flex-start; gap: 40px; } .pl-games a { grid-template-columns: 130px 1fr auto; } .pl-games b { font-size: 80px; } .pl-games span { font-size: 32px; } .pl-games em { font-size: 28px; } }
 /* Leveled up: the picked list is white and underlined, the others are grey. */
 .level-pick .pick { margin-top: 0; } .level-pick .pick a { color: #a6a6a6; text-decoration: none; } .level-pick .pick [aria-current] { color: #fff; border-color: var(--ink); }
+
+/* Spacing pass, January: one rhythm for the small stuff at the bottom of a page, and nothing on top of a logo */
+.nb { white-space: nowrap; }
+.block:has(> .more:only-child), .block:has(> details:first-child), .block:has(> .note:first-child) { padding-top: 30px; } .block:has(> .more:only-child) .line { margin-top: 0; } .block > details:first-child { margin-top: 0; }
+.tabs-big + .block:not(.tight) { padding-top: 34px; }
+.half { height: 224px; } .versus.big .half { height: 318px; }
+@media (min-width: 760px) { .half { height: 292px; } .versus.big .half { height: 470px; } .slide.star:not(.best):not(.team-hero) .copy { padding-top: 190px; } }
+.sav-searchbar + .say { margin-top: 20px; }
+.level-pick .pick + .pick { margin-top: 8px; } .level-pick .line { margin-top: 22px; }
+@media (max-width: 759px) { .slide.star.short { --photo: 74vw; min-height: 0; } .slide.star.short .mega b { font-size: 128px; } .slide.best .copy { padding-top: 150px; } .slide.best .mega { margin-bottom: 22px; } .slide.best .mega b { font-size: 138px; } .slide.best { --photo: 104vw; } .slide.best > .cutout { height: 88vw; } }
+@media (max-width: 759px) { .slide.star > .crest { max-height: 58px; } .slide.best .copy { padding-top: 172px; } .slide.best .mega { margin-bottom: 16px; } .slide.best .mega b { font-size: 124px; } .slide.star.short { --photo: 70vw; } }
+@media (min-width: 760px) { .slide.star:not(.best):not(.team-hero) .copy { padding-top: 236px; } }
+.stats.roomy { margin: 26px 0 30px; gap: 20px 34px; } .stats.roomy small { max-width: 11em; line-height: 1.15; }
+/* Making a graphic on a phone: the picture first, the choices behind one button. */
+@media (min-width: 760px) { #card-change { display: none; } }
+@media (max-width: 759px) {
+  #card-view:has(#card-change):not(.changing) #card-picks:has(.pick) { display: none; } #card-change { margin-left: 14px; }
+  .card-save :is(#card-roll, #video-make) { flex: 1 1 42%; padding-inline: 8px; font-size: 19px; } .card-save .note { font-size: 14px; }
+}

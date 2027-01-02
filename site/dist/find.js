@@ -34,6 +34,7 @@ const FIND_PAGES = [
   ['alltime', 'All-timers', 'all time, all timers, alltime, all time leaders, all time greats, greatest of all time, goat, legends, retired players, history'],
   ['savant', 'Savant', 'savant, stats, rankings, player rankings, player stats, leaders, leaderboard, percentiles, advanced stats, best players'],
   ['remember', 'Remember when', 'remember when, debate, settle a debate, memory, throwback, nostalgia, history, old games, that game when'],
+  ['ever', 'Has anyone ever?', 'has anyone ever, stat line, who else has done, ever done, triple double with, 50 point triple double, 30 20 10, only player ever, first player'],
   ['rivals', 'Who owns who?', 'who owns who, rivalry, rivalries, head to head, h2h, record against, all time record, daddy, team vs team, matchup history'],
   ['vault', 'The Vault', 'vault, records, most points in a game, biggest games ever, 40 point games, 50 point games, 60 points, most rebounds, most assists, history'],
   ['onthisday', 'On this day', 'on this day, this day in history, today in nba history, birthday, throwback, tbt, flashback'],
@@ -168,17 +169,26 @@ function findVersus(q) {
   const both = x => findWho(x, ['team', 'player']).filter(e => !e.bench), [l, r] = [both(m[1]), m[4] ? both(m[4]) : []], men = x => x.filter(e => e.kind === 'player');
   if (!l.length || (m[2] === 'or' && !asked && !r.length)) return null;
   if (l[0].kind === 'team' && (r[0]?.kind === 'team' || !men(l).length)) {
-    const codes = [l[0].code, r[0]?.code].filter(Boolean), game = codes.length > 1 && state.today?.find(g => codes.every(c => sides(g).some(s => s.code === c)));
-    return [...(game ? [{ href: '#game/' + game.id, pic: logo(codes[0]), pic2: logo(codes[1]), name: codes.map(teamShort).join(' vs '), small: 'Today' }] : []), ...codes.map(c => ({ href: `#team/${c}/season`, pic: logo(c), name: teamData(c)[1], small: 'Season' }))];
+    const codes = [l[0].code, r[0]?.kind === 'team' ? r[0].code : ''].filter(Boolean), game = codes.length > 1 && state.today?.find(g => codes.every(c => sides(g).some(s => s.code === c)));
+    return [...(game ? [{ href: '#game/' + game.id, pic: logo(codes[0]), pic2: logo(codes[1]), name: codes.map(teamShort).join(' vs '), small: 'Today' }] : []), ...(codes.length > 1 && codes[0] !== codes[1] ? [{ href: `#rivals/${codes.join('/')}`, pic: logo(codes[0]), pic2: logo(codes[1]), name: codes.map(teamShort).join(' vs '), small: 'All time' }] : []), ...codes.map(c => ({ href: `#team/${c}/season`, pic: logo(c), name: teamData(c)[1], small: 'Season' }))];
   }
   const [a, b] = [men(l), men(r)], age = end ? '/age/' + end[2] : '', pair = (x, y) => ({ href: `#versus/${x.id}-${y.id}${age}`, pic: playerPic(x), pic2: playerPic(y), name: `${x.name} vs ${y.name}`, small: '' });
   if (!a.length) return null;
   if (!b.length) return a.slice(0, 3).map(x => ({ href: '#versus/' + x.id, pic: playerPic(x), name: `${x.name} vs`, small: 'Pick someone' }));
   return [pair(a[0], b[0]), ...b.slice(1, 3).filter(y => y.rank <= 2).map(y => pair(a[0], y)), ...a.slice(1, 2).filter(x => x.rank <= 2).map(x => pair(x, b[0])), asResult(a[0]), asResult(b[0])];
 }
+/* "celtics raptors": two teams and nothing else. */
+function findTwoTeams(q) {
+  const w = q.split(' '), team = l => (bare(l.join(' ')) ? findNamed(l.join(' '), ['team']).find(e => e.rank <= 1.5) : null);
+  if (w.length < 2 || w.length > 6 || findNamed(q)[0]?.rank < 4) return null;
+  for (let i = 1; i < w.length; i++) if (team(w.slice(0, i)) && team(w.slice(i))) return findVersus(`${w.slice(0, i).join(' ')} vs ${w.slice(i).join(' ')}`);
+  return null;
+}
+const LAST_NIGHT = /\b(last night|yesterday)\b/;
 function findResults(typed) {
   const q = findText(typed); if (!q) return { list: [] };
-  const two = findVersus(q); if (two?.length) return { list: two };
+  if (LAST_NIGHT.test(q) && !bare(q.replace(LAST_NIGHT, ' ').replace(/\b(points|scored?|scores|scorers?|scoring|won|win|games?|results?|went|off|dropped|box)\b/g, ' '))) return { list: [{ href: '#scores/' + gameDay(new Date(Date.now() - 864e5)), name: 'Last night', small: 'Scores' }] };
+  const two = findVersus(q) || findTwoTeams(q); if (two?.length) return { list: two };
   const plain = findNamed(q.replace(/^(the|nba) (?=.)/, '')), out = [];
   if (!plain.length || plain[0].rank > 1.5) {
     const stat = FIND_RANKS.find(r => r[2].test(q));

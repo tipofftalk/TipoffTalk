@@ -18,4 +18,4 @@ const candidateWhy = name => {
   return spot && (spot <= 10 || !year) ? `No. ${spot} on the MVP Ladder` : year ? `All-NBA in ${year}` : '';
 };
 /* What the graphic can say. left: rows still alive, fewest misses first. */
-const awardHeads = left => { const [a, b] = left; return a && b && a.spare < b.spare ? [a.spare === 0 && `${callName(a.p)} can't miss another game`, a.spare === 1 && `One more miss, then ${callName(a.p)} is done`, a.spare > 1 && `${callName(a.p)} can miss ${a.spare} more`].filter(Boolean) : []; };
+const awardHeads = left => { const [a, b] = left; return a && b && a.spare < b.spare ? [a.spare === 0 && `${callName(a.p)} can't miss another game`, a.spare === 1 && `${callName(a.p)} has 1 miss left`, a.spare > 1 && `${callName(a.p)} can miss ${a.spare} more`].filter(Boolean) : []; };

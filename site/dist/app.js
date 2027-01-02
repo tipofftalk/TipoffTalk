@@ -92,7 +92,7 @@ const phase = g => { const t = (g.competitions?.[0]?.status || g.status)?.type |
 function gameLabel(g) {
   const type = (g.competitions?.[0]?.status || g.status)?.type || {};
   if (phase(g) === 'pre') return /postponed|canceled/i.test(type.description || '') ? type.description : g.timeValid === false ? 'Time TBD' : tipTime(g.date);
-  return phase(g) === 'in' ? `Live · ${type.shortDetail}` : type.shortDetail || 'Final';
+  return phase(g) === 'in' ? `Live · ${String(type.shortDetail || '').split(' - ').reverse().join(' ')}` : type.shortDetail || 'Final';
 }
 function versus(g, big) {
   const pre = phase(g) === 'pre';
@@ -111,7 +111,7 @@ function slimGame(g) {
   const pre = phase(g) === 'pre', open = pre && canPick(g), mine = PLAY.picks[g.id]?.pick;
   const side = s => `${img(logo(s.code), 'by')}<b>${esc(teamShort(s.code))}<small>${pre ? esc(s.record || '') : ''}</small></b>${pre ? '' : `<strong>${esc(s.score)}</strong>`}`;
   const look = s => `style="${teamStyle(s.code)}" class="${(mine && pre && mine !== s.code) || (phase(g) === 'post' && !s.won) ? 'dim' : ''}"`;
-  return `<li class="slim ${pre ? '' : 'on'}">${sides(g).map(s => (open ? `<button ${look(s)} data-game="${esc(g.id)}" data-side="${s.code}" aria-pressed="${mine === s.code}" aria-label="${esc(teamNick(s.code))} win">${side(s)}</button>` : `<a ${look(s)} href="#game/${esc(g.id)}">${side(s)}</a>`)).join('')}<a class="when ${phase(g) === 'in' ? 'live' : ''}" href="#game/${esc(g.id)}" aria-label="${esc(gameLabel(g))}. Open ${esc(sides(g).map(s => teamNick(s.code)).join(' at '))}">${esc(phase(g) === 'in' ? gameLabel(g).replace(/^Live · /, '').split(' - ').reverse().join(' ') : gameLabel(g))}</a></li>`;
+  return `<li class="slim ${pre ? '' : 'on'}">${sides(g).map(s => (open ? `<button ${look(s)} data-game="${esc(g.id)}" data-side="${s.code}" aria-pressed="${mine === s.code}" aria-label="${esc(teamNick(s.code))} win">${side(s)}</button>` : `<a ${look(s)} href="#game/${esc(g.id)}">${side(s)}</a>`)).join('')}<a class="when ${phase(g) === 'in' ? 'live' : ''}" href="#game/${esc(g.id)}" aria-label="${esc(gameLabel(g))}. Open ${esc(sides(g).map(s => teamNick(s.code)).join(' at '))}">${esc(phase(g) === 'in' ? gameLabel(g).replace(/^Live · /, '') : gameLabel(g))}</a></li>`;
 }
 function tonight() {
   if (!state.today) return `<section class="block" id="tonight"><p class="wait">Loading tonight's games</p></section>`;
@@ -120,7 +120,7 @@ function tonight() {
   return `<section class="block tonight" id="tonight"><header>${headline(games.every(g => phase(g) === 'post') ? 'Final' : 'Tonight', { lines: 1, max: 150 })}<p>${open ? 'Tap who wins' : r.w + r.l ? `Your calls: ${r.w}-${r.l}` : ''}</p></header><ol class="slims">${games.map(slimGame).join('')}</ol>${state.todayError ? staleNote(state.todayAt) : ''}${called ? `<p class="line"><a href="#play/picks">You called ${called} of ${games.length}${r.w + r.l ? `. You're ${r.w}-${r.l}` : ''}</a></p>` : ''}</section>`;
 }
 /* Straight to the graphics people make most. */
-const makeSomething = () => `<section class="block">${headline('Make something', { lines: 2, max: 150 })}<ul class="makes"><li><a href="#remember"><b>Remember when</b><small>Type a memory, get the real numbers</small></a></li><li><a href="#onthisday"><b>On this day</b><small>30 years of huge nights, any date</small></a></li><li><a href="#rivals"><b>Who owns who?</b><small>Any two teams since 1993</small></a></li><li><a href="#vault"><b>The Vault</b><small>The biggest games since 1993</small></a></li><li><a href="#levelup"><b>Who leveled up</b><small>Every month's risers, as a full carousel</small></a></li><li><button id="make-last5"><b>His last 5</b><small>Pick a player</small></button></li><li><a href="#pickgames"><b>His biggest games</b><small>Any player, any year, playoffs too</small></a></li><li><a href="#versus"><b>Player vs player</b><small>Any two, any era, any age</small></a></li><li><a href="#trade"><b>A trade</b><small>Type a name. We check the rules.</small></a></li><li><a href="#board"><b>The Board</b><small>Live streaks and who's about to pass who</small></a></li></ul></section>`;
+const makeSomething = () => `<section class="block">${headline('Make something', { lines: 2, max: 150 })}<ul class="makes"><li><a href="#remember"><b>Remember when</b><small>Type a memory, get the real numbers</small></a></li><li><a href="#ever"><b>Has anyone ever?</b><small>Type a stat line, see who's done it</small></a></li><li><a href="#onthisday"><b>On this day</b><small>30 years of huge nights, any date</small></a></li><li><a href="#rivals"><b>Who owns who?</b><small>Any two teams since 1993</small></a></li><li><a href="#vault"><b>The Vault</b><small>The biggest games since 1993</small></a></li><li><a href="#levelup"><b>Who leveled up</b><small>Every month's risers, as a full carousel</small></a></li><li><button id="make-last5"><b>His last 5</b><small>Pick a player</small></button></li><li><a href="#pickgames"><b>His biggest games</b><small>Any player, any year, playoffs too</small></a></li><li><a href="#versus"><b>Player vs player</b><small>Any two, any era, any age</small></a></li><li><a href="#trade"><b>A trade</b><small>Type a name. We check the rules.</small></a></li><li><a href="#board"><b>The Board</b><small>Live streaks and who's about to pass who</small></a></li></ul></section>`;
 const lastFiveRows = q => (q ? findPeople(q, SAV.currentData) : [...SAV.currentData].filter(p => p.gp >= 5).sort((a, b) => b.ppg - a.ppg)).slice(0, 8).map(p => `<button class="search-item" data-last5="${esc(p.id)}">${p.head ? img(tilePhoto(p.head, 200), '', '') : ''}${esc(p.name)}<small>${esc(p.team)}</small></button>`).join('') || '<p class="wait">Nobody by that name this season.</p>';
 function lastFivePick() { dialog('Whose last 5?', `<input id="last5-search" class="find" type="search" autocomplete="off" placeholder="Player" aria-label="Find a player"><div id="last5-results">${lastFiveRows('')}</div>`); $('#last5-search').focus(); }
 /* One player, one huge number */
@@ -130,11 +130,13 @@ function statSlide(p, { kicker, href = `#savant/${p.id}`, tag = 'h2', make = ['f
 <div class="mega"><b>${savFmt(p.ppg)}</b><small>Points<br>a game</small></div><div class="stats">${bigStat(savFmt(p.rpg), 'Rebounds')}${bigStat(savFmt(p.apg), 'Assists')}${Number.isFinite(p.ts) || !p.all ? bigStat(savFmt(p.ts, true), 'True shooting') : bigStat(savFmt(p.fgPct, true), 'Field goals')}</div>${make ? `<p class="line">${makeButton(...make)}${more}${more ? shareButton() : ''}</p>` : ''}</div></section>`;
 }
 
+/* On a phone the name and the number both fit on the first screen. */
+const heroMax = () => (innerWidth < 760 ? 116 : 170);
 function bestSlide() {
   const p = state.best;
   if (!p) return '';
   const s = sides(p.game), me = s.find(x => x.code === p.team), them = s.find(x => x.code !== p.team);
-  return `<section class="slide star best" style="${teamStyle(p.team)}">${img(logo(p.team), 'crest')}${cutout(p)}<i class="rise"></i><div class="copy"><p class="kicker">Best of ${esc(dayName(p.day))} night</p><a href="#game/${esc(p.game.id)}"><div class="mega"><b>${p.pts}</b><small>Points ${me.home ? 'vs' : 'at'}<br>${esc(teamShort(them.code))}</small></div>${headline(esc(p.name), { lines: 2, max: 124 })}</a><p class="line">${makeButton('receipt', { id: p.game.id, who: p.id }, 'Make this a graphic')}</p></div></section>`;
+  return `<section class="slide star best" style="${teamStyle(p.team)}">${img(logo(p.team), 'crest')}${cutout(p)}<i class="rise"></i><div class="copy"><p class="kicker">Best of ${esc(dayName(p.day))} night</p><a href="#game/${esc(p.game.id)}"><div class="mega"><b>${p.pts}</b><small>Points ${me.home ? 'vs' : 'at'}<br>${esc(teamShort(them.code))}</small></div>${headline(esc(p.name), { lines: 2, max: heroMax() })}</a><p class="line">${makeButton('receipt', { id: p.game.id, who: p.id }, 'Make this a graphic')}</p></div></section>`;
 }
 const teamPanel = t => `<a class="team-panel" href="#team/${t[0]}" style="${teamStyle(t[0])}">${img(logo(t[0]), 'mark')}<b>${esc(teamShort(t[0]))}</b><small>${esc(state.standings?.[t[0]]?.overall || '')}</small></a>`;
 
@@ -237,7 +239,7 @@ function holdFocus() {
   const same = el.id ? '#' + CSS.escape(el.id) : el.tagName + [...el.attributes].filter(a => a.name === 'href' || a.name.startsWith('data-')).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
   return same === el.tagName ? null : () => $('#main').querySelector(same)?.focus({ preventScroll: true });
 }
-const PAGE_NAMES = { rivals: 'Who owns who?', vault: 'The Vault', onthisday: 'On this day', levelup: 'Leveled up', remember: 'Remember when', board: 'The Board', desk: 'The Desk', trade: 'Trade machine', news: 'NBA news', rookies: 'Rookie race', awards: '65-game watch', playoffs: 'Playoff picture', freeagents: 'Free agents', check: 'Stat check', swaps: 'Whose money matches', moves: 'Latest trades', injuries: "Who's out", tools: 'More', pickgames: 'Pick his games' };
+const PAGE_NAMES = { ever: 'Has anyone ever?', rivals: 'Who owns who?', vault: 'The Vault', onthisday: 'On this day', levelup: 'Leveled up', remember: 'Remember when', board: 'The Board', desk: 'The Desk', trade: 'Trade machine', news: 'NBA news', rookies: 'Rookie race', awards: '65-game watch', playoffs: 'Playoff picture', freeagents: 'Free agents', check: 'Stat check', swaps: 'Whose money matches', moves: 'Latest trades', injuries: "Who's out", tools: 'More', pickgames: 'Pick his games' };
 function setTitle() {
   const all = SAV.year === 'all', two = [SAV.player, SAV.opponent].map(id => savPlayer(id)?.name);
   let name = PAGE_NAMES[state.page] || state.page[0].toUpperCase() + state.page.slice(1);
@@ -250,9 +252,9 @@ function setTitle() {
 }
 
 /* Which menu item lights up for pages that aren't in the menu. */
-const NAV_HOME = { rivals: '#teams', vault: '#savant', onthisday: '#savant', levelup: '#savant', board: '#savant', playoffs: '#standings', swaps: '#trade', freeagents: '#trade', moves: '#trade', versus: '#savant', pickgames: '#savant', remember: '#savant', rookies: '#savant', awards: '#savant', injuries: '#savant', check: '#savant' };
+const NAV_HOME = { ever: '#savant', rivals: '#teams', vault: '#savant', onthisday: '#savant', levelup: '#savant', board: '#savant', playoffs: '#standings', swaps: '#trade', freeagents: '#trade', moves: '#trade', versus: '#savant', pickgames: '#savant', remember: '#savant', rookies: '#savant', awards: '#savant', injuries: '#savant', check: '#savant' };
 /* Showing pages. The address after # says which page, e.g. #team/TOR */
-const pages = { home, scores: scorePage, game: () => gamePage(), news: newsPage, savant: () => savantPage(), standings: standingsPage, teams: teamsPage, team: () => teamPage(), trade: () => tradePage(), saved: savedPage, rookies: () => rookiesPage(), awards: () => awardsPage(), playoffs: () => playoffsPage(), freeagents: () => freeAgentsPage(), check: () => checkPage(), swaps: () => swapsPage(), moves: () => movesPage(), injuries: () => injuriesPage(), play: () => playPage(), desk: () => deskPage(), board: () => boardPage(), versus: () => versusPage(), pickgames: () => gamesPage(), remember: () => rememberPage(), levelup: () => levelPage(), vault: () => vaultPage(), onthisday: () => dayPage(), rivals: () => rivalsPage() };
+const pages = { ever: () => everPage(), home, scores: scorePage, game: () => gamePage(), news: newsPage, savant: () => savantPage(), standings: standingsPage, teams: teamsPage, team: () => teamPage(), trade: () => tradePage(), saved: savedPage, rookies: () => rookiesPage(), awards: () => awardsPage(), playoffs: () => playoffsPage(), freeagents: () => freeAgentsPage(), check: () => checkPage(), swaps: () => swapsPage(), moves: () => movesPage(), injuries: () => injuriesPage(), play: () => playPage(), desk: () => deskPage(), board: () => boardPage(), versus: () => versusPage(), pickgames: () => gamesPage(), remember: () => rememberPage(), levelup: () => levelPage(), vault: () => vaultPage(), onthisday: () => dayPage(), rivals: () => rivalsPage() };
 function render() {
   const typing = document.activeElement?.closest('#main') && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'date' ? { id: document.activeElement.id, value: document.activeElement.value } : null;
   const held = holdFocus(), main = $('#main'), rows = Object.fromEntries($$('[data-keep]').map(el => [el.dataset.keep, el.scrollLeft]));
@@ -268,7 +270,7 @@ function render() {
 }
 function swap(id, html) { const el = document.getElementById(id); if (el) { el.outerHTML = html; fitHeadlines(); } }
 function route() {
-  let address = ''; try { address = decodeURIComponent(location.hash.slice(1)); } catch {}
+  let address = ''; try { address = decodeURIComponent(location.hash.slice(1)).replace(/[?&](fbclid|igsh|igshid|utm_\w+)=.*$/, ''); } catch {}
   const [asked, ...rest] = address.split('/'), page = asked === 'alltime' ? 'savant' : asked;
   const next = Object.hasOwn(pages, page) ? page : page === 'picks' ? 'teams' : 'home', tabbed = ['team', 'savant'].includes(next), tab = tabbed ? rest[1] || '' : '', arg = tabbed ? rest[0] || '' : rest.join('/');
   const changed = !routed || next !== state.page || arg !== state.arg || (next === 'savant' && (asked === 'alltime') !== (SAV.year === 'all'));

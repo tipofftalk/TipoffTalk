@@ -21,6 +21,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { answer as everAnswer, askFrom } from '../server/ever.mjs';
 import { EXAMPLES, SCENES, feedAnswer, feedName, instagram, league, months, recent, save } from './check-site-feeds.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), PHONE = { width: 390, height: 844 }, TABS = 3;
@@ -79,6 +80,7 @@ async function answer(route, scene) {
   if (u.pathname === '/api/instagram') { const d = instagram(scene); return d ? json(d) : json({ error: 'off' }, 503); }
   if (u.pathname === '/api/months') return json(months());
   if (u.pathname === '/api/recent') return json(recent());
+  if (u.pathname === '/api/ever') return json(JSON.stringify(everAnswer(askFrom(u.searchParams))));
   if (u.pathname === '/api/spots') return json({ spots: {} });
   if (u.pathname === '/api/portal') return json({ ready: false, role: 'out' });
   if (r.resourceType() === 'image' || u.pathname === '/api/headshot' || /\.(png|jpe?g|webp|svg)$|combiner/.test(u.pathname)) return route.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: /teamlogos/.test(url) ? PHOTO(500, 500) : PHOTO(1040, 760) });

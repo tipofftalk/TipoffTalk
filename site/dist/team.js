@@ -40,6 +40,12 @@ function capPosition(t, rules) {
   if (t.capRoom > 0) return ['Cap space', `${millions(t.capRoom)} of room.`];
   return ['Under the tax', `${millions(rules.tax - t.tax)} below the line.`];
 }
+/* What they can still do about it: room under a hard cap, and the biggest trade exception they haven't used. */
+function moneyRoom(t, rules, today = gameDay()) {
+  const cap = t.hardCap ? (t.hardCap === 1 ? rules.apron1 : rules.apron2) - t.apron : 0, big = (t.tpes || []).filter(x => x.expires >= today).sort((a, b) => b.amount - a.amount)[0];
+  const cells = [cap > 0 ? bigStat(TRADE_DOLLARS(cap), 'Left before the hard cap') : '', big ? bigStat(TRADE_DOLLARS(big.amount), `Biggest trade exception, gone ${dayName(big.expires, { month: 'short', day: 'numeric' })}`) : ''].join('');
+  return cells ? `<div class="stats roomy">${cells}</div>` : '';
+}
 const pickLabel = (code, p) => `${p.year} ${p.round === 1 ? '1st' : '2nd'}${pickTag(p, code)}`;
 
 function moneySection(code) {
@@ -48,7 +54,7 @@ function moneySection(code) {
   const [title, text] = capPosition(t, rules), list = t.players.filter(p => !p.twoWay && p.salary).sort((a, b) => b.salary - a.salary), top = list[0].salary, blank = t.players.filter(p => !p.twoWay && !p.salary).map(p => p.name);
   const option = p => ({ player: 'player option', team: 'team option', mutual: 'mutual option' }[p.options[1]]);
   return `<section class="block money">${headline(title, { lines: 2, max: 200 })}<p class="say">${esc(text)}${t.hardCap ? ` Hard capped at ${millions(t.hardCap === 1 ? rules.apron1 : rules.apron2)} this season.` : ''}</p>
-<div class="mega"><b>${millions(t.tax)}</b><small>Payroll<br>${esc(rules.season)}</small></div>
+<div class="mega"><b>${millions(t.tax)}</b><small>Payroll<br>${esc(rules.season)}</small></div>${moneyRoom(t, rules)}
 <ul class="bars">${list.map(p => `<li style="--w:${(p.salary / top * 100).toFixed(1)}%"><b>${esc(p.name)}</b><span>${millions(p.salary)}</span><small>${esc(p.years[1] ? `Next season ${millions(p.years[1])}${option(p) ? `, ${option(p)}` : ''}` : 'Contract ends this summer')}</small></li>`).join('')}</ul>${blank.length ? `<p class="say">${esc(noSalaryLine(blank))}</p>` : ''}
 <p class="line">${makeButton('payroll', { code })}<a href="#trade/${code}">Trade with the ${esc(teamNick(code))}</a></p>
 ${jjNote()}</section>`;
@@ -105,7 +111,7 @@ ${deal.length ? `<section class="block"><h2 class="mid">Latest moves</h2><ul cla
 function howGood(s, signed) {
   const d = Number(s?.differential), ten = s?.['Last Ten Games']; if (!s || !Number.isFinite(d) || !ten) return '';
   const run = /^([WL])(\d+)$/.exec(s.streak || ''), streak = run && Number(run[2]) > 1 ? ` ${run[1] === 'W' ? 'Won' : 'Lost'} ${run[2]} straight.` : '';
-  return `<section class="block tight"><p class="say big">${Math.abs(d) < .05 ? 'Dead even with the teams they play.' : `${d > 0 ? 'Outscoring' : 'Getting outscored by'} teams by ${Math.abs(d).toFixed(1)} a game.`.replace('outscored by teams', 'outscored')} ${esc(ten)} in their last 10.${streak}</p></section>`;
+  return `<section class="block tight"><p class="say big">${Math.abs(d) < .05 ? 'Dead even with the teams they play.' : `${d > 0 ? 'Outscoring' : 'Getting outscored by'} teams by ${Math.abs(d).toFixed(1)} a game.`.replace('outscored by teams', 'outscored')} <span class="nb">${esc(ten)}</span> in their last 10.${streak}</p></section>`;
 }
 
 /* Partners' spots, switched on and off in the portal at /partners. Each phone counts once a day: one "seen" and one tap.

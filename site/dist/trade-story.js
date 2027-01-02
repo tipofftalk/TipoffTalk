@@ -214,6 +214,6 @@ function plainSentence(s, code) {
 }
 /* Whole entry or nothing: half plain, half wire would read worse than either. */
 function plainMove(text, code) {
-  const parts = String(text || '').split(/(?<=[a-z)]\.)\s+(?=[A-Z][a-z]+(?:ed|-signed)\b)/).map(s => (teamData(code) ? plainSentence(s, code) : ''));
+  const parts = String(text || '').replace(/\bKriss Dunn\b/g, 'Kris Dunn').split(/(?<=[a-z)]\.)\s+(?=[A-Z][a-z]+(?:ed|-signed)\b)/).map(s => (teamData(code) ? plainSentence(s, code) : ''));
   return parts.length && parts.every(Boolean) ? parts.map((s, i) => (i ? s.replace(new RegExp(`^The ${teamNick(code)}`), 'They') : s)).join(' ') : String(text || '');
 }

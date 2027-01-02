@@ -25,10 +25,10 @@ function rivalry(code, foe, games = rivalGames(code, foe)) {
   const series = [...new Set(post.map(g => g.year))].map(year => { const l = post.filter(g => g.year === year), [w, x] = tally(l); return { year, round: l[0].round, w, l: x, half: !!HALF_SERIES[year + [code, foe].sort().join('-')] }; }).reverse();
   return { games, all: tally(games), post: tally(post), ten: tally(games.slice(-10)), home: tally(games.filter(g => g.home && !g.neutral)), road: tally(games.filter(g => !g.home && !g.neutral)), run: run && { n: run, won: last.won }, best: best(true), worst: best(false), series, half: series.some(s => s.half) };
 }
-/* One line on who has the upper hand. "Own" needs 60% of at least 30 games. */
-function rivalCall(a, b, [w, l]) {
+/* One line on who has the upper hand. "Own" needs 60% of at least 30 games, and at least half of the last 10. */
+function rivalCall(a, b, [w, l], ten) {
   const n = w + l, top = w >= l ? a : b, share = Math.max(w, l) / (n || 1);
-  return !n ? '' : w === l ? 'Dead even' : n >= 30 && share >= .6 ? `The ${teamNick(top)} own the ${teamNick(top === a ? b : a)}` : `${teamNick(top)} lead ${Math.max(w, l)}-${Math.min(w, l)}`;
+  return !n ? '' : w === l ? 'Dead even' : n >= 30 && share >= .6 && (!ten || ten[w >= l ? 0 : 1] >= 5) ? `The ${teamNick(top)} own the ${teamNick(top === a ? b : a)}` : `${teamNick(top)} lead ${Math.max(w, l)}-${Math.min(w, l)}`;
 }
 /* Everyone they've played, worst record first. */
 const rivalTable = code => Object.keys(RIVAL.files[code]?.foes || {}).filter(teamData).map(foe => { const all = tally(rivalGames(code, foe)); return { foe, all, share: all[0] / (all[0] + all[1]) }; }).sort((x, y) => x.share - y.share || y.all[1] - x.all[1]);
@@ -49,7 +49,7 @@ function rivalsPage() {
 }
 function rivalTeam(a) {
   const table = rivalTable(a), top = table[0], men = rivalMen(a), nick = teamNick(a), lost = top.share < .5;
-  return `<section class="slide star" style="${teamStyle(top.foe)}">${img(logo(top.foe), 'cutout club')}<i class="rise"></i><div class="copy"><p class="kicker">Who owns the ${esc(nick)}?</p><a href="#rivals/${a}/${top.foe}">${headline(lost ? esc(teamNick(top.foe)) : 'Nobody', { lines: 1, max: 180, tag: 'h1' })}</a><div class="mega"><b>${top.all[1]}-${top.all[0]}</b><small>${lost ? 'since<br>1993' : `closest: the<br>${esc(teamNick(top.foe))}`}</small></div></div></section>
+  return `<section class="slide star short owner" style="${teamStyle(top.foe)}">${img(logo(top.foe), 'cutout club')}<i class="rise"></i><div class="copy"><p class="kicker">Who owns the ${esc(nick)}?</p><a href="#rivals/${a}/${top.foe}">${headline(lost ? esc(teamNick(top.foe)) : 'Nobody', { lines: 1, max: 180, tag: 'h1' })}</a><div class="mega"><b>${top.all[1]}-${top.all[0]}</b><small>${lost ? 'since<br>1993' : `closest: the<br>${esc(teamNick(top.foe))}`}</small></div></div></section>
 ${rivalPick(a, '')}<div class="block"><p class="line">${makeButton('owns', { code: a }, 'Make this a graphic')}</p></div>
 ${men.length ? `<section class="block"><h2 class="mid">Who cooks them</h2><p class="say">Most 40-point games against the ${esc(nick)}.</p></section><ol class="rem-men">${men.slice(0, 5).map(x => { const m = vaultMan(x.best); return `<li class="rem-man night" style="${teamStyle(m.team)}">${vaultPic(m)}<div><b>${esc(x.name)}</b><small>Best: ${x.best.pts}, ${esc(gamesDay(x.best.date, true))}</small></div><strong>${x.n}<small>${x.n === 1 ? 'game' : 'games'}</small></strong><button data-make="night" data-args="${esc(JSON.stringify({ id: x.best.id, who: x.who }))}" aria-label="Make a graphic of ${esc(x.name)}'s best night against them"></button></li>`; }).join('')}</ol><div class="block"><p class="line">${makeButton('cooks', { code: a }, 'Make a top 8 graphic')}</p></div>` : ''}
 <section class="block"><h2 class="mid">The ${esc(nick)} against everybody</h2><p class="say">Worst record first. Tap a team for the whole story.</p></section><ol class="rival-list">${table.map(x => `<li><a href="#rivals/${a}/${x.foe}" style="${teamStyle(x.foe)}">${img(logo(x.foe), '', '')}<b>${esc(teamShort(x.foe))}</b><strong class="${x.share < .45 ? 'less' : x.share > .55 ? 'more' : ''}">${x.all[0]}-${x.all[1]}</strong></a></li>`).join('')}</ol><div class="block">${rivalNote(a)}</div>`;
@@ -59,7 +59,7 @@ function rivalRows(a, b, r) {
   return [['Wins', ...r.all], r.post[0] + r.post[1] && !r.half ? ['Playoff wins', ...r.post] : null, ['Last 10', ...r.ten], ['Home wins', r.home[0], r.road[1]], ['Road wins', r.road[0], r.home[1]], ['Biggest win by', by(r.best), by(r.worst)], ['Most points', most('us'), most('them')]].filter(Boolean);
 }
 function rivalPair(a, b) {
-  const r = rivalry(a, b), nickA = teamNick(a), nickB = teamNick(b), run = r.run, call = rivalCall(a, b, r.all), when = g => esc(gamesDay(isoDay(g.day), true)), next = (TEAM_PAGES[a]?.games || []).find(g => phase(g) === 'pre' && sides(g).some(s => s.code === b)), nights = (VAULT.rows || []).filter(x => (x.team === a && x.opponent === b) || (x.team === b && x.opponent === a)).sort((x, y) => nightSize(y) - nightSize(x)), seen = new Set(), men = nights.filter(x => !seen.has(x.who) && seen.add(x.who)).slice(0, 5);
+  const r = rivalry(a, b), nickA = teamNick(a), nickB = teamNick(b), run = r.run, call = rivalCall(a, b, r.all, r.ten), when = g => esc(gamesDay(isoDay(g.day), true)), next = (TEAM_PAGES[a]?.games || []).find(g => phase(g) === 'pre' && sides(g).some(s => s.code === b)), nights = (VAULT.rows || []).filter(x => (x.team === a && x.opponent === b) || (x.team === b && x.opponent === a)).sort((x, y) => nightSize(y) - nightSize(x)), seen = new Set(), men = nights.filter(x => !seen.has(x.who) && seen.add(x.who)).slice(0, 5);
   const half = (c, n, more) => `<a href="#team/${c}" style="${teamStyle(c)}">${img(logo(c), '', teamShort(c))}<b class="${more ? '' : 'dim'}">${n}</b><small>${esc(teamNick(c))}</small></a>`;
   return `<section class="block first rival-top"><div class="rival-two">${half(a, r.all[0], r.all[0] >= r.all[1])}${half(b, r.all[1], r.all[1] >= r.all[0])}</div>${headline(esc(call), { lines: / own /.test(call) ? 2 : 1, max: 150, tag: 'h1' })}<p class="tell">${run.n > 1 ? `The ${esc(run.won ? nickA : nickB)} have won ${run.n} straight.` : `The ${esc(run.won ? nickA : nickB)} won the last one, ${Math.max(r.games.at(-1).us, r.games.at(-1).them)}-${Math.min(r.games.at(-1).us, r.games.at(-1).them)}.`}${next ? ` Next: ${esc(gameDate(next.date, { weekday: 'long', month: 'long', day: 'numeric' }))}.` : ''}</p><p class="line">${makeButton('rivals', { a, b }, 'Make this a graphic')}</p></section>${rivalPick(a, b)}
 <section class="block"><table class="duel"><thead><tr><th>${esc(nickA)}</th><th></th><th>${esc(nickB)}</th></tr></thead><tbody>${rivalRows(a, b, r).map(([l, x, y]) => `<tr><td class="${+x > +y ? 'more' : +x < +y ? 'less' : ''}">${x}</td><th>${esc(l)}</th><td class="${+y > +x ? 'more' : +y < +x ? 'less' : ''}">${y}</td></tr>`).join('')}</tbody></table></section>
@@ -81,12 +81,12 @@ if (typeof GRAPHICS !== 'undefined') {
   const open = async code => { await Promise.all([loadRival(code), loadVault()]); if (!RIVAL.files[code]) throw new Error("Their games didn't load. Try again."); };
   const span = 'Since the 1993-94 season';
   GRAPHICS.rivals = async a => {
-    await open(a.a); const r = rivalry(a.a, a.b), call = rivalCall(a.a, a.b, r.all), run = r.run.n > 2 ? `${teamNick(r.run.won ? a.a : a.b)} have won ${r.run.n} straight` : '', h = pickHead(a, [call, run].filter(Boolean), call), side = c => ({ crest: true, name: teamNick(c), team: c });
+    await open(a.a); const r = rivalry(a.a, a.b), call = rivalCall(a.a, a.b, r.all, r.ten), run = r.run.n > 2 ? `${teamNick(r.run.won ? a.a : a.b)} have won ${r.run.n} straight` : '', h = pickHead(a, [call, run].filter(Boolean), call), side = c => ({ crest: true, name: teamNick(c), team: c });
     const rows = rivalRows(a.a, a.b, r).slice(0, 6).map(([l, x, y]) => [l, String(x), String(y), +x > +y, +y > +x]);
     return { name: `${a.a}-vs-${a.b}`, heads: h, paint: versusCard(side(a.a), side(a.b), h.head, rows, `${span}, ${r.half ? 'missing some 2001 playoff games' : 'playoffs included'}. ${ESPN_LINE}`) };
   };
   GRAPHICS.owns = async a => {
-    await open(a.code); const list = rivalTable(a.code).slice(0, 8), h = pickHead(a, [], `Who owns the ${teamNick(a.code)}?`);
+    await open(a.code); const all = rivalTable(a.code), ahead = all.filter(x => x.share < .5), list = (ahead.length > 2 ? ahead : all).slice(0, 8), h = pickHead(a, [], `Who owns the ${teamNick(a.code)}?`);
     return { name: `who-owns-${a.code}`, heads: h, roll: [['owns', a], ...list.slice(0, 5).map(x => ['rivals', { a: a.code, b: x.foe }])], paint: listCard({ title: h.head, sub: span, rows: list.map(x => ({ code: x.foe, name: teamNick(x.foe), value: `${x.all[1]}-${x.all[0]}` })), note: `Their record against the ${teamNick(a.code)}. ${ESPN_LINE}` }) };
   };
   GRAPHICS.cooks = async a => {

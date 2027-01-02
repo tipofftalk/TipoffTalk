@@ -197,7 +197,7 @@ const GRAPHICS = {
   },
   hurt(a) {
     const { code } = a, list = needRows(hurtOn(code), code ? "Nobody on ESPN's injury report." : "ESPN's injury report isn't loaded yet."), rows = list.slice(0, 10), h = pickHead(a, HEADS.out(list, code), outTitle(list));
-    return { name: `${code ? teamNick(code) : 'nba'}-whos-out`, set: code && teamSet(code), heads: h, paint: listCard({ title: h.head, sub: code ? teamNick(code) : 'Biggest scorers first', rows: rows.map(r => ({ code: r.code, name: r.name, value: r.label === 'Day-to-day' ? 'Day to day' : r.label, small: [r.part, `Updated ${shortDate(r.date)}`].filter(Boolean).join(', '), p: { head: statsOf(r.name)?.head } })), note: `${list.length > 10 ? `10 of ${list.length} players. ` : ''}Injury report: ESPN, ${shortDate(Date.now())}  ·  @tipofftalk` }) };
+    return { name: `${code ? teamNick(code) : 'nba'}-whos-out`, set: code && teamSet(code), heads: h, paint: listCard({ title: h.head, sub: code ? teamNick(code) : 'Biggest scorers first', rows: rows.map(r => ({ code: r.code, name: r.name, value: r.label === 'Day-to-day' ? 'Day to day' : r.kind === 'out' && statsOf(r.name)?.ppg ? `${statsOf(r.name).ppg.toFixed(1)} pts` : r.label, small: [r.part, `Updated ${shortDate(r.date)}`].filter(Boolean).join(', '), p: { head: statsOf(r.name)?.head } })), note: `${list.length > 10 ? `10 of ${list.length} players. ` : ''}Injury report: ESPN, ${shortDate(Date.now())}  ·  @tipofftalk` }) };
   },
   payroll(a) {
     const { code } = a, t = cardTeam(code), list = needRows(t.players.filter(p => !p.twoWay && p.salary).sort((a, b) => b.salary - a.salary), 'No salaries for this team.'), h = pickHead(a, HEADS.money(t, LEAGUE.rules), millions(t.tax));
@@ -298,7 +298,7 @@ async function pickSize(size) {
 async function openGraphic(kind, args = {}) {
   const run = ++MAKE.run; Object.assign(MAKE, { kind, args, spec: null, blob: null });
   $('#card-view')?.classList.remove('rolling', 'filming');
-  if (!$('#card-view') || !$('#dialog').open) dialog('Your graphic', `<div id="card-view"><div id="card-picks"></div>${storyCard ? `<div class="pick card-size" role="group" aria-label="Size">${['post', 'story'].map(v => `<button data-card-size="${v}" aria-pressed="${v === MAKE.size}">${v}</button>`).join('')}</div>` : ''}<div class="card-frame" id="card-frame"></div><div class="card-save" id="card-save"></div></div>`);
+  if (!$('#card-view') || !$('#dialog').open) dialog('Your graphic', `<div id="card-view"><div id="card-picks"></div>${storyCard ? `<div class="pick card-size" role="group" aria-label="Size">${['post', 'story'].map(v => `<button data-card-size="${v}" aria-pressed="${v === MAKE.size}">${v}</button>`).join('')}<button id="card-change" aria-expanded="false" aria-controls="card-picks">Change it</button></div>` : ''}<div class="card-frame" id="card-frame"></div><div class="card-save" id="card-save"></div></div>`);
   $('#card-frame').innerHTML = '<p class="wait">Making it</p>'; $('#card-save').innerHTML = ''; $('#dialog').scrollTop = 0;
   let spec;
   try {
@@ -322,6 +322,7 @@ document.addEventListener('click', e => {
   else if (d.cardOption) openGraphic(MAKE.kind, { ...MAKE.args, [d.cardOption]: d.value });
   else if (d.cardHead) openGraphic(MAKE.kind, { ...MAKE.args, head: d.cardHead, own: false });
   else if (d.cardSize) pickSize(d.cardSize);
+  else if (b.id === 'card-change') { const on = $('#card-view').classList.toggle('changing'); b.setAttribute('aria-expanded', on); b.textContent = on ? 'Done' : 'Change it'; }
   else if (b.id === 'card-roll') openCarousel();
   else if (b.id === 'roll-back') openGraphic(MAKE.kind, MAKE.args);
   else if (b.id === 'roll-save') saveNow(rollFiles());

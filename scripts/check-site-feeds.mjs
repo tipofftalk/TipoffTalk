@@ -24,6 +24,7 @@ export function feedName(address) {
   const u = new URL(address), q = u.searchParams, end = u.pathname.split('/basketball/nba/')[1] || '', id = /\/(?:athletes|teams)\/(\w+)/.exec(u.pathname)?.[1];
   if (end === 'scoreboard') return 'scores-' + q.get('dates');
   if (end === 'summary') return 'game-' + q.get('event');
+  if (end === 'transactions') return 'transactions'; // whatever dates it asks for
   if (/^teams\/\w+\/schedule$/.test(end)) return 'schedule-' + id;
   if (/^athletes\/\w+\/gamelog$/.test(end)) return `log-${id}-${q.get('season')}`;
   if (/^athletes\/\w+\/stats$/.test(end)) return 'career-' + id;

@@ -128,7 +128,7 @@ function versusChoices(now) {
 }
 function versusSource(now) {
   const wiki = [...new Set(now.pair.map(p => p.all).filter(p => p?.wiki))], link = p => `<a href="https://en.wikipedia.org/wiki/${encodeURIComponent(p.wiki)}" target="_blank" rel="noopener noreferrer">${esc(p.name)}</a>`;
-  return `<p class="note">Regular season, per game.${now.mode === 'age' ? ' A season counts as the age he was on February 1.' : ''}${wiki.length < 2 ? ' Stats from ESPN.' : ''}${wiki.length ? ` ${wiki.map(link).join(' and ')} from Wikipedia (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>, numbers rearranged).` : ''}${wiki.filter(p => p.aba).map(p => ` ${esc(callName(p))}'s ABA seasons are included.`).join('')}</p>`;
+  return `<p class="note">Regular season, per game.${wiki.length < 2 ? ' Stats from ESPN.' : ''}${wiki.length ? ` ${wiki.map(link).join(' and ')} from Wikipedia (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>, numbers rearranged).` : ''}${wiki.filter(p => p.aba).map(p => ` ${esc(callName(p))}'s ABA seasons are included.`).join('')}</p>`;
 }
 function versusPage() {
   if (!ALL_TIME.players && !ALL_TIME.failed) queueMicrotask(loadAllTime);

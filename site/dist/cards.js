@@ -135,7 +135,7 @@ const trendCard = (p, { head, line, read, season, key, n, note }) => async k => 
   const nameSize = k.fit(p.name, 520, 62), y2 = 640, y1 = y2 - step, at = y1 - size * TALL_CAP - 26;
   k.tall(p.name, L, at, nameSize, { shadow: base }); k.tall(one, L, y1, size, { shadow: base }); k.tall(two || '', L, y2, size, { color: trim, shadow: base });
   // Now against before, same size, so the gap is easy to see
-  const cells = [[f(read.now), `last ${n} games`, '#fff'], ...(read.before === null ? [] : [[f(read.before), `${read.games} games before`, SOFT]])], big = k.fit(cells.map(c => c[0]), 410, 158), base1 = 814;
+  const cells = [[f(read.now), `${words}, last ${n}`, '#fff'], ...(read.before === null ? [] : [[f(read.before), `${read.games} games before`, SOFT]])], big = k.fit(cells.map(c => c[0]), 410, 158), base1 = 814;
   cells.forEach(([v, l, c], i) => { const left = i ? 560 : L; k.tall(v, left, base1, big, { color: c }); k.small(l, left, base1 + 48, 34, { color: c, max: 420 }); });
   const left = L + 62, right = R - 16, T = 962, B = BOTTOM - 46, s = trendScale([...line.map(r => r.value), season]), px = i => left + i / (line.length - 1) * (right - left), py = v => T + (s.max - v) / (s.max - s.min) * (B - T);
   k.small(`${words}, ${n}-game average`, L, 922, 30, { color: trim, max: 600 });
@@ -278,7 +278,7 @@ const listCard = ({ title, sub, rows, note }) => async k => {
   rows.forEach((r, i) => {
     const y = top + i * h, mid = y + box / 2, trim = cardColors(r.code)[1], step = size * (TALL_CAP + .14), tail = lines[i].length > 1 && box < 150 ? 0 : r.small ? under * SMALL_CAP + Math.max(12, box * .12) : 0, all = step * (lines[i].length - 1) + size * TALL_CAP + tail, up = mid - all / 2;
     picture(r, i, y);
-    if (numbered) k.tall(r.n, 144, mid + num * TALL_CAP / 2, num, { align: 'center', color: trim, max: 96 });
+    if (numbered) k.tall(r.n, 144, mid + num * TALL_CAP / 2, num, { align: 'center', max: 96 });
     k.tall(r.value, R, mid + num * TALL_CAP / 2, num, { align: 'right' });
     lines[i].forEach((l, n) => k.tall(l, left, up + size * TALL_CAP + step * n, size, { max: room }));
     if (tail) k.small(r.small, left, up + all, under, { max: room, color: SOFT });

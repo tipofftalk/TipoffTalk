@@ -50,7 +50,7 @@
 .drop-four .right { background: #0b7a34; } .drop-four .wrong { background: #b3261e; } .drop-four .out { opacity: .45; }
 @media (min-width: 900px) { .drop-four { grid-template-columns: 1fr 1fr; } }
 .level-pick .pick a { flex: none; white-space: nowrap; } .night .rem-pic .club { width: 78%; align-self: center; } .night .rem-pic i { align-self: center; font: 19px/1 var(--tipoff-label); text-transform: uppercase; }
-.slide > .cutout.club { height: calc(var(--photo) * .55); top: calc(var(--photo) * .16); } .level-pick + .rem-men, .block + .rem-men { margin-top: 22px; }
+.slide > .cutout.club { height: calc(var(--photo) * .46); top: calc(var(--photo) * .2); } .slide.owner > .cutout.club { height: calc(var(--photo) * .42); top: calc(var(--photo) * .33); } .level-pick + .rem-men, .block + .rem-men { margin-top: 22px; }
 .drop-top { padding-bottom: 0; } .drop-top .rem-nums { margin-bottom: 14px; } .drop-top .rem-nums b { font-size: clamp(76px, 22vw, 150px); } .drop-top .rem-sub { margin-bottom: 0; } .drop-top + .block { padding-top: 18px; margin-top: 0; }
 @media (max-width: 899px) { .drop-four button { min-height: 62px; font-size: 32px; } }
 /* Who owns who */
@@ -59,7 +59,18 @@
 .rival-pick { display: flex; align-items: center; gap: 12px; } .rival-pick select { flex: 1; min-width: 0; min-height: 52px; font-size: 18px; } .rival-pick i { font: 18px/1 var(--tipoff-label); text-transform: uppercase; }
 .rival-logos { list-style: none; margin: 0; padding: 0 var(--side) 40px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px 10px; } .rival-logos a { display: flex; justify-content: center; align-items: center; aspect-ratio: 1; } .rival-logos img { width: 84%; }
 .rival-list { list-style: none; margin: 14px 0 0; padding: 0; } .rival-list a { display: flex; align-items: center; gap: 16px; min-height: 68px; padding: 8px var(--side); text-decoration: none; background: linear-gradient(90deg, var(--team), #000 78%); } .rival-list li + li { margin-top: 3px; } .rival-list img { width: 46px; height: 46px; object-fit: contain; }
-.rival-list b { flex: 1; font: 900 34px/1 var(--tipoff-display); text-transform: uppercase; } .rival-list strong { font: 900 40px/1 var(--tipoff-display); } .more { color: #35e06f; } .less { color: #ff6b78; }
-.rival-series { list-style: none; margin: 14px 0 0; padding: 0; } .rival-series li { display: grid; grid-template-columns: 118px 1fr; column-gap: 14px; padding: 12px 0; align-items: baseline; } .rival-series b { grid-row: span 2; font: 900 42px/1 var(--tipoff-display); } .rival-series span { font: 21px/1.15 var(--tipoff-label); text-transform: uppercase; } .rival-series small { color: #b5b5b5; font-size: 15px; }
+.rival-list b { flex: 1; font: 900 34px/1 var(--tipoff-display); text-transform: uppercase; } .rival-list strong { font: 900 40px/1 var(--tipoff-display); } .rival-list strong.more, .duel td.more { color: #35e06f; } .rival-list strong.less, .duel td.less { color: #ff6b78; }
+.rival-series { list-style: none; margin: 14px 0 0; padding: 0; } .rival-series li { display: grid; grid-template-columns: 118px 1fr; column-gap: 14px; padding: 12px 0; align-items: center; } .rival-series b { grid-row: span 2; align-self: center; font: 900 42px/1 var(--tipoff-display); } .rival-series span { font: 21px/1.15 var(--tipoff-label); text-transform: uppercase; } .rival-series small { color: #b5b5b5; font-size: 15px; }
 @media (min-width: 900px) { .rival-logos { grid-template-columns: repeat(10, 1fr); } .rival-list { columns: 2; gap: 3px; } .rival-list li { break-inside: avoid; } .rival-two img { width: 190px; height: 190px; } .rival-pick { max-width: 640px; } .rival-series { max-width: 860px; } }
 .block.rival-pick { padding-block: 22px 26px; } .rival-pick + .block { padding-top: 10px; } .rival-two + .hl { margin-top: 0; }
+
+/* Big nights wear their team's colour, like every other list on the site */
+.night { margin-bottom: 5px; box-sizing: border-box; grid-template-columns: 104px minmax(0, 1fr) auto; padding-right: var(--side); background: linear-gradient(to right, var(--team), color-mix(in srgb, var(--team) 72%, #000)); } .night .rem-pic { min-height: 108px; } .night b { text-wrap: balance; } @media (max-width: 759px) { .night b { font-size: 30px; } .night strong { font-size: 54px; } } .night div { padding: 12px 0; } .night div small { margin-top: 7px; }
+@media (min-width: 760px) { .vs-men + .block .sav-swaps { max-width: none; } }
+
+/* Has anyone ever? Three big boxes, then steals and blocks. */
+.ever-form { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 22px; max-width: 760px; } .ever-form label { grid-column: span 2; } .ever-form label.small { grid-column: span 3; display: flex; flex-direction: row-reverse; align-items: center; justify-content: flex-end; gap: 12px; } .ever-form .make { grid-column: 1 / -1; justify-content: center; min-height: 60px; }
+.ever-form input { width: 100%; box-sizing: border-box; padding: 10px 0 4px; border: 0; border-bottom: 4px solid #fff; border-radius: 0; background: none; color: #fff; font: 900 84px/1 var(--tipoff-display); text-align: center; } .ever-form input::placeholder { color: #5d5d5d; opacity: 1; } .ever-form .small input { width: 84px; flex: none; font-size: 46px; border-bottom-width: 3px; }
+.ever-form span { display: block; margin-top: 9px; font: 18px/1 var(--tipoff-label); text-transform: uppercase; text-align: center; } .ever-form .small span { margin: 0; }
+.night .ever-line { font-size: 38px; white-space: nowrap; } @media (min-width: 760px) { .night .ever-line { font-size: 60px; } .ever-form input { font-size: 120px; } .ever-form .small input { font-size: 60px; width: 120px; } }
+@media (min-width: 900px) { .slide.owner > .cutout.club { inset: 130px max(8vw, calc((100vw - 1500px) / 2)) auto auto; width: auto; height: 300px; max-width: 30vw; object-fit: contain; transform: none; margin: 0; } }
