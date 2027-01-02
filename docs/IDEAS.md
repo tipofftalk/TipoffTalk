@@ -58,3 +58,14 @@ A "carrying or carried" chart first used on minus off and had Paul George carryi
 - Three separate checks: recount from raw games, challenge the method and sample size, then context and wording.
 - Mark players who are too close to call. Leave out the NBA Cup final, which doesn't count in season stats.
 - Don't judge defenders on an offence-only number.
+
+## Memory bank: TipoffTalk player cards (paused, Jay will come back to it)
+Jay collects sports cards (baseball and Pokemon most) and wants cards for NBA players. Paused on Jay's word. Don't build or bring it up until Jay does.
+- Five mocks were drawn, all with Cooper Flagg: vintage baseball, creature-card style, modern foil, TipoffTalk's own look, and "The Night" (one real game, with every made shot on a court map and a ticket stub). Jay hasn't seen them yet.
+- The review crew's favourite was "The Night" printed like the vintage card: cream border, dots, script name, shot map, score on the stub. Foil only for the rarest nights.
+- Their rule for earning one: a card only for a real night (40 points, a triple-double, a game-winner), with the reason printed on it. No odds, no made-up print runs.
+- The creature-card mock sits too close to Pokemon. Change the number at the top, the round icons and the weakness bar before showing anyone outside.
+- "Biggest weakness" fits the back of a card, but it's still on hold until Jay says so.
+- Still to fix on the mocks: fake-looking worn edges, the last name too near the edge (vintage); halo and rainbow stripe (foil); frame seam (TipoffTalk); court drawn to true scale and the chin fade (The Night).
+- Selling or printing any of these needs rights to the players, photos and logos.
+- 19 card hires are on the staff list, waiting.
