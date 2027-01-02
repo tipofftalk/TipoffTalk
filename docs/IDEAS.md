@@ -69,3 +69,9 @@ Jay collects sports cards (baseball and Pokemon most) and wants cards for NBA pl
 - Still to fix on the mocks: fake-looking worn edges, the last name too near the edge (vintage); halo and rainbow stripe (foil); frame seam (TipoffTalk); court drawn to true scale and the chin fade (The Night).
 - Selling or printing any of these needs rights to the players, photos and logos.
 - 19 card hires are on the staff list, waiting.
+
+## House rule: old trades and old moments look like their year
+- The Nike check is only on NBA jerseys from 2017-18 on. Anything earlier with a check on it is the wrong photo.
+- Use a photo from the right years of the player's career, and the team logo from that season (New Orleans Hornets, not Pelicans, in 2011).
+- If a traded pick became a key player, name him on the slide, in yellow under the pick. Only when reports say which pick it was.
+- Heads sit high enough to show the neck and jersey, all at the same height.
