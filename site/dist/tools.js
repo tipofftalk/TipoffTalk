@@ -125,6 +125,8 @@ function swapsPage() {
   if (!LEAGUE || !SAV.currentData.length) return pageTop('Who could we get for him?', leagueDown ? leagueWait() : statsWait('Loading players and salaries'), 2);
   const mine = SAV.currentData.find(p => p.id === state.arg), find = `<div class="sav-searchbar"><input class="find" type="search" id="swap-search" autocomplete="off" placeholder="Find a player" aria-label="Find a player"><div id="swap-results" class="sav-suggestions" hidden></div></div>`;
   if (!mine) return pageTop('Who could we get for him?', `<p class="say">Pick a player. We check every one-for-one and two-for-one in the league against the trade rules.</p>${find}`, 2);
+  const gone = isSummer(LEAGUE, localDate()), his = gone && leaguePlayer(mine.name);
+  if (gone) return pageTop('Who could we get for him?', `<p class="say">The deadline has passed, so nobody can trade for ${esc(mine.name)} until the season ends.</p>${his ? `<p class="line"><a class="make" href="#trade/${his.team}">Build a summer trade</a></p>` : ''}${find}`, 2);
   const found = swapSearch(mine.name);
   if (!found) return pageTop('Who could we get for him?', `<p class="say">We don't have a contract for ${esc(mine.name)}.</p>${find}`, 2);
   if (!(found.p.salary > 0)) return pageTop('Who could we get for him?', `<p class="say">${esc(noSalaryLine([mine.name]))}</p>${find}`, 2);

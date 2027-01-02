@@ -363,3 +363,24 @@ test('the contract graphic never prints a total when a season is missing', () =>
   const amen = card('Amen Thompson'); assert.equal(amen.title, 'through 2032'); assert.deepEqual(amen.rows[0], [['$220.3M', 'total'], [6, 'years']]); assert.equal(amen.rows.slice(1).flat().length, 6);
   assert.deepEqual(card('Giannis Antetokounmpo').rows[0][0], ['$121.2M', 'total, if he stays']); assert.equal(card('C.J. McCollum').rows.length, 1);
 });
+
+const summer = (L, deals) => {
+  const moves = deals.flatMap(([from, to, ...names]) => names.map(n => (n?.pick || n?.swap ? { ...n, from, to } : { player: L.teams[from].players.find(p => p.name === n).id, from, to })));
+  return ctx.summerTrade(L, { date: '2027-02-12', teams: [...new Set(deals.flatMap(d => [d[0], d[1]]))], moves });
+};
+test('after the deadline: an ending contract has nothing to trade, and nothing is ever called legal', () => {
+  const L = fresh();
+  const gone = summer(L, [['TOR', 'BKN', 'R.J. Barrett'], ['BKN', 'TOR', 'Julius Randle']]);
+  assert.equal(gone.verdict, 'fails'); assert.match(text(gone, 'TOR'), /Barrett's contract ends this summer/);
+  const ok = summer(L, [['TOR', 'NO', 'Scottie Barnes'], ['NO', 'TOR', 'Zion Williamson']]);
+  assert.equal(ok.verdict, 'check'); assert.match(ok.notes[0].text, /cap isn't set yet/);
+  const barnes = L.teams.TOR.players.find(p => p.name === 'Scottie Barnes'); assert.equal(ok.teams.TOR.outSalary, barnes.years[1]);
+  for (const a of Object.values(L.teams).slice(0, 6)) for (const b of Object.values(L.teams).slice(6, 12)) { const [x, y] = [a, b].map(t => t.players[0]), code = t => Object.keys(L.teams).find(c => L.teams[c] === t); assert.notEqual(summer(L, [[code(a), code(b), x.name], [code(b), code(a), y.name]]).verdict, 'works'); }
+});
+test('after the deadline: options say whose call it is, and the two-draft rule still counts', () => {
+  const L = fresh(), all = Object.entries(L.teams).flatMap(([c, t]) => t.players.map(p => ({ ...p, c }))), his = all.find(p => p.years[1] && p.options?.[1] === 'player'), theirs = all.find(p => p.years[1] && p.options?.[1] === 'team' && p.c !== his.c);
+  const r = summer(L, [[his.c, theirs.c, his.name], [theirs.c, his.c, theirs.name]]);
+  assert.match(text(r, his.c), /player option.*his call/); assert.match(text(r, theirs.c), /team option.*picked up first/);
+  const s = summer(L, [['TOR', 'BKN', pickOf(L, 'TOR', 2030, 1, 'Own')], ['BKN', 'TOR', pickOf(L, 'BKN', 2030, 2, 'Own')]]);
+  assert.equal(s.verdict, 'fails'); assert.match(text(s, 'TOR'), /no first-round pick in 2030 and 2031/);
+});

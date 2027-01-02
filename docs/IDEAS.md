@@ -33,7 +33,7 @@ Jay voted. Build these, in about this order. Tick them off here as they ship.
 - [x] Photos match the year, headshots only. The closest headshot NBA.com has in that jersey (its season photos start in 2015-16), in colour. Jay saw real game photos and said (Jan 2, 2027): "Only use the pics you were before not real game pics." Don't bring game photos back.
 - [x] Last night's biggest: top five scorers on yesterday's scores, one graphic, plus a set of Stories.
 - [x] Trade deadline page: days left, who can be traded next, exceptions running out, every deal as it lands. Before February 11.
-- [ ] Trades after the deadline: build one for the summer. Before February 12.
+- [x] Trades after the deadline: build one for the summer. Before February 12.
 - [x] "Make it work" button on a failed trade.
 - [x] Fold "Whose money matches" into the trade machine as "Who could we get for him?"
 - [x] If the playoffs started today (Jay's note): updates daily until the playoffs. Then playoff mode: series scores, real bracket, playoff games on team pages.

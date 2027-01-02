@@ -39,9 +39,9 @@ async function tradeSlides() {
   const r = runTrade(); if (!r || r.verdict === 'empty') throw miss('Finish the trade first.');
   const bare = TR.teams.find(c => { const t = r.teams[c]; return !t.ins.length && !t.picksIn.length && !t.swapsIn.length; });
   if (bare) throw miss(`The ${teamNick(bare)} get nothing. Give them something first.`);
-  await loadTradeRanks(); const yes = r.verdict === 'fails' ? {} : whyYes(r, LEAGUE, tradeStoryStats()), told = TR.teams.filter(c => yes[c]?.length);
+  await loadTradeRanks(); const yes = r.verdict === 'fails' || r.summer ? {} : whyYes(r, LEAGUE, tradeStoryStats()), told = TR.teams.filter(c => yes[c]?.length);
   const star = c => [...r.teams[c].ins].sort((a, b) => (statsOf(b.name)?.ppg || 0) - (statsOf(a.name)?.ppg || 0) || b.salary - a.salary)[0];
-  return { r, yes, star, set: r.verdict === 'fails' ? null : [['trade', {}, 'The trade'], ...told.map(c => ['why', { code: c }, `Why the ${teamNick(c)} do it`]), ['who', {}, 'Who says no?']] };
+  return { r, yes, star, set: r.verdict === 'fails' || r.summer ? null : [['trade', {}, 'The trade'], ...told.map(c => ['why', { code: c }, `Why the ${teamNick(c)} do it`]), ['who', {}, 'Who says no?']] };
 }
 /* The simple look: one row, points first, then the two numbers that stand out most, with one shooting number at the most,
    and only if he doesn't already have two standout numbers. Only what he's good at. */

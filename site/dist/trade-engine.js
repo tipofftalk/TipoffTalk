@@ -228,6 +228,35 @@ function swapLines(league, report, r) {
   return out;
 }
 
+/* Every pick and swap a team sends: is it theirs, can it move, and does the two-draft rule hold. */
+function pickLines(league, report, r, say) {
+  const { rules } = league, team = league.teams[r.code];
+  for (const p of r.picksOut) {
+    const label = `${p.year} ${p.round === 1 ? '1st' : '2nd'}${typeof pickTag === 'function' ? pickTag(p, r.code) : ` (${p.desc})`}`;
+    const share = pickShare(p), plainNo = /^no/i.test(p.status) && p.round === 1 && /^own$/i.test(p.desc.trim());
+    if (r.picksOut.filter(x => x === p).length > 1 && !r.lines.some(l => l.text.startsWith(`The ${label} can't go`))) say(r.code, 'fail', `The ${label} can't go to two teams.`);
+    if (p.doubt) say(r.code, 'check', `Our two pick lists don't agree on who owns the ${label}. Check it before you post this.`);
+    if (swapFrozen(p)) say(r.code, 'fail', `The ${label} is frozen because they finished a season over the second apron.`, 'CBA VII, 2(f)(2)');
+    else if (plainNo) {
+      const keep = team.picks.filter(x => !r.picksOut.includes(x)).concat(r.picksIn), first = Number(rules.deadline.slice(0, 4));
+      const now = stepienProblem(team.picks, keep, first), alone = stepienProblem(team.picks, team.picks.filter(x => x !== p), first);
+      if (now?.level === 'check') say(r.code, 'fail', `The ${label} can't be traded right now. They might not have a first-round pick in ${now.years.join(' or ')} without it.`, 'NBA By-Laws, Stepien rule');
+      else if (!now && alone) say(r.code, 'info', `The ${label} is normally locked, because teams can't go two straight drafts without a first. Getting one back in this deal fixes that.`, 'NBA By-Laws, Stepien rule');
+      else if (!now) say(r.code, 'check', `The ${label} is listed as untradeable, and our source doesn't say why.`);
+    } else if (/^no/i.test(p.status)) say(r.code, 'fail', `The ${label} can't be traded right now. It's already tied up in another deal.`);
+    else if (share) say(r.code, 'check', `They only have the ${p.year} ${p.round === 1 ? 'first' : 'second'} if it lands ${share[0] === share[1] ? share[0] : `${share[0]} to ${share[1]}`}. Another team gets it otherwise.`);
+    else if (/\bunless\b|\bif\b/.test(p.desc)) say(r.code, 'check', `The ${label} has a string attached, so they may not end up with it.`);
+    else if (p.status !== 'Yes' || /^(Own|[A-Z]{3}) \((?!unprotected)/i.test(p.desc)) say(r.code, 'check', `The ${label} comes with conditions, so it may never turn into a real pick.`);
+  }
+  for (const l of swapLines(league, report, r)) say(r.code, ...l);
+  if (r.picksOut.some(p => p.round === 1)) {
+    const left = team.picks.filter(p => !r.picksOut.includes(p)).concat(r.picksIn);
+    const problem = stepienProblem(team.picks, left, Number(rules.deadline.slice(0, 4)));
+    if (problem?.level === 'fail') say(r.code, 'fail', `Leaves them with no first-round pick in ${problem.years.join(' and ')}. Teams can't go two straight drafts without one.`, 'NBA By-Laws, Stepien rule');
+    if (problem?.level === 'check') say(r.code, 'check', `They might not have a first-round pick in ${problem.years.join(' and ')}, depending on protections. Teams can't risk two straight drafts without one.`, 'NBA By-Laws, Stepien rule');
+  }
+}
+
 function checkTrade(league, trade) {
   const { rules } = league, date = trade.date;
   const result = { verdict: 'works', date, asOf: league.asOf, teams: {}, notes: [] };
@@ -382,30 +411,7 @@ function checkTrade(league, trade) {
     else if (short) say(r.code, 'info', `Has to sign ${14 - roster === 1 ? 'a player' : `${14 - roster} players`} within two weeks to get back to 14.`, 'CBA XXIX, 2');
     if (twoWays > 3) say(r.code, 'info', `Has to drop ${twoWays - 3} two-way ${twoWays === 4 ? 'player' : 'players'}. The limit is 3.`);
 
-    for (const p of r.picksOut) {
-      const label = `${p.year} ${p.round === 1 ? '1st' : '2nd'}${typeof pickTag === 'function' ? pickTag(p, r.code) : ` (${p.desc})`}`;
-      const share = pickShare(p), plainNo = /^no/i.test(p.status) && p.round === 1 && /^own$/i.test(p.desc.trim());
-      if (r.picksOut.filter(x => x === p).length > 1 && !r.lines.some(l => l.text.startsWith(`The ${label} can't go`))) say(r.code, 'fail', `The ${label} can't go to two teams.`);
-      if (p.doubt) say(r.code, 'check', `Our two pick lists don't agree on who owns the ${label}. Check it before you post this.`);
-      if (swapFrozen(p)) say(r.code, 'fail', `The ${label} is frozen because they finished a season over the second apron.`, 'CBA VII, 2(f)(2)');
-      else if (plainNo) {
-        const keep = team.picks.filter(x => !r.picksOut.includes(x)).concat(r.picksIn), first = Number(rules.deadline.slice(0, 4));
-        const now = stepienProblem(team.picks, keep, first), alone = stepienProblem(team.picks, team.picks.filter(x => x !== p), first);
-        if (now?.level === 'check') say(r.code, 'fail', `The ${label} can't be traded right now. They might not have a first-round pick in ${now.years.join(' or ')} without it.`, 'NBA By-Laws, Stepien rule');
-        else if (!now && alone) say(r.code, 'info', `The ${label} is normally locked, because teams can't go two straight drafts without a first. Getting one back in this deal fixes that.`, 'NBA By-Laws, Stepien rule');
-        else if (!now) say(r.code, 'check', `The ${label} is listed as untradeable, and our source doesn't say why.`);
-      } else if (/^no/i.test(p.status)) say(r.code, 'fail', `The ${label} can't be traded right now. It's already tied up in another deal.`);
-      else if (share) say(r.code, 'check', `They only have the ${p.year} ${p.round === 1 ? 'first' : 'second'} if it lands ${share[0] === share[1] ? share[0] : `${share[0]} to ${share[1]}`}. Another team gets it otherwise.`);
-      else if (/\bunless\b|\bif\b/.test(p.desc)) say(r.code, 'check', `The ${label} has a string attached, so they may not end up with it.`);
-      else if (p.status !== 'Yes' || /^(Own|[A-Z]{3}) \((?!unprotected)/i.test(p.desc)) say(r.code, 'check', `The ${label} comes with conditions, so it may never turn into a real pick.`);
-    }
-    for (const l of swapLines(league, report, r)) say(r.code, ...l);
-    if (r.picksOut.some(p => p.round === 1)) {
-      const left = team.picks.filter(p => !r.picksOut.includes(p)).concat(r.picksIn);
-      const problem = stepienProblem(team.picks, left, Number(rules.deadline.slice(0, 4)));
-      if (problem?.level === 'fail') say(r.code, 'fail', `Leaves them with no first-round pick in ${problem.years.join(' and ')}. Teams can't go two straight drafts without one.`, 'NBA By-Laws, Stepien rule');
-      if (problem?.level === 'check') say(r.code, 'check', `They might not have a first-round pick in ${problem.years.join(' and ')}, depending on protections. Teams can't risk two straight drafts without one.`, 'NBA By-Laws, Stepien rule');
-    }
+    pickLines(league, report, r, say);
 
     const levels = r.lines.map(l => l.level);
     result.teams[r.code] = {
@@ -416,5 +422,51 @@ function checkTrade(league, trade) {
   }
   const verdicts = Object.values(result.teams).map(t => t.verdict);
   result.verdict = verdicts.includes('empty') ? 'empty' : result.notes.some(n => n.level === 'fail') || verdicts.includes('fails') ? 'fails' : verdicts.includes('check') ? 'check' : 'works';
+  return result;
+}
+
+/* After the deadline nobody can trade until the season ends, and then next season's contracts are what count.
+   This checks who still has a contract, options, and picks. It never says a trade works: next season's cap and aprons aren't set yet. */
+const isSummer = (league, date) => date > league.rules.deadline;
+function summerTrade(league, trade) {
+  const { rules } = league, year = Number(rules.deadline.slice(0, 4)), season = `${year}-${String(year + 1).slice(2)}`, money = TRADE_DOLLARS;
+  const result = { verdict: 'check', summer: true, season, date: trade.date, asOf: league.asOf, teams: {}, notes: [{ level: 'info', text: `A summer idea. It uses ${season} salaries. Next season's salary cap isn't set yet, so nobody can say for sure if the money works.` }] };
+  const report = Object.fromEntries(trade.teams.map(code => [code, { code, sends: 0, gets: 0, lines: [], outs: [], ins: [], picksOut: [], picksIn: [], swapsOut: [], swapsIn: [] }]));
+  const say = (code, level, text, rule) => report[code].lines.push({ level, text, ...(rule && { rule }) });
+  if (trade.teams.length < 2) return { ...result, verdict: 'empty' };
+  for (const m of trade.moves) {
+    const from = report[m.from], to = report[m.to]; if (!from || !to || m.from === m.to) throw new Error('Bad move');
+    from.sends++; to.gets++;
+    if (m.player) {
+      const p = league.teams[m.from].players.find(x => x.id === m.player); if (!p || m.goneFrom) { say(m.from, 'fail', `${p?.name || m.name || 'That player'} isn't on this team's current roster.`); continue; }
+      const pay = p.years?.[1] || 0, option = p.options?.[1], next = { ...p, salary: pay, value: pay };
+      if (from.outs.some(x => x.id === p.id) || trade.moves.filter(x => x.player === p.id).length > 1) { if (!from.outs.some(x => x.id === p.id)) say(m.from, 'fail', `${p.name} can't go to two teams.`); }
+      from.outs.push(next); to.ins.push(next);
+      if (!pay) say(m.from, p.twoWay ? 'check' : 'fail', p.twoWay ? `${p.name} is on a two-way deal, and we don't have his ${season} contract.` : `${p.name}'s contract ends this summer, so there's nothing to trade. A sign-and-trade is a different kind of deal, and we don't check those.`);
+      else if (option === 'player') say(m.from, 'check', `${p.name} has a ${money(pay)} player option for ${season}. It's his call, so he'd have to pick it up first.`);
+      else if (option) say(m.from, 'check', `${p.name} has a ${money(pay)} ${option} option for ${season}. It has to be picked up first.`);
+      if (p.ntc) say(m.from, 'check', `${p.name} has a no-trade clause, so he has to say yes.`);
+      if (p.until > `${year}-07-06`) say(m.from, 'check', `${p.name} can't be traded until ${TRADE_DAY(p.until)}, because of when he signed his contract.`, 'CBA VII, 8(d) and 8(f)');
+      if (p.kicker && pay) say(m.to, 'info', `${p.name} has a ${Math.round(p.kicker * 100)}% trade bonus, so he could cost them more than ${money(pay)}.`);
+    } else {
+      const id = m.pick || m.swap, pick = league.teams[m.from].picks.find(x => x.id === id);
+      if (!pick) { say(m.from, 'fail', `${m.name || 'That pick'} isn't on this team's list of picks.`); continue; }
+      if (m.swap) { from.swapsOut.push({ ...pick, with: m.to }); to.swapsIn.push({ ...pick, with: m.from }); } else { from.picksOut.push(pick); to.picksIn.push(pick); }
+      if (pick.year === year) say(m.from, 'info', `The ${year} draft is in June. After that, this pick is a player.`);
+    }
+  }
+  for (const r of Object.values(report)) {
+    if (!r.sends) say(r.code, 'empty', 'Not sending anything yet.'); if (!r.gets) say(r.code, 'empty', 'Not getting anything yet.');
+    const sum = l => l.reduce((n, p) => n + p.salary, 0), outSalary = sum(r.outs), inSalary = sum(r.ins), more = inSalary - outSalary, big = Math.max(0, ...r.outs.map(p => p.salary));
+    if (r.sends && r.gets && (outSalary || inSalary)) {
+      if (more > 0) say(r.code, 'check', `They'd take on ${money(more)} more than they send for ${season}. They'd need cap space or enough room under the new matching limits.`);
+      else if (r.ins.some(p => p.salary > big)) say(r.code, 'check', `They don't take back more than they send. But they're adding salaries together to do it, and a team over the second apron can't.`, 'CBA VII, 2(e)');
+      else say(r.code, 'pass', more ? `Saves them ${money(-more)} for ${season}.` : `The ${season} money is even.`);
+    }
+    pickLines(league, report, r, say);
+    const has = l => r.lines.some(x => x.level === l), books = league.teams[r.code].players.reduce((n, p) => n + (p.years?.[1] || 0), 0);
+    result.teams[r.code] = { ...r, outSalary, inSalary, booksAfter: books + more, verdict: has('fail') ? 'fails' : has('empty') ? 'empty' : 'check' };
+  }
+  const all = Object.values(result.teams).map(t => t.verdict); result.verdict = all.includes('empty') ? 'empty' : all.includes('fails') ? 'fails' : 'check';
   return result;
 }
