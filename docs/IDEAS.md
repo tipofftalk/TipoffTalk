@@ -22,3 +22,4 @@ Jay called a hand-drawn Westbrook post "cluttered", "AI" and "nothing like websi
 ## The Vault: keeping it up to date
 `site/dist/data/vault.json` holds every 40-point, 22-rebound or 18-assist game since November 1993. New nights need a re-run, in this order, using one folder for all four:
 `node scripts/vault/pull.mjs FOLDER`, `boxes.mjs FOLDER`, `holes.mjs FOLDER`, `build.mjs FOLDER`. Run the first two until they say all done. `npm test` then checks it against real career totals.
+New games since the last re-run come in by themselves through `/api/recent` (`server/recent.mjs`), so a re-run is only needed once in a while, and before each new season. `build.mjs` also writes every team's results for Who owns who? into `site/dist/data/h2h`.

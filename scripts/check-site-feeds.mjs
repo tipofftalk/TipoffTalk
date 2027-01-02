@@ -105,6 +105,7 @@ export function feedAnswer(address, scene) {
 }
 export const league = () => readFileSync(SITE + 'data/league.json', 'utf8');
 /* Everyone's totals by month, from our own server on Jan 2, 2027. */
+export const recent = () => gunzipSync(readFileSync(HOME + 'recent.json.gz')).toString();
 export const months = () => gunzipSync(readFileSync(HOME + 'months.json.gz')).toString();
 /* Made-up posts, only to see that the Instagram rows draw. On quiet days Instagram isn't connected, so both ways get checked. */
 export const instagram = scene => (scene === 'night' ? { posts: ['Raptors win at home', 'Celtics and Cavaliers go down to the wire', 'Nikola Jokic at the line'].map((caption, i) => ({ id: 'test' + i, caption, kind: ['image', 'carousel', 'video'][i], date: '2026-12-28T15:00:00Z', permalink: 'https://www.instagram.com/tipofftalk/', image: 'https://saved.example/post.jpg' })) } : null);

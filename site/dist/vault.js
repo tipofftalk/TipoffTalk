@@ -1,7 +1,7 @@
 /* The Vault: every 40-point, 22-rebound or 18-assist night since November 1993, from ESPN's box scores. It runs three things:
    The Vault (#vault), On this day (#onthisday/01-22) and the guessing game Who dropped it? (#play/dropped).
    The file is made by scripts/vault. Old teams keep their old names and jerseys. */
-const VAULT = { rows: null, by: null, info: null, busy: null, down: false, quiz: null, limit: 30 };
+const VAULT = { rows: null, by: null, info: null, busy: null, down: false, recent: null, asked: false, quiz: null, limit: 30 };
 const VAULT_STATS = { pts: ['Points', 'points', 40], reb: ['Rebounds', 'rebounds', 22], ast: ['Assists', 'assists', 18] };
 const VAULT_ERAS = { all: ['Since 1993', 1993, 2100], '90s': ['90s', 1993, 1999], '00s': ['2000s', 2000, 2009], '10s': ['2010s', 2010, 2019], '20s': ['2020s', 2020, 2029] };
 function readVault(d) {
@@ -11,9 +11,19 @@ function readVault(d) {
   });
   return { rows, info: { first: d.first, last: d.last, games: d.games, missing: d.missing } };
 }
+/* Games from after the file was made, so last night's 50 is here without anybody updating anything. Without it the page still works. */
+async function loadRecent() {
+  if (VAULT.asked) return VAULT.asked;
+  return VAULT.asked = (async () => { try { const r = await fetch('/api/recent'); if (!r.ok) throw 0; const d = await r.json(); if (!Array.isArray(d.all)) throw 0; VAULT.recent = d; } catch { setTimeout(() => { if (!VAULT.recent) VAULT.asked = false; }, 60000); } })();
+}
+/* The file and the newer games as one. A night that is in both counts once. */
+function joinVault(base, d) {
+  if (!d?.g) return base; const more = readVault(d).rows.filter(r => Number(r.date.replaceAll('-', '')) > base.info.last);
+  return { rows: [...base.rows, ...more], info: { ...base.info, last: Math.max(base.info.last, d.last || 0), games: base.info.games + (d.all || []).filter(g => g[0] > base.info.last).length, missing: base.info.missing + (d.missing || 0) } };
+}
 async function loadVault() {
   if (VAULT.rows || VAULT.busy) return VAULT.busy;
-  VAULT.busy = (async () => { try { const r = await fetch('data/vault.json'); if (!r.ok) throw 0; Object.assign(VAULT, readVault(await r.json()), { down: false }); if (!ALL_TIME.players && !ALL_TIME.failed) await loadAllTime(); } catch { VAULT.down = true; } })().finally(() => { VAULT.busy = null; if (['vault', 'onthisday', 'play', 'home'].includes(state.page)) render(); });
+  VAULT.busy = (async () => { try { const r = await fetch('data/vault.json'); if (!r.ok) throw 0; const base = readVault(await r.json()); await Promise.race([loadRecent(), new Promise(d => setTimeout(d, 5000))]); Object.assign(VAULT, joinVault(base, VAULT.recent), { down: false }); if (!ALL_TIME.players && !ALL_TIME.failed) await loadAllTime(); } catch { VAULT.down = true; } })().finally(() => { VAULT.busy = null; if (['vault', 'onthisday', 'rivals', 'play', 'home'].includes(state.page)) render(); });
   return VAULT.busy;
 }
 const isTriple = r => [r.pts, r.reb, r.ast, r.stl, r.blk].filter(n => n >= 10).length >= 3;

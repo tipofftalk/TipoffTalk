@@ -276,6 +276,7 @@ document.addEventListener('click', e => {
 });
 /* Another tab changed something: use its copy, so neither tab writes over the other. */
 addEventListener('storage', e => {
+  if (document.readyState === 'loading') return; // another tab saved something before this one finished loading. It reads the saved copy when it draws.
   if (e.key === 'tt-picks') PLAY.picks = goodPicks(load('tt-picks', {}));
   else if (e.key === 'tt-who') PLAY.guess = null;
   else if (e.key !== 'tt-habit' && e.key !== null) return;

@@ -1,5 +1,6 @@
 /* Tools: playoff picture, award watch, rookies, free agents, picks, stat check, swaps, injuries, moves. */
 const TOOLS = [
+  ['rivals', 'Who owns who?', 'Any two teams, every game since 1993.'],
   ['vault', 'The Vault', 'Every 40-point night since 1993, and who has the most.'],
   ['onthisday', 'On this day', 'The biggest nights on any date. Try your birthday.'],
   ['levelup', 'Leveled up', "Who's scoring more than he was, month by month."],

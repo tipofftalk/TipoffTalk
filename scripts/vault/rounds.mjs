@@ -1,2 +1,0 @@
-/* "WEST 1ST ROUND - GAME 4" becomes [1, 4]. 0 is "we don't know". */
-export function roundOf(g) { const n = g.note.toLowerCase(), game = Number(/game (\d)/.exec(n)?.[1]) || 0; if (g.type === 5 || /play-in/.test(n)) return ['in', 0]; if (g.type !== 3) return [0, 0]; return [/semifinal|semis|2nd round|second/.test(n) ? 2 : /conference final|east final|west final|(east|west)(ern)? finals/.test(n) ? 3 : /finals/.test(n) ? 4 : /1st|first/.test(n) ? 1 : 'po', game]; }

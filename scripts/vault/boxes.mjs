@@ -6,11 +6,14 @@ import vm from 'node:vm';
 const [folder, seconds = '50'] = process.argv.slice(2), lines = f => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : []);
 export const BIG = { points: 40, rebounds: 22, assists: 18 };
 const TEAMS = new Set('ATL BOS BKN NJ CHA CHI CLE DAL DEN DET GS HOU IND LAC LAL MEM VAN VANCOUVER MIA MIL MIN NO NY OKC SEA ORL PHI PHX POR SAC SA TOR UTAH WSH'.split(' '));
+/* Games ESPN files under the wrong team, found because the playoff series didn't add up. */
+const WRONG_TEAM = { 150611014: { MIA: 'HOU' } }; // 1995 Finals, Game 3: Houston 106, Orlando 103
 /* Real games only: no preseason (ESPN files 1999's as regular season, without leaders), no All-Star, and each game once. */
 export function games(dir) {
   const seen = new Map();
   for (const f of readdirSync(dir, { recursive: true }).filter(f => f.endsWith('days.ndjson'))) for (const { day, games } of lines(`${dir}/${f}`)) for (const g of games) {
     if (g.type === 1 || g.sides.length !== 2 || !g.sides.every(s => TEAMS.has(s.code) && s.pts > 0) || /all-star|preseason/i.test(g.note)) continue;
+    if (WRONG_TEAM[g.id]) for (const s of g.sides) s.code = WRONG_TEAM[g.id][s.code] || s.code;
     const led = g.sides.every(s => s.top.points); if (!led && day >= '19991001' && day < '19991102') continue;
     const key = day + g.sides.map(s => s.code).sort().join(), old = seen.get(key); if (!old || (led && !old.led)) seen.set(key, { ...g, day, led });
   }

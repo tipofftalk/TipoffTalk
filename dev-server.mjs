@@ -6,7 +6,7 @@ import { extname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
-const api = Object.fromEntries(await Promise.all(['instagram', 'league', 'headshot', 'months'].map(async n => [`/api/${n}`, (await import(`./api/${n}.js`)).GET])));
+const api = Object.fromEntries(await Promise.all(['instagram', 'league', 'headshot', 'months', 'recent'].map(async n => [`/api/${n}`, (await import(`./api/${n}.js`)).GET])));
 // The partner portal. Without a database it uses this computer's memory, so everything is gone when you stop the server.
 const { createPortal, createSpots, memoryStore, redisStore } = await import('./server/portal.mjs'), db = redisStore() || memoryStore(), portal = createPortal({ db }), spots = createSpots({ db });
 Object.assign(api, { '/api/portal': portal.GET, 'POST /api/portal': portal.POST, '/api/spots': spots.GET, 'POST /api/spots': spots.POST, '/api/go': spots.go });

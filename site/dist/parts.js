@@ -6,8 +6,8 @@ const PARTS = { lost: [] };
   const sorry = what => `<section class="block"><p class="say">${what} didn't load.</p><p class="line"><button data-again>Try again</button></p></section>`;
   /* Pages that would be wrong or empty without a script. They say they didn't load, whatever else still works. */
   const pages = {
-    'pickgames.js': ['pickgames', 'remember', 'vault', 'onthisday'], 'remember.js': ['remember', 'vault', 'onthisday'], 'levelup.js': ['levelup'], 'vault.js': ['vault', 'onthisday'],
-    'profile.js': ['savant'], 'savant.js': ['vault', 'onthisday', 'levelup', 'remember', 'pickgames', 'savant', 'board', 'versus', 'rookies', 'awards', 'check', 'swaps', 'play', 'desk'], 'alltime.js': ['remember', 'savant', 'board', 'versus'], 'eras.js': ['vault', 'onthisday', 'remember', 'savant', 'versus', 'pickgames'], 'candidates.js': ['savant', 'awards'], 'trade-story.js': ['trade', 'moves'], 'player.js': ['remember', 'savant', 'awards', 'check', 'versus'], 'form.js': ['savant', 'versus', 'desk'],
+    'pickgames.js': ['pickgames', 'remember', 'vault', 'onthisday', 'rivals'], 'remember.js': ['remember', 'vault', 'onthisday', 'rivals'], 'levelup.js': ['levelup'], 'vault.js': ['vault', 'onthisday', 'rivals'], 'rivals.js': ['rivals'],
+    'profile.js': ['savant'], 'savant.js': ['vault', 'onthisday', 'levelup', 'remember', 'pickgames', 'savant', 'board', 'versus', 'rookies', 'awards', 'check', 'swaps', 'play', 'desk'], 'alltime.js': ['remember', 'savant', 'board', 'versus'], 'eras.js': ['rivals', 'vault', 'onthisday', 'remember', 'savant', 'versus', 'pickgames'], 'candidates.js': ['savant', 'awards'], 'trade-story.js': ['trade', 'moves'], 'player.js': ['remember', 'savant', 'awards', 'check', 'versus'], 'form.js': ['savant', 'versus', 'desk'],
     'minimums.js': ['savant', 'board', 'rookies', 'awards', 'check', 'versus'], 'tools.js': ['play', 'board', 'levelup'], 'trade-engine.js': ['trade', 'swaps', 'freeagents'], 'instagram-tags.js': ['check'], 'claims.js': ['check'],
     'team.js': ['trade'], 'game.js': ['desk'], 'story.js': ['desk'], 'headlines.js': ['desk'], 'graphics.js': ['desk'], 'board.js': ['desk'], 'cards.js': ['desk'], 'instagram.js': ['desk'],
   };
@@ -41,7 +41,7 @@ const PARTS = { lost: [] };
     'video.js': () => ({ videoMaker: blank, videoButton: blank }),
     'profile.js': () => ({ SAV_TABS: [] }),
     'find.js': () => ({ search: () => dialog('Search', sorry('Search')) }),
-    'pickgames.js': none, 'remember.js': none, 'levelup.js': none, 'vault.js': () => ({ dayHome: blank, droppedPage: () => sorry('This game') }),
+    'pickgames.js': none, 'remember.js': none, 'levelup.js': none, 'rivals.js': () => ({ rivalLine: blank }), 'vault.js': () => ({ dayHome: blank, droppedPage: () => sorry('This game') }),
     'versus.js': () => ({ versusTitle: () => 'Player vs player' }),
   };
   globalThis.partsMissing = page => PARTS.lost.some(f => pages[f]?.includes(page));

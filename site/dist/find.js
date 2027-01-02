@@ -34,6 +34,7 @@ const FIND_PAGES = [
   ['alltime', 'All-timers', 'all time, all timers, alltime, all time leaders, all time greats, greatest of all time, goat, legends, retired players, history'],
   ['savant', 'Savant', 'savant, stats, rankings, player rankings, player stats, leaders, leaderboard, percentiles, advanced stats, best players'],
   ['remember', 'Remember when', 'remember when, debate, settle a debate, memory, throwback, nostalgia, history, old games, that game when'],
+  ['rivals', 'Who owns who?', 'who owns who, rivalry, rivalries, head to head, h2h, record against, all time record, daddy, team vs team, matchup history'],
   ['vault', 'The Vault', 'vault, records, most points in a game, biggest games ever, 40 point games, 50 point games, 60 points, most rebounds, most assists, history'],
   ['onthisday', 'On this day', 'on this day, this day in history, today in nba history, birthday, throwback, tbt, flashback'],
   ['play/dropped', 'Who dropped it?', 'who dropped it, guess the player, guess the game, trivia, quiz'],
