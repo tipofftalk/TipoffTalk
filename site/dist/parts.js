@@ -37,7 +37,7 @@ const PARTS = { lost: [] };
     'save.js': () => ({ canSave: () => ({ how: 'hold', button: 'Save picture', note: '' }), savePicture: async () => ({ say: "Saving didn't load. Reload the page and try again." }) }),
     'card-check.js': () => ({ checkedCard: paint => newCard(Object.assign(k => paint(k), { watched: true })), checkedStory: canvas => storyCard(canvas) }),
     'stories.js': () => ({ storyCard: null }),
-    'reels.js': () => { const gone = async () => { throw Object.assign(new Error("Videos didn't load. Reload the page and try again."), { friendly: true }); }; return { nightReel: gone, compareReel: gone, leadReel: gone }; },
+    'reels.js': () => { const gone = async () => { throw Object.assign(new Error("Videos didn't load. Reload the page and try again."), { friendly: true }); }; return { nightReel: gone, compareReel: gone, leadReel: gone, lineReel: gone, countReel: gone }; },
     'video.js': () => ({ videoMaker: blank, videoButton: blank }),
     'profile.js': () => ({ SAV_TABS: [] }),
     'find.js': () => ({ search: () => dialog('Search', sorry('Search')) }),

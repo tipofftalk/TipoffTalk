@@ -126,21 +126,22 @@ function pickDropped(id) {
 
 if (typeof GRAPHICS !== 'undefined') {
   const open = async () => { await loadVault(); if (!VAULT.rows) throw Object.assign(new Error("The Vault didn't load. Try again."), { friendly: true }); };
-  /* The final score, as long as both teams still have the name they had that year. */
-  const vaultStrip = r => { const [x, y] = String(r.score).split('-'), hi = String(Math.max(x, y)), lo = String(Math.min(x, y)), two = [{ code: r.team, score: r.won ? hi : lo }, { code: r.opponent, score: r.won ? lo : hi }]; return /^\d+-\d+/.test(r.score) && two.every(t => teamData(t.code) && eraLook(t.code, r.year).nick === teamShort(t.code)) ? two.sort((a, b) => b.score - a.score) : null; };
   GRAPHICS.night = async a => {
     await open(); const r = needRows(VAULT.rows.filter(x => x.id === a.id && x.who === a.who), "That night isn't in the Vault.")[0], key = mainStat(r), plain = `${r[key]} ${VAULT_STATS[key][1]} ${nightFoe(r)}`, then = `On this day in ${r.date.slice(0, 4)}`, h = pickHead(a, a.day ? [then] : [plain, then], plain);
-    return { name: `${r.name}-${r.date}`, heads: h, paint: playerCard(vaultMan(r), { title: h.head, strip: vaultStrip(r), rows: [vaultCells(r, key)], note: `${gamesDay(r.date, true)}${nightRound(r) ? `, ${nightRound(r)}` : ''}${h.head === then ? ` ${nightFoe(r)}` : ''}. ${ESPN_LINE}` }) };
+    return { name: `${r.name}-${r.date}`, heads: h, paint: playerCard(vaultMan(r), { title: h.head, rows: [vaultCells(r, key)], note: `${gamesDay(r.date, true)}${nightRound(r) ? `, ${nightRound(r)}` : ''}${h.head === then ? ` ${nightFoe(r)}` : ''}. ${r.won ? 'Won' : 'Lost'} ${r.score}. ${ESPN_LINE}` }),
+      video: () => lineReel(vaultMan(r), { head: h.head === plain ? then : h.head, cells: vaultReelCells(r, key), score: `${r.won ? 'W' : 'L'} ${r.score} ${nightFoe(r)}`, note: `${gamesDay(r.date, true)}. ${ESPN_LINE}` }) };
   };
   GRAPHICS.onthisday = async a => {
     await open(); const day = dayOf(a.day), list = needRows(dayNights(day), `No 40-point nights on ${dayWords(day)}.`), rows = list.slice(0, 6), h = pickHead(a, [], `On this day`);
-    return { name: `on-this-day-${day}`, heads: h, roll: [['onthisday', { ...a, day }], ...list.slice(0, 9).map(r => ['night', { id: r.id, who: r.who, day: true }])], paint: listCard({ title: h.head, sub: dayWords(day), rows: rows.map(r => nightLine(r)), note: `Since 1993. ${ESPN_LINE}` }) };
+    return { name: `on-this-day-${day}`, heads: h, roll: [['onthisday', { ...a, day }], ...list.slice(0, 9).map(r => ['night', { id: r.id, who: r.who, day: true }])], paint: listCard({ title: h.head, sub: dayWords(day), rows: rows.map(r => nightLine(r)), note: `Since 1993. ${ESPN_LINE}` }),
+      video: list.length > 2 && (() => countReel(list.map(r => vaultCount(r)), { title: 'On this day', sub: dayWords(day), note: `Since 1993. ${ESPN_LINE}` })) };
   };
   GRAPHICS.vault = async a => {
     await open(); const on = vaultPick([a.stat, a.era, a.only]), count = on.stat === 'forty' || on.stat === 'fifty', list = needRows(vaultList(on.stat, on.era, on.only), 'Nobody did it in those years.'), h = pickHead(a, [], VAULT_TITLES[on.stat]);
     return { name: `vault-${on.stat}-${on.era}`, heads: h, options: [['stat', on.stat, [['pts', 'Points'], ['reb', 'Rebounds'], ['ast', 'Assists'], ['forty', 'Most 40s'], ['fifty', 'Most 50s']]], ['era', on.era, Object.entries(VAULT_ERAS).map(([k, [l]]) => [k, l])], ['only', on.only, [['all', 'All games'], ['playoffs', 'Playoffs']]]],
       roll: [['vault', { ...a, ...on }], ...list.slice(0, 9).map(x => ['night', { id: (x.best || x).id, who: x.who }])],
-      paint: listCard({ title: h.head, sub: vaultSpan(on.era, on.only), rows: list.slice(0, 8).map(x => (count ? { ...nightLine(x.best, 'pts'), value: String(x.n), small: `Best: ${x.best.pts}, ${gamesDay(x.best.date, true)}` } : nightLine(x, on.stat))), note: ESPN_LINE }) };
+      paint: listCard({ title: h.head, sub: vaultSpan(on.era, on.only), rows: list.slice(0, 8).map(x => (count ? { ...nightLine(x.best, 'pts'), value: String(x.n), small: `Best: ${x.best.pts}, ${gamesDay(x.best.date, true)}` } : nightLine(x, on.stat))), note: ESPN_LINE }),
+      video: list.length > 2 && (() => countReel(list.map(x => (count ? { ...vaultCount(x.best, 'pts'), value: x.n, label: `${on.stat === 'forty' ? 40 : 50}-point games`, small: `Best: ${x.best.pts}, ${gamesDay(x.best.date, true)}` } : vaultCount(x, on.stat))), { title: VAULT_TITLES[on.stat], sub: vaultSpan(on.era, on.only), note: ESPN_LINE })) };
   };
 }
 /* His number that night first, then the two that stand out. */
@@ -148,6 +149,9 @@ function vaultCells(r, key) {
   const cells = bestNight({ ...r, reb: r.reb || 0, three: `${r.thm}-${r.tha}`, fg: `${r.fgm}-${r.fga}` }), word = VAULT_STATS[key][1];
   if (key === 'pts' || cells.some(c => c[1] === word)) return cells; return [cells[0], [String(r[key]), word], ...cells.slice(1)].slice(0, 3);
 }
+/* A few more for a video, where they land one at a time: everything worth stopping for. */
+const vaultReelCells = (r, key) => { const l = vaultCells(r, key), has = w => l.some(c => c[1] === w); for (const [k, low, w] of [['reb', 6, 'rebounds'], ['ast', 5, 'assists'], ['stl', 3, 'steals'], ['blk', 3, 'blocks']]) if (r[k] >= low && !has(w)) l.push([String(r[k]), w]); return l.slice(0, 5); };
+const vaultCount = (r, key = mainStat(r)) => { const p = vaultMan(r); return { p, mark: p.mark, name: r.name, value: r[key], label: VAULT_STATS[key][1], small: `${gamesDay(r.date, true)} ${nightFoe(r)}` }; };
 const nightLine = (r, key = mainStat(r)) => { const p = vaultMan(r); return { code: p.team, mark: p.mark, name: r.name, value: `${r[key]}${key === 'pts' ? '' : ' ' + key}`, small: `${gamesDay(r.date, true)} ${nightFoe(r)}`, p: { ...p, head: p.photo } }; };
 document.addEventListener('change', e => { if (e.target.id === 'vault-day' && e.target.value) location.hash = '#onthisday/' + e.target.value.slice(5); });
 document.addEventListener('click', e => {

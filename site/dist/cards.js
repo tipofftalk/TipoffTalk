@@ -107,9 +107,8 @@ async function newCard(paint) {
 }
 
 /* One player: name, a line about it, then one or two rows of numbers. The first row is the big one. */
-/* strip: [{ code, score }, { code, score }] puts the final score in its own band at the bottom, the winner first. */
-const playerCard = (p, { word, title, sub, rows, note, strip }) => async k => {
-  const { MID, ROOM } = CARD, BOTTOM = strip ? 1096 : CARD.BOTTOM, [base, trim] = cardColors(p.team), [face, badge] = await Promise.all([facePhoto(p), p.oldTeam ? null : markOf(p.team)]);
+const playerCard = (p, { word, title, sub, rows, note }) => async k => {
+  const { MID, ROOM } = CARD, { BOTTOM } = CARD, [base, trim] = cardColors(p.team), [face, badge] = await Promise.all([facePhoto(p), p.oldTeam ? null : markOf(p.team)]);
   k.ground(p.team);
   let y = BOTTOM; const spots = [];
   // Work out the heights first, so the photo can sit right behind the name.
@@ -125,10 +124,6 @@ const playerCard = (p, { word, title, sub, rows, note, strip }) => async k => {
   // No photo and no logo, like an old ABA team: the name fills the space.
   if (!face && !badge) { const words = nameLines(text), s = k.fit(words, ROOM, Math.min(330, (line.top - 26 - 230) / words.length / .92)); words.forEach((w, i) => k.tall(w, MID, line.top - 26 - s * .92 * (words.length - 1 - i), s, { align: 'center' })); }
   else k.name(text, MID, line.top - 26, { shadow: base });
-  if (strip) {
-    const marks = await Promise.all(strip.map(s => markOf(s.code))); k.fill('#050505', 0, 1136, CARD.W, CARD.H - 1136);
-    k.tall(strip[0].score, 424, 1236, 112, { align: 'right' }); k.tall('-', MID, 1232, 90, { align: 'center', color: SOFT }); k.tall(strip[1].score, 656, 1236, 112, { color: 'rgba(255,255,255,.6)' }); k.logo(marks[0], 170, 1196, 116); k.logo(marks[1], 910, 1196, 116);
-  }
   k.note(note);
 };
 

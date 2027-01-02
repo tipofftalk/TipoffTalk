@@ -30,7 +30,7 @@ Jay said a list of Westbrook games with only opponent logos reads like a schedul
 ## Town hall 2 votes (Jan 1, 2027)
 Jay voted. Build these, in about this order. Tick them off here as they ship.
 - [x] Follow button: after the daily quiz score and on Home. No pop-ups.
-- [ ] Photos match the year. Jay: "Always use the year of picture for what it is, example if using a 2013 Carmelo Anthony highlight use a 2013 pic." Same season first, then the nearest year in the same jersey. Only when neither exists: a photo we do have, in black and white.
+- [x] Photos match the year, headshots only. The closest headshot NBA.com has in that jersey (its season photos start in 2015-16), in colour. Jay saw real game photos and said (Jan 2, 2027): "Only use the pics you were before not real game pics." Don't bring game photos back.
 - [x] Last night's biggest: top five scorers on yesterday's scores, one graphic, plus a set of Stories.
 - [x] Trade deadline page: days left, who can be traded next, exceptions running out, every deal as it lands. Before February 11.
 - [ ] Trades after the deadline: build one for the summer. Before February 12.
@@ -40,7 +40,10 @@ Jay voted. Build these, in about this order. Tick them off here as they ship.
 - [x] Bigger story on four graphics: who owns who, leveled up, percentiles, big nights.
 - [x] Famous moments in Remember when (about 60).
 - [x] Quiz Stories: a fan's score, and a daily "Who scored more?" for Jay.
-- [ ] Videos for old games, and an 8 to 1 countdown.
+- [x] Videos for old games, and an 8 to 1 countdown.
 - [x] Who's missing tonight.
 - [x] Leave the ABA out of All-timers.
 Later: 30 team deadline cards.
+
+## House rule: no score bar on player graphics
+Jay (Jan 2, 2027), about a black bar with the final score and both logos under the numbers: "the bottom looks so shit you ruined it." Player graphics end in team colour, with one small line for the date, score and source. Don't add a band, box or second row down there.
