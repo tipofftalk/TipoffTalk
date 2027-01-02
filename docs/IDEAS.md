@@ -23,3 +23,6 @@ Jay called a hand-drawn Westbrook post "cluttered", "AI" and "nothing like websi
 `site/dist/data/vault.json` holds every 40-point, 22-rebound or 18-assist game since November 1993. New nights need a re-run, in this order, using one folder for all four:
 `node scripts/vault/pull.mjs FOLDER`, `boxes.mjs FOLDER`, `holes.mjs FOLDER`, `build.mjs FOLDER`. Run the first two until they say all done. `npm test` then checks it against real career totals.
 New games since the last re-run come in by themselves through `/api/recent` (`server/recent.mjs`), so a re-run is only needed once in a while, and before each new season. `build.mjs` also writes every team's results for Who owns who? into `site/dist/data/h2h`.
+
+## House rule: a player's stats need the player on the slide
+Jay said a list of Westbrook games with only opponent logos reads like a schedule to a casual fan. Any slide about one player shows his photo big at the top, labels every number (pts, reb, ast), and keeps opponents as small text, not logos.
